@@ -1,4 +1,3 @@
-import { v4 as uuidv4 } from "uuid";
 import { XYPosition } from "@xyflow/react";
 import { Node, Path, StoryComment } from "@models";
 
@@ -56,7 +55,7 @@ export const cloneNodes = (
   offset: XYPosition,
   portalMembership: string | undefined,
 ): NodeClipboard => {
-  const ids = new Map(nodes.map((n) => [n.id, uuidv4()]));
+  const ids = new Map(nodes.map((n) => [n.id, crypto.randomUUID()]));
   return {
     nodes: nodes.map(({ data: { anchor: _anchor, ...data }, ...n }) => ({
       ...n,
@@ -74,13 +73,13 @@ export const cloneNodes = (
       .filter((p) => ids.has(p.source) && ids.has(p.target))
       .map((p) => ({
         ...p,
-        id: uuidv4(),
+        id: crypto.randomUUID(),
         source: ids.get(p.source),
         target: ids.get(p.target),
       })),
     comments: comments.map(({ portalMembership: _p, ...c }) => ({
       ...c,
-      id: uuidv4(),
+      id: crypto.randomUUID(),
       position: { x: c.position.x + offset.x, y: c.position.y + offset.y },
       ...(portalMembership ? { portalMembership } : {}),
     })),

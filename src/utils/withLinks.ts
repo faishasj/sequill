@@ -1,4 +1,3 @@
-import { v4 as uuidv4 } from "uuid";
 import { Editor, Element, Node, Path, Range, Transforms } from "slate";
 import { CustomEditor, CustomElement } from "@models";
 import { getLinkShortcut } from "./getNodeChoices";
@@ -29,7 +28,7 @@ export const withLinks = <T extends CustomEditor>(editor: T): T => {
     });
     const link: CustomElement = {
       type: "link",
-      id: uuidv4(),
+      id: crypto.randomUUID(),
       children: [{ ...leaf, text: shortcut.label }],
     };
     Transforms.insertNodes(editor, link);
@@ -53,7 +52,7 @@ export const withLinks = <T extends CustomEditor>(editor: T): T => {
         match: (n) => isLink(n) && n.id === node.id,
       });
       if (!node.id || (first && !Path.equals(first[1], path))) {
-        Transforms.setNodes(editor, { id: uuidv4() }, { at: path });
+        Transforms.setNodes(editor, { id: crypto.randomUUID() }, { at: path });
         return;
       }
     }
@@ -73,7 +72,7 @@ export const toggleLink = (editor: CustomEditor) => {
     return;
   }
   if (!editor.selection || Range.isCollapsed(editor.selection)) return;
-  Transforms.wrapNodes(editor, { type: "link", id: uuidv4(), children: [] }, { split: true });
+  Transforms.wrapNodes(editor, { type: "link", id: crypto.randomUUID(), children: [] }, { split: true });
   Transforms.collapse(editor, { edge: "end" });
 };
 

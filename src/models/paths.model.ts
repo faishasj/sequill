@@ -1,4 +1,3 @@
-import { v4 as uuidv4 } from "uuid";
 import { Condition } from "@models";
 import { Edge } from "@xyflow/react";
 
@@ -18,7 +17,7 @@ export type PathData = {
 export type Path = Edge<PathData, "GraphPath">;
 
 export const newPath = (): Path => ({
-  id: uuidv4(),
+  id: crypto.randomUUID(),
   source: "",
   target: "",
   data: {

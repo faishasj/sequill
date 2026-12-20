@@ -1,7 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { t as translate } from "@i18n";
 import React, { useCallback, useMemo } from "react";
-import { v4 as uuidv4 } from "uuid";
 import { Box, Button, IconButton, Typography } from "@mui/material";
 import {
   DragDropContext,
@@ -142,7 +141,7 @@ const ActionSection: React.FC<{
       <Button
         variant="text"
         onClick={() =>
-          setGroups((gs) => [...gs, { id: uuidv4(), actions: [blankAction()] }], translate("undo.addAction"))
+          setGroups((gs) => [...gs, { id: crypto.randomUUID(), actions: [blankAction()] }], translate("undo.addAction"))
         }
         sx={smallButtonSx}
       >

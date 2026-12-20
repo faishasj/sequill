@@ -1,7 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { t as translate } from "@i18n";
 import React from "react";
-import { v4 as uuidv4 } from "uuid";
 import { Box, IconButton, MenuItem, SxProps, Theme, Typography } from "@mui/material";
 import { DraggableProvidedDragHandleProps } from "@hello-pangea/dnd";
 import {
@@ -187,7 +186,7 @@ export const keyFor = (variableId: string, variables: Variable[]): string | unde
   variables.some((v) => v.id === variableId && v.type === VARIABLE_TYPE.MAP) ? "" : undefined;
 
 export const blankCondition = (): Condition => ({
-  id: uuidv4(),
+  id: crypto.randomUUID(),
   variable: "",
   connective: CONNECTIVE.AND,
   comparator: "" as COMPARATOR,

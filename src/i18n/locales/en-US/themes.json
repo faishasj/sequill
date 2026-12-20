@@ -1,0 +1,13 @@
+{
+  "inkwell": "White page with serif text and simple choices.",
+  "phosphor": "Amber terminal with glowing text, scanlines and numbered choices.",
+  "console": "Charcoal terminal with monospaced text and a green prompt.",
+  "chatter": "Light chat layout with message bubbles and indigo replies.",
+  "afterhours": "Dark chat layout with charcoal bubbles and violet replies.",
+  "spotlight": "Visual novel with full-screen artwork and a shaded text panel.",
+  "rosewater": "Visual novel with rose frames and serif text.",
+  "pocket": "Phone-style layout with bold cards and gold accents.",
+  "letterbox": "Widescreen layout with opening titles and serif subtitles.",
+  "bitquest": "Retro computer layout with blocky capitals, a pinned image and a status bar.",
+  "gloam": "Pixel-style layout with rounded text, muted grays and a pinned image."
+}

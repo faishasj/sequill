@@ -1,0 +1,130 @@
+body {
+  font-family: var(--sq-font-mono);
+  margin: 0;
+  user-select: none;
+  cursor: default;
+}
+
+::selection {
+  background: var(--sq-selection);
+  color: var(--sq-on-selection);
+}
+
+:focus-visible {
+  outline: 2px solid var(--sq-accent-text);
+  outline-offset: 1px;
+}
+
+/*
+ * Scrollbars float: native ones are hidden, so they take no gutter and rows
+ * that span a pane reach its edge, and `floatScrollbars` draws each as a square
+ * thumb in one layer over the app, shown while its element scrolls and for a
+ * second after, or while the pointer is on its edge. The reduced-motion rule
+ * below makes the fade instant.
+ */
+* {
+  scrollbar-width: none;
+}
+
+.sq-scrollbars {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  pointer-events: none;
+}
+
+.sq-scrollbars > div {
+  position: absolute;
+  background: var(--sq-scrollbar);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms;
+}
+
+.sq-scrollbars > div[data-visible] {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Prose links: the text editor's link elements and `a.link` in serialized previews. */
+.sq-link,
+.graphNode__content a.link {
+  color: var(--sq-accent-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.sq-variable {
+  padding: 0 4px;
+  border: 1px solid var(--sq-cyan);
+  color: var(--sq-cyan);
+  font-family: var(--sq-font-mono);
+  font-size: 0.857em;
+}
+
+/* Tagged prose: neutral marks in the text editor and canvas previews, which never apply the author's classes. */
+.sq-tagged {
+  text-decoration: underline dotted var(--sq-border-strong);
+  text-underline-offset: 3px;
+}
+
+.sq-tagged-block {
+  border-left: 2px dashed var(--sq-border-strong);
+  padding-left: 6px;
+}
+
+input::-webkit-outer-spin-button,
+input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+/* Firefox */
+input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Conditional text: a frame in the fork colour, each branch under a label strip, in the text editor and canvas previews. */
+.sq-conditional {
+  border: 1px solid var(--sq-magenta);
+}
+
+.sq-branch + .sq-branch {
+  border-top: 1px dashed var(--sq-magenta);
+}
+
+.sq-branch-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0 8px;
+  background: var(--sq-raised);
+  color: var(--sq-magenta);
+  font-family: var(--sq-font-mono);
+  font-size: 11px;
+  font-style: normal;
+  line-height: 20px;
+  text-align: left;
+}
+
+.sq-branch-label > span:first-of-type {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

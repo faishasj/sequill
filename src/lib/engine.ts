@@ -1,0 +1,610 @@
+import {
+  PROSE_MAGIC_VARIABLES,
+  ActionGroup,
+  Condition,
+  CustomElement,
+  CustomText,
+  getListFormat,
+  getMapFormat,
+  getNumberFormat,
+  NodeButton,
+  PathOptions,
+  Story,
+  Variable,
+  VARIABLE_TYPE,
+} from "@models";
+import {
+  RuntimeBounds,
+  RuntimeCondition,
+  RuntimeContent,
+  RuntimeDisplay,
+  RuntimeVariableMap,
+  createRuntimeScope,
+} from "./runtime";
+import { serializeSlateToHTML } from "../utils/serializeSlateToHTML";
+import { getContentLinks } from "../utils/getNodeChoices";
+import { getProseResolver } from "../utils/highlightVariables";
+import { isBranch, isConditional } from "../utils/withConditionals";
+import { getPageVariables } from "../utils/pageHooks";
+import { getMeaningModelInfo } from "../meaning-models";
+
+// Compiled story
+
+export interface RunNode {
+  id: string;
+  anchor?: string;
+  tags?: string[];
+  pathType: string;
+  /** HTML and conditionals with `{{…}}` naming variable ids; empty for forks and portal refs. */
+  content: RuntimeContent;
+  /** `weight` is set on random forks only, when it isn't 1. */
+  transitions: { to: string; requires: Condition[]; weight?: number }[];
+  isEndNode?: boolean;
+  isForkNode?: boolean;
+  /** A fork that follows a random matching path. */
+  random?: boolean;
+  isPortalRef?: boolean;
+  portalEntryId?: string;
+  isPortalExit?: boolean;
+  pathOptions?: PathOptions;
+  /** Choices written in the content, labels with `{{…}}` naming variable ids; clickable on Choice and Text nodes. */
+  links?: NodeButton[];
+  onEnter?: ActionGroup[];
+  onExit?: ActionGroup[];
+  delay?: number;
+}
+
+/** JSON-only compiled story, shared by Run and exports. */
+export interface RunStory {
+  nodes: Record<string, RunNode>;
+  startNodeId: string;
+  variables: RuntimeVariableMap;
+  /** Story variables written to `<body>` as `data-var-<name>`: not magic, not maps, names that are CSS identifiers. */
+  pageVariables: { id: string; name: string }[];
+  bounds: RuntimeBounds;
+  /** Story and prose magic variables by the name scripts use; magic ones are read-only. */
+  variableNames: Record<string, { id: string; magic?: boolean }>;
+  replaceNode: boolean;
+  typewriter: boolean;
+  /** How values read in prose and link labels: the story's list, number and map formats with their defaults filled in. */
+  display: RuntimeDisplay;
+  /** How similar in meaning, in percent, a reply must be to a `means` phrase (the story's, else its model's), unless a Text node's `pathOptions` says. */
+  meaningThreshold: number;
+  errorMessages: string[];
+}
+
+export const DEFAULT_ERROR_MESSAGES = ["Sorry, I didn't get that."];
+
+/** How values read where the reader sees them: the story's list, number and map formats with their defaults filled in. */
+export const getRunDisplay = (story: Pick<Story, "listFormat" | "numberFormat" | "mapFormat">): RuntimeDisplay => ({
+  list: getListFormat(story.listFormat),
+  number: getNumberFormat(story.numberFormat),
+  map: getMapFormat(story.mapFormat),
+});
+
+export const buildRunStory = (story: Story): RunStory => {
+  const portalEntries: Record<string, string> = {};
+  story.nodes.forEach((node) => {
+    if (node.data.isPortalEntry && node.data.portalMembership) {
+      portalEntries[node.data.portalMembership] = node.id;
+    }
+  });
+
+  const variables: Variable[] = [...PROSE_MAGIC_VARIABLES, ...story.variables];
+  const resolve = getProseResolver(story.variables);
+  const toVariableIds = (text: string) =>
+    text.replace(/{{(.*?)}}/g, (match, p1) => {
+      const ref = resolve(p1);
+      if (!ref) return match;
+      const { id } = ref.variable;
+      if (ref.key !== undefined) return `{{${id}.${ref.key}}}`;
+      return ref.keyVariable ? `{{${id}[${ref.keyVariable.id}]}}` : `{{${id}}}`;
+    });
+  const idsIn = <V,>(value: V): V => (typeof value === "string" ? (toVariableIds(value) as V) : value);
+  /** Names typed in a key, value or upper end, rewritten to ids. */
+  const withVariableIds = <T extends { key?: string; value?: unknown; to?: unknown }>(item: T): T => ({
+    ...item,
+    ...(item.value !== undefined && { value: idsIn(item.value) }),
+    ...(item.key !== undefined && { key: toVariableIds(item.key) }),
+    ...(item.to !== undefined && { to: idsIn(item.to) }),
+  });
+  const actionGroupIds = (groups?: ActionGroup[]) =>
+    groups?.map((g) => ({
+      ...g,
+      actions: g.actions.map(withVariableIds),
+      conditions: g.conditions?.map(withVariableIds),
+    }));
+  /** Adjacent blocks join into one HTML run; a conditional becomes its branches. */
+  const toContent = (blocks: (CustomElement | CustomText)[]): RuntimeContent =>
+    blocks.reduce<RuntimeContent>((content, block) => {
+      if (isConditional(block)) {
+        content.push({
+          branches: block.children.filter(isBranch).map((b) => ({
+            requires: (b.conditions ?? []).map(withVariableIds),
+            content: toContent(b.children),
+          })),
+          ...(block.random && { random: true }),
+        });
+        return content;
+      }
+      const html = toVariableIds(serializeSlateToHTML(block));
+      const last = content.length - 1;
+      if (typeof content[last] === "string") content[last] += html;
+      else content.push(html);
+      return content;
+    }, []);
+
+  const nodes: Record<string, RunNode> = {};
+  story.nodes.forEach((node) => {
+    const { data } = node;
+    const links =
+      data.isForkNode || data.isPortalRef
+        ? []
+        : getContentLinks(data.content).map((l) => ({ id: l.id, label: toVariableIds(l.label) }));
+    nodes[node.id] = {
+      id: node.id,
+      anchor: data.anchor,
+      tags: data.tags?.length ? data.tags : undefined,
+      pathType: data.pathType,
+      content: data.isForkNode || data.isPortalRef || !data.content ? [] : toContent(data.content.children),
+      links: links.length ? links : undefined,
+      isEndNode: data.isEndNode,
+      isForkNode: data.isForkNode,
+      random: data.isForkNode && data.random ? true : undefined,
+      isPortalRef: data.isPortalRef,
+      portalEntryId: data.isPortalRef && data.portalId ? portalEntries[data.portalId] : undefined,
+      isPortalExit: data.isPortalExit,
+      pathOptions: data.pathOptions,
+      onEnter: actionGroupIds(data.onEnter),
+      onExit: actionGroupIds(data.onExit),
+      delay: data.delay,
+      transitions:
+        data.isEndNode || data.isPortalExit
+          ? []
+          : story.paths
+              .filter((p) => p.source === node.id)
+              .map((p) => ({
+                to: p.target,
+                requires: (p.data?.conditions ?? []).map(withVariableIds),
+                ...(data.isForkNode && data.random && p.data?.weight !== undefined && { weight: p.data.weight }),
+              })),
+    };
+  });
+
+  return {
+    nodes,
+    startNodeId: story.startNodeId,
+    variables: variables.reduce<RuntimeVariableMap>((acc, variable) => {
+      acc[variable.id] = {
+        id: variable.id,
+        type: variable.type,
+        valueType: variable.valueType,
+        value: variable.initialValue,
+      };
+      return acc;
+    }, {}),
+    pageVariables: getPageVariables(story.variables).map((v) => ({ id: v.id, name: v.name })),
+    bounds: story.variables.reduce<RuntimeBounds>((acc, v) => {
+      const isNumber = v.type === VARIABLE_TYPE.NUMBER || v.valueType === VARIABLE_TYPE.NUMBER;
+      if (isNumber && (v.min !== undefined || v.max !== undefined)) acc[v.id] = { min: v.min, max: v.max };
+      return acc;
+    }, {}),
+    variableNames: variables.reduce<RunStory["variableNames"]>((acc, v) => {
+      acc[v.name] = v.isMagic ? { id: v.id, magic: true } : { id: v.id };
+      return acc;
+    }, {}),
+    replaceNode: story.replaceNode ?? false,
+    typewriter: story.typewriter === true,
+    display: getRunDisplay(story),
+    meaningThreshold: story.meaningThreshold ?? getMeaningModelInfo(story.meaningModel).threshold,
+    errorMessages: story.errorMessages?.length ? story.errorMessages : DEFAULT_ERROR_MESSAGES,
+  };
+};
+
+// Run state
+
+/** `auto` waits for the shell to call `advance`; `pending` waits `pending.delay` ms for `reveal`. */
+export type InputMode = "text" | "button" | "auto" | "pending" | "ended";
+
+export interface OutputEntry {
+  type: "node-content" | "user-response" | "error";
+  /** HTML for node content and errors; the reader's raw text for a user response. */
+  content: string;
+  nodeId?: string;
+}
+
+export interface RunState {
+  currentNodeId: string;
+  variables: RuntimeVariableMap;
+  /** Entries keep their identity from state to state; a new array that drops them means the output was cleared. */
+  outputLog: OutputEntry[];
+  inputMode: InputMode;
+  buttons: NodeButton[];
+  /** Portal refs awaiting return, innermost last. */
+  callStack: string[];
+  pending?: {
+    content: string;
+    nodeId: string;
+    delay: number;
+    then: Exclude<InputMode, "pending">;
+    buttons: NodeButton[];
+  };
+}
+
+export type Engine = ReturnType<typeof createEngine>;
+
+// Engine
+
+/**
+ * Embedded via `.toString()`; no external references or syntax lowered to module-level ES6 helpers
+ * (object rest, async, generators). Every public function returns a new state.
+ */
+export const createEngine = (rt: ReturnType<typeof createRuntimeScope>) => {
+  const MAX_HOPS = 1000;
+  let hops = 0;
+
+  const clone = (state: RunState): RunState => {
+    const variables: RuntimeVariableMap = {};
+    Object.keys(state.variables).forEach((key) => {
+      const v = state.variables[key];
+      variables[key] = {
+        id: v.id,
+        type: v.type,
+        valueType: v.valueType,
+        value: Array.isArray(v.value) ? v.value.slice() : v.value,
+      };
+    });
+    return {
+      currentNodeId: state.currentNodeId,
+      variables,
+      outputLog: state.outputLog.slice(),
+      inputMode: state.inputMode,
+      buttons: state.buttons,
+      callStack: state.callStack.slice(),
+      pending: state.pending,
+    };
+  };
+
+  const transformResponse = (response: string, pathOptions?: PathOptions): string => {
+    let result = response;
+    if (pathOptions && pathOptions.ignoreCapitalisation) result = result.toLowerCase();
+    if (pathOptions && pathOptions.ignorePunctuation)
+      result = result.replace(/['!"#$%&\\()*+,\-./:;<=>?@[\]^_`{|}~]/g, "");
+    return result.replace(/\s+/g, " ").trim();
+  };
+
+  const runActions = (story: RunStory, groups: ActionGroup[] | undefined, s: RunState) => {
+    (groups || []).forEach((group) => rt.executeActionGroup(group, s.variables, story.bounds));
+  };
+
+  /** The distinct phrases of `node`'s `means` conditions on `response`, filled in, in path order. */
+  const nodePhrases = (node: RunNode, s: RunState): string[] => {
+    const phrases: string[] = [];
+    node.transitions.forEach((t) =>
+      t.requires.forEach((c) => {
+        if (c.variable === "response" && c.comparator === "MEANS" && !c.choice && typeof c.value === "string") {
+          const phrase = rt.getContent(c.value, s.variables).replace(/\s+/g, " ").trim();
+          if (phrase && phrases.indexOf(phrase) < 0) phrases.push(phrase);
+        }
+      }),
+    );
+    return phrases;
+  };
+
+  /**
+   * Closest filled-in `means` phrase above the node or story threshold; without a model, the first
+   * exact match after reply normalisation.
+   */
+  const closestPhrase = (story: RunStory, node: RunNode, s: RunState, typed: string): string | null => {
+    const phrases = nodePhrases(node, s);
+    if (!phrases.length) return null;
+    const scores = rt.similarity(typed, phrases);
+    if (!scores) {
+      const reply = transformResponse(typed, node.pathOptions);
+      for (let i = 0; i < phrases.length; i++) {
+        if (transformResponse(phrases[i], node.pathOptions) === reply) return phrases[i];
+      }
+      return null;
+    }
+    const options = node.pathOptions;
+    const threshold =
+      options && typeof options.meaningThreshold === "number" ? options.meaningThreshold : story.meaningThreshold;
+    let best = -1;
+    for (let i = 0; i < phrases.length; i++) {
+      if (scores[i] * 100 >= threshold && (best < 0 || scores[i] > scores[best])) best = i;
+    }
+    return best < 0 ? null : phrases[best];
+  };
+
+  /**
+   * Typed replies cannot match link conditions. Normalise filled-in values tested against `response`;
+   * match `means` against `phrase`. A link click matches only its own response conditions,
+   * untransformed.
+   */
+  const replyConditions = (
+    conditions: Condition[],
+    s: RunState,
+    reply: "text" | "link",
+    pathOptions?: PathOptions,
+    phrase?: string | null,
+  ): RuntimeCondition[] => {
+    const transform = !!pathOptions && (!!pathOptions.ignoreCapitalisation || !!pathOptions.ignorePunctuation);
+    return conditions.map((c) => {
+      if (c.variable !== "response") return c;
+      const never = { connective: c.connective, holds: false };
+      if (reply === "link") return c.choice ? c : never;
+      if (c.choice) return never;
+      if (c.comparator === "MEANS") {
+        const own = typeof c.value === "string" ? rt.getContent(c.value, s.variables).replace(/\s+/g, " ").trim() : "";
+        return { connective: c.connective, holds: !!phrase && own === phrase };
+      }
+      return transform && typeof c.value === "string"
+        ? Object.assign({}, c, { value: transformResponse(rt.getContent(c.value, s.variables), pathOptions) })
+        : c;
+    });
+  };
+
+  /** First matching path, or a weighted random match on a random fork. Use one roll even for equal weights. */
+  const findNext = (
+    story: RunStory,
+    node: RunNode,
+    s: RunState,
+    reply?: "text" | "link",
+    typed?: string,
+  ): RunNode | undefined => {
+    const phrase = reply === "text" ? closestPhrase(story, node, s, typed || "") : null;
+    const matching: { to: string; weight: number }[] = [];
+    let total = 0;
+    for (let i = 0; i < node.transitions.length; i++) {
+      const transition = node.transitions[i];
+      const requires = reply
+        ? replyConditions(transition.requires, s, reply, node.pathOptions, phrase)
+        : transition.requires;
+      if (!rt.meets(requires, s.variables)) continue;
+      if (!node.random) return story.nodes[transition.to];
+      const weight = transition.weight || 1;
+      matching.push({ to: transition.to, weight });
+      total += weight;
+    }
+    if (!matching.length) return undefined;
+    let roll = rt.random() * total;
+    for (let i = 0; i < matching.length - 1; i++) {
+      roll -= matching[i].weight;
+      if (roll < 0) return story.nodes[matching[i].to];
+    }
+    return story.nodes[matching[matching.length - 1].to];
+  };
+
+  const countVisit = (s: RunState, node: RunNode) => {
+    const visits = s.variables["visits"];
+    const counts = Object.assign({}, visits.value);
+    counts[node.id] = (counts[node.id] || 0) + 1;
+    visits.value = counts;
+  };
+
+  const end = (s: RunState): RunState => {
+    s.inputMode = "ended";
+    s.buttons = [];
+    s.pending = undefined;
+    return s;
+  };
+
+  /** Empties the output at the start of a step (a reply or an Auto advance) when replace-node is on. */
+  const beginStep = (story: RunStory, s: RunState) => {
+    if (!story.replaceNode) return;
+    s.outputLog = [];
+  };
+
+  const show = (story: RunStory, s: RunState, node: RunNode, then: Exclude<InputMode, "pending">): RunState => {
+    const content = rt.renderContent(node.content, s.variables, story.display);
+    const buttons =
+      then === "button" && node.pathOptions && node.pathOptions.buttons ? node.pathOptions.buttons : [];
+    if (node.delay && node.delay > 0) {
+      s.inputMode = "pending";
+      s.buttons = [];
+      s.pending = { content, nodeId: node.id, delay: node.delay, then, buttons };
+      return s;
+    }
+    s.outputLog.push({ type: "node-content", content, nodeId: node.id });
+    s.inputMode = then;
+    s.buttons = buttons;
+    s.pending = undefined;
+    return s;
+  };
+
+  /** Runs `node`'s On enter and shows it, or routes on through it when it has no content. */
+  const arrive = (story: RunStory, s: RunState, node: RunNode): RunState => {
+    hops += 1;
+    if (hops > MAX_HOPS) return end(s);
+    s.currentNodeId = node.id;
+    countVisit(s, node);
+    runActions(story, node.onEnter, s);
+
+    if (node.isPortalRef) {
+      const entry = node.portalEntryId ? story.nodes[node.portalEntryId] : undefined;
+      if (!entry) return end(s);
+      s.callStack.push(node.id);
+      s.variables["lastNode"].value = node.id;
+      s.variables["nextNode"].value = entry.id;
+      return arrive(story, s, entry);
+    }
+    if (node.isPortalExit && node.isForkNode) return returnFrom(story, s, node);
+    if (node.isForkNode) return leave(story, s, node);
+
+    if (node.isEndNode) return show(story, s, node, "ended");
+    if (node.isPortalExit) return show(story, s, node, "auto");
+    switch (node.pathType) {
+      case "BUTTON":
+        return show(story, s, node, "button");
+      case "AUTO":
+        return show(story, s, node, "auto");
+      case "CONDITION":
+        return leave(story, s, node);
+      default:
+        return show(story, s, node, "text");
+    }
+  };
+
+  const leave = (story: RunStory, s: RunState, node: RunNode): RunState => {
+    const next = findNext(story, node, s);
+    if (!next) return end(s);
+    s.variables["lastNode"].value = node.id;
+    s.variables["nextNode"].value = next.id;
+    runActions(story, node.onExit, s);
+    return arrive(story, s, next);
+  };
+
+  /** Leaves a portal through `exit`: the caller's ref runs On exit and its paths decide where to go. */
+  const returnFrom = (story: RunStory, s: RunState, exit: RunNode): RunState => {
+    const refId = s.callStack.pop();
+    const ref = refId ? story.nodes[refId] : undefined;
+    if (!ref) return end(s);
+    const next = findNext(story, ref, s);
+    if (!next) return end(s);
+    s.variables["lastNode"].value = exit.id;
+    s.variables["nextNode"].value = next.id;
+    runActions(story, ref.onExit, s);
+    return arrive(story, s, next);
+  };
+
+  const start = (story: RunStory, nodeId?: string): RunState => {
+    hops = 0;
+    const id = nodeId || story.startNodeId;
+    const s = clone({
+      currentNodeId: id,
+      variables: story.variables,
+      outputLog: [],
+      inputMode: "ended",
+      buttons: [],
+      callStack: [],
+    });
+    const node = story.nodes[id];
+    if (!node) return s;
+    s.variables["nextNode"].value = id;
+    return arrive(story, s, node);
+  };
+
+  /** On a Text node, replying with a link ID counts as clicking it. */
+  const submit = (story: RunStory, state: RunState, reply: string): RunState => {
+    if (state.inputMode !== "text" && state.inputMode !== "button") return state;
+    hops = 0;
+    const node = story.nodes[state.currentNodeId];
+    const typed = reply.replace(/\s+/g, " ").trim();
+    if (state.inputMode === "text" && !typed) return state;
+
+    const s = clone(state);
+    const button =
+      state.inputMode === "button" && node.pathOptions && node.pathOptions.buttons
+        ? node.pathOptions.buttons.find((b) => b.id === typed)
+        : undefined;
+    const link = !button && node.links ? node.links.find((l) => l.id === typed) : undefined;
+    const label = button ? button.label : link ? rt.getContent(link.label, s.variables, story.display) : typed;
+    const isTyped = state.inputMode === "text" && !link;
+
+    s.variables["response"].value = isTyped ? transformResponse(typed, node.pathOptions) : typed;
+    const next = findNext(story, node, s, state.inputMode === "text" ? (link ? "link" : "text") : undefined, typed);
+    s.variables["response"].value = typed;
+
+    if (!next) {
+      s.variables["response"].value = label;
+      s.outputLog.push({ type: "user-response", content: label });
+      s.outputLog.push({
+        type: "error",
+        content: story.errorMessages[Math.floor(rt.random() * story.errorMessages.length)],
+      });
+      return s;
+    }
+
+    beginStep(story, s);
+    s.outputLog.push({ type: "user-response", content: label });
+    s.variables["turns"].value += 1;
+    s.variables["lastNode"].value = node.id;
+    s.variables["nextNode"].value = next.id;
+    runActions(story, node.onExit, s);
+    s.variables["response"].value = label;
+    return arrive(story, s, next);
+  };
+
+  /** Moves on from an `auto` state: an Auto node follows its paths, a portal exit returns. */
+  const advance = (story: RunStory, state: RunState): RunState => {
+    if (state.inputMode !== "auto") return state;
+    hops = 0;
+    const s = clone(state);
+    const node = story.nodes[s.currentNodeId];
+    beginStep(story, s);
+    return node.isPortalExit ? returnFrom(story, s, node) : leave(story, s, node);
+  };
+
+  const reveal = (state: RunState): RunState => {
+    if (state.inputMode !== "pending" || !state.pending) return state;
+    const s = clone(state);
+    const pending = state.pending;
+    s.outputLog.push({ type: "node-content", content: pending.content, nodeId: pending.nodeId });
+    s.inputMode = pending.then;
+    s.buttons = pending.buttons;
+    s.pending = undefined;
+    return s;
+  };
+
+  /** `state` with variable `id` set to `value`, clamped to bounds; null when `value` isn't of its type. */
+  const setVariable = (story: RunStory, state: RunState, id: string, value: unknown): RunState | null => {
+    const s = clone(state);
+    const variable = s.variables[id];
+    return variable && rt.assign(variable, value, story.bounds) ? s : null;
+  };
+
+  /**
+   * Retain saved values of compatible variables (clamped); initialise the others. Return null if a
+   * required node no longer exists.
+   */
+  const restore = (story: RunStory, saved: RunState): RunState | null => {
+    const nodeIds = [saved.currentNodeId].concat(saved.callStack, saved.pending ? [saved.pending.nodeId] : []);
+    if (nodeIds.some((id) => !story.nodes[id])) return null;
+    const s = clone({
+      currentNodeId: saved.currentNodeId,
+      variables: story.variables,
+      outputLog: saved.outputLog,
+      inputMode: saved.inputMode,
+      buttons: saved.buttons,
+      callStack: saved.callStack,
+      pending: saved.pending,
+    });
+    Object.keys(s.variables).forEach((id) => {
+      const variable = s.variables[id];
+      const was = saved.variables[id];
+      if (was && was.type === variable.type && was.valueType === variable.valueType) {
+        rt.assign(variable, was.value, story.bounds);
+      }
+    });
+    return s;
+  };
+
+  /** The id of the current node's choice (button or link) labelled `label` as shown, if it's waiting for one. */
+  const choiceId = (story: RunStory, state: RunState, label: string): string | undefined => {
+    if (state.inputMode !== "button") return undefined;
+    const node = story.nodes[state.currentNodeId];
+    const button = state.buttons.find((b) => b.label === label);
+    if (button) return button.id;
+    const link = (node.links || []).find((l) => rt.getContent(l.label, state.variables, story.display) === label);
+    return link ? link.id : undefined;
+  };
+
+  /**
+   * Texts to embed before submit: filled-in `means` phrases and the typed reply, excluding blank
+   * replies and link clicks.
+   */
+  const meaningTexts = (story: RunStory, state: RunState, reply?: string): string[] => {
+    if (state.inputMode !== "text") return [];
+    const node = story.nodes[state.currentNodeId];
+    if (!node) return [];
+    const phrases = nodePhrases(node, state);
+    if (!phrases.length || reply === undefined) return phrases;
+    const typed = reply.replace(/\s+/g, " ").trim();
+    if (!typed || (node.links && node.links.some((l) => l.id === typed))) return [];
+    return [typed].concat(phrases);
+  };
+
+  return { start, submit, advance, reveal, setVariable, choiceId, restore, transformResponse, meaningTexts };
+};
+
+export const engine = createEngine(createRuntimeScope());

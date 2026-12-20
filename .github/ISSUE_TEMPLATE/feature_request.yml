@@ -1,0 +1,21 @@
+name: Feature request
+description: An idea for something Sequill could do.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: The part of writing or publishing a story that Sequill makes hard today.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help?
+      description: If you have an idea for how it could work, describe it here.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What have you tried instead?
+      description: Workarounds or other approaches you've tried, if any.

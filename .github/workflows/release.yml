@@ -1,0 +1,126 @@
+name: Release
+
+# Pushing a version tag (v1.2.0) builds the installers on each platform and uploads them to a
+# draft GitHub release for that tag. See docs/releasing.md.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+
+jobs:
+  # Create the draft before parallel builds to avoid release-creation races.
+  draft:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the tag matches package.json's version
+        run: |
+          version="$(node -p 'require("./package.json").version')"
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME doesn't match package.json's version $version"
+            exit 1
+          fi
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        # Reuse a draft on reruns; never upload to a published release.
+        run: |
+          draft="$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,isDraft \
+            --jq ".[] | select(.tagName == \"$GITHUB_REF_NAME\") | .isDraft")"
+          if [ "$draft" = "true" ]; then
+            echo "The draft release for $GITHUB_REF_NAME already exists"
+          elif [ "$draft" = "false" ]; then
+            echo "::error::The release for $GITHUB_REF_NAME is already published"
+            exit 1
+          else
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "Sequill ${GITHUB_REF_NAME#v}" --generate-notes
+          fi
+
+  release:
+    name: Release (${{ matrix.name }})
+    needs: draft
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS, Apple Silicon
+            os: macos-latest
+            arch: arm64
+          # Built on the same Apple Silicon runner: packaging only copies Electron's x64 binary.
+          - name: macOS, Intel
+            os: macos-latest
+            arch: x64
+          - name: Windows
+            os: windows-latest
+            arch: x64
+          - name: Linux
+            os: ubuntu-latest
+            arch: x64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      # Node 22 comes with npm 10, which reads the lockfile differently: install the npm that wrote it.
+      - name: Install npm
+        shell: bash
+        run: npm install --global "$(node -p 'require("./package.json").packageManager')"
+      - run: npm ci
+      - name: Install rpmbuild
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install --yes rpm
+      # Puts the Developer ID certificate in a keychain of its own for this run, when the secrets
+      # are set. Without them the macOS build is unsigned (docs/code-signing.md).
+      - name: Import the signing certificate
+        id: certificate
+        if: runner.os == 'macOS'
+        env:
+          MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+        run: |
+          if [ -z "$MACOS_CERTIFICATE" ]; then
+            echo "::warning::MACOS_CERTIFICATE isn't set, so the macOS build won't be signed"
+            exit 0
+          fi
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          keychain_password="$(openssl rand -base64 24)"
+          echo "$MACOS_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -k "$keychain_password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          rm "$RUNNER_TEMP/certificate.p12"
+          echo "imported=true" >> "$GITHUB_OUTPUT"
+      - name: Build and upload to the draft release
+        run: npm run publish -- --arch=${{ matrix.arch }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Signing switches on with the identity, so it's passed only once the certificate is in
+          # the keychain; otherwise the build fails looking for it rather than staying unsigned.
+          APPLE_SIGNING_IDENTITY: ${{ steps.certificate.outputs.imported == 'true' && secrets.APPLE_SIGNING_IDENTITY || '' }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      - name: Remove the signing keychain
+        if: always() && runner.os == 'macOS'
+        run: security delete-keychain "$RUNNER_TEMP/signing.keychain-db" 2>/dev/null || true

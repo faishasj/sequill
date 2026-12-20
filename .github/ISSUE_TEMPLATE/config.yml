@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Documentation
+    url: https://sequill.app/docs/
+    about: How to write, style, script and export stories.
+  - name: Report a security vulnerability
+    url: https://github.com/faishasj/sequill-desktop/blob/main/SECURITY.md
+    about: How to report security problems privately.

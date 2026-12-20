@@ -1,0 +1,10 @@
+{
+  "onReturn": "on return",
+  "random": "random",
+  "continue": "continue",
+  "always": "always",
+  "otherwise": "otherwise",
+  "if": "if",
+  "otherwiseIf": "otherwise if",
+  "randomIf": "random if"
+}

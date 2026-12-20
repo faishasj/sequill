@@ -1,0 +1,279 @@
+/* Full-node drop target, active only during connections; overlay footer rows so they can't intercept drops. */
+.graphNode__target.react-flow__handle {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: none;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  opacity: 0;
+  z-index: 2;
+}
+
+/* Hit areas are invisible and hold at least 24 screen px (WCAG 2.5.8) at any zoom;
+   GraphEditor sets --canvas-zoom. */
+.react-flow {
+  --hit-min: max(24px, calc(24px / var(--canvas-zoom, 1)));
+}
+
+/* Hover/selection handle for a new path. */
+.graphNode__addPath.react-flow__handle {
+  top: auto;
+  left: auto;
+  width: auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 14px 0 8px;
+  border: 1px dashed;
+  border-radius: 0;
+  transform: none;
+  font-size: 11px;
+  white-space: nowrap;
+  cursor: crosshair;
+  visibility: hidden;
+}
+
+/* Extends downward only, clear of the last row's port. */
+.graphNode__addPath.react-flow__handle::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: -1px;
+  right: -1px;
+  height: max(100%, var(--hit-min));
+}
+
+.react-flow__node:hover .graphNode__addPath,
+.react-flow__node.selected .graphNode__addPath,
+.graphNode__addPath--active.react-flow__handle {
+  visibility: visible;
+}
+
+.graphNode__addPathPort {
+  position: absolute;
+  top: 50%;
+  right: -4px;
+  width: 7px;
+  height: 7px;
+  box-sizing: border-box;
+  transform: translateY(-50%);
+  background: var(--sq-panel);
+  pointer-events: none;
+}
+
+.graphNode__addPath.react-flow__handle:hover .graphNode__addPathPort {
+  background: var(--sq-edge-selected);
+}
+
+/* Override xyflow's top-right handle; keep the hit area active even when its glyph is hidden. */
+.graphNode__resize.react-flow__resize-control.handle.top.right {
+  top: 0;
+  left: auto;
+  right: 0;
+  width: 22px;
+  height: 22px;
+  box-sizing: border-box;
+  padding-right: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--sq-text-muted);
+  transform: none;
+}
+
+/* Extends up and right, out past the corner, so it doesn't take over the title strip. */
+.graphNode__resize.react-flow__resize-control.handle.top.right::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: max(100%, var(--hit-min));
+  height: max(100%, var(--hit-min));
+}
+
+.graphNode__resize--widthOnly.react-flow__resize-control.handle.top.right {
+  cursor: ew-resize;
+}
+
+.graphNode__resize svg {
+  visibility: hidden;
+}
+
+.react-flow__node:hover .graphNode__resize svg,
+.react-flow__node.selected .graphNode__resize svg {
+  visibility: visible;
+}
+
+/* Clears the grip's glyph (12px + 3px inset) while it shows; out-ranks the strip's sx padding. */
+.react-flow__node:hover .graphNode__title,
+.react-flow__node.selected .graphNode__title {
+  padding-right: 18px;
+}
+
+.graphNode__resize.react-flow__resize-control.handle.top.right:hover {
+  color: var(--sq-accent-text);
+}
+
+.graphNode__row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+}
+
+.graphNode__rowLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.graphNode__rowChance {
+  flex-shrink: 0;
+  margin-left: auto;
+  padding-left: 8px;
+}
+
+/* Square path port straddling the frame's outer border; offset set inline from the border width. */
+.graphNode__port.react-flow__handle {
+  position: absolute;
+  top: 50%;
+  left: auto;
+  width: 7px;
+  height: 7px;
+  min-width: 0;
+  min-height: 0;
+  box-sizing: border-box;
+  border-radius: 0;
+  transform: translateY(-50%);
+  background: var(--sq-panel);
+  cursor: crosshair;
+}
+
+/* One row tall so neighbouring ports never compete; widens with zoom-out. */
+.graphNode__port.react-flow__handle::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--hit-min);
+  height: 22px;
+  transform: translate(-50%, -50%);
+}
+
+.graphNode__port.react-flow__handle:hover {
+  background: var(--sq-edge-selected);
+}
+
+.react-flow__node:focus-visible {
+  outline: 2px solid var(--sq-accent-text);
+  outline-offset: 3px;
+}
+
+.graphNode__content {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  padding: 6px 8px;
+  font-family: var(--sq-font-prose);
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--sq-text);
+}
+
+.graphNode__content p {
+  margin: 0 0 6px;
+}
+
+.graphNode__content blockquote {
+  border-left: 2px solid var(--sq-border-strong);
+  margin: 0;
+  padding: 1px 0 1px 8px;
+  font-style: italic;
+  color: var(--sq-text-muted);
+}
+
+.graphNode__content ul,
+.graphNode__content ol {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.imagePreview {
+  width: 40%;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border-left: 1px solid var(--sq-border);
+  overflow: hidden;
+}
+
+.imagePreviewImg {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  object-fit: contain;
+}
+
+.graphNode__body[data-image-position="left"] {
+  flex-direction: row-reverse;
+}
+
+.graphNode__body[data-image-position="above"] {
+  flex-direction: column-reverse;
+}
+
+.graphNode__body[data-image-position="below"] {
+  flex-direction: column;
+}
+
+.graphNode__body[data-image-position="left"] .imagePreview {
+  border-left: 0;
+  border-right: 1px solid var(--sq-border);
+}
+
+.graphNode__body[data-image-position="above"] .imagePreview,
+.graphNode__body[data-image-position="below"] .imagePreview {
+  width: auto;
+  height: 50%;
+  border-left: 0;
+}
+
+.graphNode__body[data-image-position="above"] .imagePreview {
+  border-bottom: 1px solid var(--sq-border);
+}
+
+.graphNode__body[data-image-position="below"] .imagePreview {
+  border-top: 1px solid var(--sq-border);
+}
+
+.imagePreviewNav {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 4px;
+  flex-shrink: 0;
+}
+
+.graphNode__content .sq-conditional {
+  margin: 0 0 6px;
+}
+
+.graphNode__content .sq-branch-label {
+  padding: 0 6px;
+  font-size: 10px;
+  line-height: 16px;
+}
+
+.graphNode__content .sq-branch > :not(.sq-branch-label) {
+  margin: 4px 6px;
+}

@@ -1,0 +1,42 @@
+{
+  "commands": {
+    "labels": {
+      "arrange": {
+        "alignCentre": "Align horizontal centres",
+        "alignMiddle": "Align vertical centres"
+      }
+    }
+  },
+  "about": {
+    "licenses": "Third-party licences…"
+  },
+  "licenses": {
+    "title": "Third-party licences",
+    "missing": "This build has no licence list.",
+    "chromium": "Chromium's licence, and those of the components it includes, are listed on a page of their own.",
+    "chromiumMissing": "Couldn't find Chromium's licences in this build."
+  },
+  "menu": {
+    "licenses": "Third-party licences…"
+  },
+  "themes": {
+    "gloam": "Pixel-style layout with rounded text, muted greys and a pinned image."
+  },
+  "inspector": {
+    "paths": {
+      "capitalization": "Capitalisation",
+      "ignoreCapitalization": "Ignore capitalisation"
+    }
+  },
+  "settings": {
+    "colorMode": "Colour mode"
+  },
+  "textEditor": {
+    "alignCenter": "Align centre"
+  },
+  "undo": {
+    "setCommentColor": "set comment colour",
+    "alignCenter": "align horizontal centres",
+    "alignMiddle": "align vertical centres"
+  }
+}

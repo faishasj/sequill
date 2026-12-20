@@ -1,0 +1,8 @@
+{
+  "name": "sequill-netlify-cli",
+  "private": true,
+  "description": "The Netlify CLI that deploy-web.yml runs, locked so its dependencies can't change between deploys.",
+  "dependencies": {
+    "netlify-cli": "27.31.0"
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "cancel": "Cancel",
+  "dismiss": "Dismiss",
+  "severity": {
+    "error": "Error",
+    "success": "Done",
+    "info": "Info",
+    "warning": "Warning"
+  },
+  "home": "Sequill home",
+  "unsupportedBrowser": "Sequill needs a newer browser to keep your stories safe. Update this browser, or open this page in another one.",
+  "appMenu": "Menu",
+  "untitledStory": "Untitled story",
+  "run": "Run",
+  "choice": "Choice",
+  "function": "Function",
+  "defineFunctionHint": "Define a function in the script: sequill.define(\"name\", fn)",
+  "operator": "Operator",
+  "comparison": "Comparison",
+  "action": "Action",
+  "variable": "Variable",
+  "functionRow": "ƒ Function",
+  "saveStatus": {
+    "saving": "Saving…",
+    "saved": "Saved",
+    "failed": "Save failed"
+  },
+  "problemCounts": "{errors}, {warnings}",
+  "unsavedStory": "Unsaved story",
+  "keptInBrowser": "Kept in this browser",
+  "textValue": {
+    "done": "done",
+    "newLine": "new line",
+    "cancel": "cancel",
+    "placeholder": "Text",
+    "label": "Text value",
+    "orVariable": "Or variable"
+  },
+  "valueSelect": {
+    "selectOperator": "Select operator",
+    "orVariable": "Or variable:",
+    "orRandom": "Or random:",
+    "number": "Number",
+    "list": "item1, item2, …",
+    "boolean": "true / false",
+    "text": "Text"
+  },
+  "none": "none"
+}

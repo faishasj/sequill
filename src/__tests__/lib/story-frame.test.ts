@@ -1,0 +1,215 @@
+/**
+ * @jest-environment jsdom
+ */
+import { buildRunStory, createEngine, engine } from "../../lib/engine";
+import { FrameCommand, FramePort, FrameReport, runStoryFrame } from "../../lib/story-frame";
+import { assemblePlayer, createPlayer, createStoryView } from "../../lib/story-view";
+import { createRuntimeScope } from "../../lib/runtime";
+import { createScriptHost } from "../../lib/script-host";
+import { createMeaningModel, decodeMeaningModel } from "../../lib/meaning";
+import { compileRunFrame } from "../../utils/compileStory";
+import { node, numberVariable, path, responseMeans, story } from "../fixtures/storyBuilder";
+import { readMeaningModel } from "../fixtures/meaning";
+
+const parts = {
+  createRuntimeScope,
+  createEngine,
+  createStoryView,
+  createPlayer,
+  createScriptHost,
+  createMeaningModel,
+  decodeMeaningModel,
+};
+
+const runStory = buildRunStory(
+  story([node("a", "Start"), node("b", "hp {{hp}}")], [path("a", "b")], {
+    variables: [numberVariable("hp", 5)],
+  }),
+);
+
+/** The frame's document, as `compileRunFrame` lays it out, with its body and style tags. */
+const loadFrameDocument = () => {
+  const html = compileRunFrame(undefined);
+  document.documentElement.innerHTML = html
+    .replace(/^<!DOCTYPE html>\s*<html[^>]*>|<\/html>$/g, "")
+    .replace(/<script>[\s\S]*?<\/script>/g, "");
+  window.scrollTo = jest.fn();
+};
+
+/** Runs a frame on a port that records reports and lets the test send commands. */
+const setup = () => {
+  loadFrameDocument();
+  const reports: FrameReport[] = [];
+  let listener: (command: FrameCommand) => void;
+  const port: FramePort = { post: (r) => reports.push(r), listen: (fn) => (listener = fn) };
+  runStoryFrame(parts, assemblePlayer, document, port);
+  return {
+    reports,
+    send: (command: FrameCommand) => listener(command),
+    states: () => reports.filter((r) => r.type === "state").map((r) => r.type === "state" && r.cause),
+    output: () => Array.from(document.querySelectorAll("#output > div")).map((el) => el.textContent),
+  };
+};
+
+beforeEach(() => jest.useFakeTimers());
+afterEach(() => jest.useRealTimers());
+
+describe("runStoryFrame", () => {
+  describe("meaning", () => {
+    const meaningStory = buildRunStory(
+      story(
+        [node("a", "Where?"), node("n", "North."), node("d", "Door.")],
+        [path("a", "n", [responseMeans("go north")]), path("a", "d", [responseMeans("open the door")])],
+      ),
+    );
+    const reply = (text: string) => {
+      const input = document.getElementById("text") as HTMLInputElement;
+      input.value = text;
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+    };
+
+    it("matches replies by meaning once it has the model", () => {
+      const { send, output, reports } = setup();
+      send({ type: "meaning", model: readMeaningModel() });
+      expect(reports).toEqual([]);
+      send({ type: "start", story: meaningStory });
+      reply("head north");
+      expect(output()).toEqual(["Where?", "head north", "North."]);
+    });
+
+    it("matches like = without the model, and reports one that won't load", () => {
+      const { send, output, reports } = setup();
+      send({ type: "meaning", model: new Uint8Array([1, 2, 3]) });
+      expect(reports).toEqual([{ type: "error", message: "Can't load the meaning model: Not a meaning model" }]);
+      send({ type: "start", story: meaningStory });
+      reply("head north");
+      reply("open the door");
+      expect(output().slice(-2)).toEqual(["open the door", "Door."]);
+    });
+  });
+
+  it("says ready once the frame has loaded", () => {
+    const { reports } = setup();
+    expect(reports).toEqual([]);
+    window.dispatchEvent(new Event("load"));
+    expect(reports).toEqual([{ type: "ready" }]);
+  });
+
+  it("starts, replies and reports each state with its cause", () => {
+    const { send, states, output } = setup();
+    send({ type: "start", story: runStory });
+    const text = document.getElementById("text") as HTMLInputElement;
+    text.value = "go";
+    text.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+    expect(output()).toEqual(["Start", "go", "hp 5"]);
+    expect(states()).toEqual(["start", "reply"]);
+  });
+
+  it("starts at a given node", () => {
+    const { send, output } = setup();
+    send({ type: "start", story: runStory, nodeId: "b" });
+    expect(output()).toEqual(["hp 5"]);
+  });
+
+  it("resumes a state and redraws it", () => {
+    const { send, states, output } = setup();
+    const saved = engine.start(runStory);
+    send({ type: "start", story: runStory, nodeId: "b" });
+    send({ type: "resume", story: runStory, state: saved });
+    expect(output()).toEqual(["Start"]);
+    expect(states()).toEqual(["start", "resume"]);
+  });
+
+  it("restyles from an edited story without a new state", () => {
+    const { send, states } = setup();
+    send({ type: "start", story: runStory });
+    send({ type: "story", story: { ...runStory, nodes: { ...runStory.nodes, a: { ...runStory.nodes.a, anchor: "dock" } } } });
+    expect(document.body.getAttribute("data-anchor")).toBe("dock");
+    expect(states()).toEqual(["start"]);
+  });
+
+  it("fills in the theme, custom CSS, title, blurb, language and Restart label", () => {
+    const { send } = setup();
+    const page = { lang: "fr", dir: "ltr" as const, restart: "<Recommencer>" };
+    send({ type: "style", themeCss: "body{}", customCss: ".x{}", title: "<b>T</b>", blurb: "B", page });
+    expect(document.getElementById("theme-css").textContent).toBe("body{}");
+    expect(document.getElementById("custom-css").textContent).toBe(".x{}");
+    expect(document.getElementById("title").innerHTML).toBe("<b>T</b>");
+    expect(document.getElementById("blurb").innerHTML).toBe("B");
+    expect(document.getElementById("restart").textContent).toBe("<Recommencer>");
+    expect(document.documentElement.lang).toBe("fr");
+    expect(document.documentElement.hasAttribute("dir")).toBe(false);
+  });
+
+  it("writes right-to-left languages right to left, and drops dir again for one that isn't", () => {
+    const { send } = setup();
+    const style = { type: "style" as const, themeCss: "", customCss: "", title: "", blurb: "" };
+    send({ ...style, page: { lang: "ar", dir: "rtl", restart: "إعادة" } });
+    expect(document.documentElement.dir).toBe("rtl");
+    send({ ...style, page: { lang: "en", dir: "ltr", restart: "Restart" } });
+    expect(document.documentElement.hasAttribute("dir")).toBe(false);
+    expect(document.documentElement.lang).toBe("en");
+  });
+
+  it("focuses the reply field only while allowed", () => {
+    const { send } = setup();
+    send({ type: "focus", allowed: false });
+    send({ type: "start", story: runStory });
+    expect(document.activeElement).not.toBe(document.getElementById("text"));
+    send({ type: "focus", allowed: true });
+    send({ type: "start", story: runStory });
+    expect(document.activeElement).toBe(document.getElementById("text"));
+  });
+
+  it("reports keydowns as chords, saying whether they were typed into a field", () => {
+    const { reports } = setup();
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyK", metaKey: true, bubbles: true }));
+    document.getElementById("text").dispatchEvent(new KeyboardEvent("keydown", { code: "KeyC", altKey: true, bubbles: true }));
+    expect(reports).toEqual([
+      { type: "key", key: { code: "KeyK", metaKey: true, ctrlKey: false, shiftKey: false, altKey: false, editable: false } },
+      { type: "key", key: { code: "KeyC", metaKey: false, ctrlKey: false, shiftKey: false, altKey: true, editable: true } },
+    ]);
+  });
+
+  it("asks the editor to restart when the page's Restart is clicked", () => {
+    const { send, reports } = setup();
+    send({ type: "start", story: runStory });
+    (document.getElementById("restart") as HTMLButtonElement).click();
+    expect(reports.filter((r) => r.type === "restart")).toEqual([{ type: "restart" }]);
+  });
+
+  it("reports uncaught errors", () => {
+    const { reports } = setup();
+    window.dispatchEvent(new ErrorEvent("error", { message: "ReferenceError: x is not defined" }));
+    expect(reports).toEqual([{ type: "error", message: "ReferenceError: x is not defined" }]);
+  });
+});
+
+describe("compileRunFrame", () => {
+  const scripts = (html: string) => Array.from(html.matchAll(/<script>\n([\s\S]*?)\n {2}<\/script>/g), (m) => m[1]);
+
+  it("puts the story script after the player, and leaves it out when blank", () => {
+    expect(scripts(compileRunFrame('sequill.define("roll", () => 4);'))).toHaveLength(2);
+    expect(scripts(compileRunFrame("  "))).toHaveLength(1);
+  });
+
+  it("embeds a player that talks to the window's parent", () => {
+    loadFrameDocument();
+    const parent = { postMessage: jest.fn() };
+    let onMessage: (e: { source: unknown; data: FrameCommand }) => void;
+    const win = {
+      parent,
+      addEventListener: (type: string, fn: typeof onMessage) => {
+        if (type === "message") onMessage = fn;
+      },
+    };
+    new Function("window", scripts(compileRunFrame(undefined))[0])(win);
+    window.dispatchEvent(new Event("load"));
+    expect(parent.postMessage).toHaveBeenCalledWith({ type: "ready" }, "*");
+
+    onMessage({ source: {}, data: { type: "start", story: runStory } });
+    expect(document.querySelectorAll("#output > div")).toHaveLength(0);
+    onMessage({ source: parent, data: { type: "start", story: runStory } });
+    expect(document.querySelector("#output > div").textContent).toBe("Start");
+  });
+});

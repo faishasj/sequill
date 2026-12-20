@@ -1,0 +1,15 @@
+{
+  "choicesDeleted_one": "its choice will be deleted",
+  "choicesDeleted_other": "its {count} choices will be deleted",
+  "linksUnclickable": "its links will no longer be clickable",
+  "bothChanges": "{first} and {second}",
+  "changes": "{changes}.",
+  "changesBreakPaths_one": "{changes}, so {count} path will stop working.",
+  "changesBreakPaths_other": "{changes}, so {count} paths will stop working.",
+  "outgoingDeleted_one": "Its outgoing path will be deleted.",
+  "outgoingDeleted_other": "Its {count} outgoing paths will be deleted.",
+  "choicePathsBreak_one": "The path that uses this choice will stop working.",
+  "choicePathsBreak_other": "The {count} paths that use this choice will stop working.",
+  "variableStillUsed_one": "{count} node still uses it. Those references will stop working.",
+  "variableStillUsed_other": "{count} nodes still use it. Those references will stop working."
+}

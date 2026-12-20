@@ -1,0 +1,103 @@
+/* The grip is the nodes' `.graphNode__resize` (graph-node.component.css). */
+.react-flow__node-GraphComment {
+  border-radius: 0;
+}
+
+.graphComment {
+  position: relative;
+  box-sizing: border-box;
+}
+
+.graphComment__label {
+  display: block;
+  height: 100%;
+}
+
+.graphComment__srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.graphComment__text {
+  height: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  padding: 6px 8px;
+  font-family: var(--sq-font-prose);
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--sq-text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.react-flow__node:hover .graphComment__text:not(.graphComment__field),
+.react-flow__node.selected .graphComment__text:not(.graphComment__field) {
+  padding-right: 18px;
+}
+
+.graphComment__field {
+  display: block;
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  outline: 0;
+  resize: none;
+  background: transparent;
+  overflow: auto;
+  cursor: text;
+}
+
+.graphComment__field::placeholder {
+  color: var(--sq-text-muted);
+  opacity: 1;
+}
+
+.graphComment__fold {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  pointer-events: none;
+}
+
+.graphComment__hint {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  font-size: 10px;
+  color: var(--sq-text-muted);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.graphComment__placeholder {
+  color: var(--sq-text-muted);
+}
+
+/* Override xyflow's bottom-right handle placement; extend its hit area inward. */
+.graphComment__foldResize.react-flow__resize-control.handle.bottom.right {
+  top: auto;
+  left: auto;
+  right: 0;
+  bottom: 0;
+  width: 12px;
+  height: 12px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  transform: none;
+  cursor: nwse-resize;
+}
+
+.graphComment__foldResize.react-flow__resize-control.handle.bottom.right::before {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: max(100%, var(--hit-min));
+  height: max(100%, var(--hit-min));
+}

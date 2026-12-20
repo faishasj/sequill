@@ -1,0 +1,86 @@
+.react-flow__panel.canvas-zoom,
+.react-flow__panel.canvas-minimap {
+  margin: 12px;
+}
+
+.canvas-zoom {
+  display: flex;
+  align-items: stretch;
+  height: 24px;
+  box-sizing: border-box;
+  border: 1px solid var(--sq-border-strong);
+  background: var(--sq-panel);
+  color: var(--sq-text);
+  font-size: 11px;
+}
+
+.canvas-zoom > span {
+  display: flex;
+}
+
+.canvas-zoom__button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--sq-text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.canvas-zoom__button:hover:not(:disabled) {
+  background: var(--sq-hover);
+  color: var(--sq-text);
+}
+
+.canvas-zoom__button:disabled {
+  color: var(--sq-text-disabled);
+  cursor: default;
+}
+
+.canvas-zoom__button:focus-visible {
+  outline-offset: -2px;
+}
+
+.canvas-zoom__level {
+  /* Fits "100%"; keeps the strip from reflowing between levels. */
+  width: 7ch;
+  border-left: 1px solid var(--sq-border);
+  border-right: 1px solid var(--sq-border);
+  color: var(--sq-text);
+}
+
+.canvas-zoom__fit {
+  width: auto;
+  padding: 0 10px;
+  border-left: 1px solid var(--sq-border);
+  color: var(--sq-text);
+}
+
+.canvas-zoom__comments {
+  width: auto;
+  gap: 6px;
+  padding: 0 10px;
+  border-left: 1px solid var(--sq-border);
+  color: var(--sq-text);
+}
+
+.canvas-zoom__comments[aria-pressed="true"] {
+  background: var(--sq-raised);
+}
+
+.canvas-minimap {
+  border: 1px solid var(--sq-border-strong);
+}
+
+.canvas-minimap svg {
+  display: block;
+}
+
+/* Comment edges stay 1 screen px however far the minimap scales the graph. */
+.canvas-minimap .react-flow__minimap-node {
+  vector-effect: non-scaling-stroke;
+}

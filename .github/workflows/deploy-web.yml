@@ -1,0 +1,99 @@
+name: Deploy web
+
+# Setup and rollback: docs/web-hosting.md.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The published release's tag to deploy, such as v1.2.0
+        required: true
+
+permissions:
+  contents: read
+
+# Avoid interrupting a deploy between the two sites.
+concurrency:
+  group: deploy-web
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || !github.event.release.prerelease
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: release
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      # The web build doesn't need Electron's binary.
+      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+    steps:
+      - name: Check the tag is a published release
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          release="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease \
+            --jq 'if .isDraft then "draft" elif .isPrerelease then "prerelease" else "published" end')" || {
+            echo "::error::There's no release for $TAG"
+            exit 1
+          }
+          if [ "$release" != "published" ]; then
+            echo "::error::The release for $TAG is a $release, so it isn't deployed"
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          persist-credentials: false
+      - name: Check the tag matches package.json's version
+        run: |
+          version="$(node -p 'require("./package.json").version')"
+          if [ "$TAG" != "v$version" ]; then
+            echo "::error::Tag $TAG doesn't match package.json's version $version"
+            exit 1
+          fi
+      - name: Check the Netlify secrets are set
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          NETLIFY_WRITE_SITE_ID: ${{ secrets.NETLIFY_WRITE_SITE_ID }}
+          NETLIFY_RUN_SITE_ID: ${{ secrets.NETLIFY_RUN_SITE_ID }}
+        run: |
+          missing=""
+          for name in NETLIFY_AUTH_TOKEN NETLIFY_WRITE_SITE_ID NETLIFY_RUN_SITE_ID; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Set these Actions secrets to deploy the web version:$missing"
+            exit 1
+          fi
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      # Node 22 ships npm 10, which reads the lockfile differently.
+      - name: Install npm
+        run: npm install --global "$(node -p 'require("./package.json").packageManager')"
+      - run: npm ci
+      - name: Build the web version
+        run: npm run build:web
+      # From the workflow's own commit, so redeploying a tag older than the lockfile still works.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: deploy-tools
+          sparse-checkout: .github/netlify-cli
+          persist-credentials: false
+      - name: Install the Netlify CLI
+        run: npm ci --ignore-scripts --no-audit --no-fund --prefix deploy-tools/.github/netlify-cli
+      # Deploy Run first; its loaded/document handshake supports older editors.
+      - name: Deploy run.sequill.app
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_RUN_SITE_ID }}
+        run: deploy-tools/.github/netlify-cli/node_modules/.bin/netlify deploy --prod --no-build --dir out/run --message "Sequill $TAG"
+      - name: Deploy write.sequill.app
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_WRITE_SITE_ID }}
+        run: deploy-tools/.github/netlify-cli/node_modules/.bin/netlify deploy --prod --no-build --dir out/web --message "Sequill $TAG"

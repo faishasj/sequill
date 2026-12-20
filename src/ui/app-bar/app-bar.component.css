@@ -1,0 +1,7 @@
+.app-bar-drag {
+  -webkit-app-region: drag;
+}
+
+.app-bar-no-drag {
+  -webkit-app-region: no-drag;
+}

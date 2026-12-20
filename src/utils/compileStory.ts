@@ -1,0 +1,149 @@
+import { Story } from "@models";
+import { createRuntimeScope } from "../lib/runtime";
+import { buildRunStory, createEngine } from "../lib/engine";
+import { assemblePlayer, createPlayer, createStoryView, getStoryBodyHtml, playStory } from "../lib/story-view";
+import { createScriptHost } from "../lib/script-host";
+import { createMeaningModel, decodeMeaningModel } from "../lib/meaning";
+import { getMeaningModelInfo } from "../meaning-models";
+import { usesMeaning } from "./meaningConditions";
+import { createWindowPort, runStoryFrame } from "../lib/story-frame";
+import { getThemeCss } from "../themes";
+import { getPageLanguageAttributes, getStoryPageBodyHtml } from "./storyLanguage";
+import { ExportFiles } from "../export-files";
+
+export type { ExportFiles };
+
+export interface ExportOptions {
+  embedJs: boolean;
+  embedCss: boolean;
+}
+
+const getScript = (story: Story) => (story.script?.trim() ? story.script : "");
+
+/** Text for an inline `<script>`: `</script` is escaped so the script can't close its tag early. */
+const inlineScript = (js: string) => js.replace(/<\/(script)/gi, "<\\/$1");
+
+const getHtml = (story: Story, options: ExportOptions, js: string, meaning: string | undefined) => {
+  const script = getScript(story);
+  const meaningBlock = meaning === undefined
+    ? ""
+    : options.embedJs
+      ? `<script>\n${meaning}\n  </script>\n    `
+      : `<script src='js/meaning.js'></script>\n    `;
+  const playerBlock = options.embedJs
+    ? `${meaningBlock}<script>\n${js}\n  </script>`
+    : `${meaningBlock}<script src='js/index.js'></script>`;
+  const scriptBlock = !script
+    ? ""
+    : options.embedJs
+      ? `<script>\n${inlineScript(script)}\n  </script>`
+      : `<script src='js/script.js'></script>`;
+  const jsBlock = scriptBlock ? `${playerBlock}\n    ${scriptBlock}` : playerBlock;
+
+  const themeCssBlock = options.embedCss
+    ? `<style id="theme-css">\n${getThemeCss(story.theme)}\n    </style>`
+    : `<link rel="stylesheet" href="css/theme.css">`;
+
+  const cssLinkBlock = !options.embedCss && story.customCss
+    ? `<link rel="stylesheet" href="css/style.css">`
+    : "";
+
+  const cssInlineBlock = options.embedCss && story.customCss
+    ? `<style>\n${story.customCss}\n    </style>`
+    : "";
+
+  return `<html${getPageLanguageAttributes(story)}>
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>${story.title}</title>
+    ${themeCssBlock}
+    ${cssLinkBlock}
+    ${cssInlineBlock}
+  </head>
+  <body>${getStoryPageBodyHtml(story)}
+    ${jsBlock}
+  </body>
+</html>`;
+};
+
+/** JSON for a `<script>` body: `<` is escaped so story text can't close the tag. */
+const toScriptJson = (value: unknown) => JSON.stringify(value).replace(/</g, "\\u003c");
+
+export const getPlayerPartsJs = () => `{
+  createRuntimeScope: ${createRuntimeScope.toString()},
+  createEngine: ${createEngine.toString()},
+  createStoryView: ${createStoryView.toString()},
+  createPlayer: ${createPlayer.toString()},
+  createScriptHost: ${createScriptHost.toString()},
+  createMeaningModel: ${createMeaningModel.toString()},
+  decodeMeaningModel: ${decodeMeaningModel.toString()}
+}`;
+
+/** Where an export keeps the reader's progress, or null when the story doesn't remember it. */
+const getSaveKey = (story: Story) => (story.rememberProgress === false ? null : `sequill:${story.startNodeId}`);
+
+/** The page's `localStorage`, or null where reading it throws (storage blocked). */
+const STORAGE_JS = "(function () { try { return localStorage; } catch (e) { return null; } })()";
+
+const getJs = (story: Story) =>
+  `(${playStory.toString()})(
+  ${toScriptJson(buildRunStory(story))},
+  ${getPlayerPartsJs()},
+  ${assemblePlayer.toString()},
+  document,
+  ${STORAGE_JS},
+  location,
+  ${toScriptJson(getSaveKey(story))},
+  typeof window.sequillMeaningModel === "string" ? window.sequillMeaningModel : null
+);`;
+
+/** Model licence and base64 data, loaded before the player. */
+const getMeaningJs = (story: Story, base64: string) =>
+  `/*\n${getMeaningModelInfo(story.meaningModel).notice.replace(/\*\//g, "* /")}\n*/\nwindow.sequillMeaningModel = ${JSON.stringify(base64)};`;
+
+/** Embed the model only for stories using `means`; ZIP exports put it in js/meaning.js. */
+export const compileStory = (
+  story: Story,
+  options: ExportOptions,
+  meaningModel = "",
+): ExportFiles => {
+  const js = getJs(story);
+  const meaning = usesMeaning(story) ? getMeaningJs(story, meaningModel) : undefined;
+  const html = getHtml(story, options, js, meaning);
+  return {
+    html,
+    meaning: options.embedJs ? undefined : meaning,
+    js: options.embedJs ? undefined : js,
+    script: options.embedJs || !getScript(story) ? undefined : getScript(story),
+    themeCss: options.embedCss ? undefined : getThemeCss(story.theme),
+    css: !options.embedCss && story.customCss ? story.customCss : undefined,
+  };
+};
+
+/** Run frame document; remaining content arrives through `FrameCommand`. */
+export const compileRunFrame = (script: string | undefined): string => {
+  const player = `(${runStoryFrame.toString()})(
+  ${getPlayerPartsJs()},
+  ${assemblePlayer.toString()},
+  document,
+  (${createWindowPort.toString()})(window)
+);`;
+  const scriptBlock = script?.trim() ? `\n  <script>\n${inlineScript(script)}\n  </script>` : "";
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <style>html, body { min-height: 100%; margin: 0; background: #fff; color: #000; color-scheme: light; }</style>
+  <style id="theme-css"></style>
+  <style id="custom-css"></style>
+</head>
+<body>${getStoryBodyHtml("", "")}
+  <script>
+${player}
+  </script>${scriptBlock}
+</body>
+</html>`;
+};
+

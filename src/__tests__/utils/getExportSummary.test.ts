@@ -1,0 +1,82 @@
+import { COMPARATOR, Story } from "@models";
+import { getExportedLabel, getExportSummary } from "@utils";
+import { minimalStory } from "../fixtures/stories";
+
+describe("getExportSummary", () => {
+  it("lists the theme, custom CSS, script, typewriter and progress, each with its settings field", () => {
+    expect(getExportSummary(minimalStory)).toEqual([
+      { field: "theme", label: "Theme", value: "Inkwell" },
+      { field: "customCss", label: "Custom CSS", value: "" },
+      { field: "script", label: "Script", value: "" },
+      { field: "typewriter", label: "Typewriter", value: "off" },
+      { field: "rememberProgress", label: "Progress", value: "remembered" },
+    ]);
+  });
+
+  it("reads the story's settings", () => {
+    const story: Story = {
+      ...minimalStory,
+      theme: "phosphor",
+      customCss: "body {\n  color: red;\n}",
+      script: 'sequill.define("heal", (hp) => hp + 1);',
+      typewriter: true,
+      rememberProgress: false,
+    };
+    expect(getExportSummary(story).map((row) => row.value)).toEqual([
+      "Phosphor",
+      "3 lines",
+      "1 function",
+      "on",
+      "not remembered",
+    ]);
+  });
+
+  it("lists the meaning model after the script only when a path matches by meaning", () => {
+    const means = { variable: "response", comparator: COMPARATOR.MEANS, value: "grab the lamp" };
+    const story: Story = {
+      ...minimalStory,
+      paths: [{ id: "p", source: "a", target: "b", data: { conditions: [means] } }],
+    };
+    expect(getExportSummary(story)[3]).toEqual({ field: "meaningModel", label: "Meaning model", value: "Small (8 MB)" });
+    expect(getExportSummary({ ...story, meaningModel: "retired" })[3].value).toBe("Small (8 MB)");
+    expect(getExportSummary({ ...story, meaningModel: "mdbr-leaf-mt" })[3].value).toBe("Large (24 MB)");
+    expect(getExportSummary(minimalStory).map((row) => row.field)).not.toContain("meaningModel");
+  });
+
+  it("lists the language last, by name, only when the story sets one", () => {
+    expect(getExportSummary({ ...minimalStory, language: "fr" }).at(-1)).toEqual({
+      field: "language",
+      label: "Language",
+      value: "French",
+    });
+    expect(getExportSummary(minimalStory).map((row) => row.field)).not.toContain("language");
+  });
+
+  it("shows the id of a theme this build doesn't have", () => {
+    expect(getExportSummary({ ...minimalStory, theme: "retired" })[0].value).toBe("retired");
+  });
+});
+
+describe("getExportedLabel", () => {
+  const now = new Date("2026-11-29T12:00:00Z");
+  const label = (iso: string) => getExportedLabel(iso, now, "en-US", "UTC");
+
+  it("gives only the time for an export today", () => {
+    expect(label("2026-11-29T10:58:00Z")).toBe("Exported at 10:58 AM");
+  });
+
+  it("adds the date for an earlier day, and the year for an earlier year", () => {
+    expect(label("2026-11-28T22:58:00Z")).toBe("Exported Nov 28 at 10:58 PM");
+    expect(label("2025-11-28T22:58:00Z")).toBe("Exported Nov 28, 2025 at 10:58 PM");
+  });
+
+  it("reads days in the given time zone", () => {
+    expect(getExportedLabel("2026-11-29T10:58:00Z", now, "en-US", "Australia/Melbourne")).toBe(
+      "Exported at 9:58 PM",
+    );
+  });
+
+  it("says only Exported for a date it can't read", () => {
+    expect(label("not a date")).toBe("Exported");
+  });
+});

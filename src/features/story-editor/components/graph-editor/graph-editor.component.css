@@ -1,0 +1,36 @@
+.react-flow {
+  --xy-background-color: var(--sq-canvas);
+  --xy-background-pattern-color: var(--sq-grid-dot);
+  --xy-edge-stroke: var(--sq-edge);
+  --xy-edge-stroke-selected: var(--sq-edge-selected);
+  --xy-connectionline-stroke: var(--sq-accent-text);
+  --xy-connectionline-stroke-width: 1.5;
+  --xy-node-border-radius: 0;
+  --xy-node-boxshadow-hover: none;
+  --xy-node-boxshadow-selected: none;
+  --xy-handle-background-color: var(--sq-accent);
+  --xy-handle-border-color: var(--sq-panel);
+  --xy-resize-background-color: var(--sq-accent-text);
+  --xy-selection-background-color: transparent;
+  --xy-selection-border: 1px dashed var(--sq-accent-text);
+  --xy-minimap-background-color: var(--sq-panel);
+  --xy-minimap-mask-background-color: transparent;
+  --xy-minimap-mask-stroke-color: var(--sq-accent-text);
+  font-family: var(--sq-font-mono);
+}
+
+/* React Flow's selection box intercepts clicks within the selected bounding box. */
+.react-flow__nodesselection {
+  display: none;
+}
+
+.react-flow__node-GraphNode {
+  border-radius: 0;
+}
+
+.react-flow__resize-control.handle {
+  width: 6px;
+  height: 6px;
+  border: 0;
+  border-radius: 0;
+}

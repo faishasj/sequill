@@ -1,0 +1,304 @@
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from "react";
+import { useTranslation } from "react-i18next";
+import { Story } from "@models";
+import { useStore } from "@store";
+import { getBlurbHtml, getPageLanguage, getRestartLabel, isEditableTarget, loadMeaningModel, usesMeaning } from "@utils";
+import { selectStory } from "@features/story-editor/store/selectors";
+import { doUpdateStory } from "@features/story-editor/store/actions";
+import { routeCommandKey } from "@features/commands/use-command-shortcuts";
+import { buildRunStory, RunState, RunStory } from "../../../../../lib/engine";
+import { EMPTY_RUN_HISTORY, reduceRunHistory } from "../../../../../lib/run-history";
+import { FrameCommand, FrameReport } from "../../../../../lib/story-frame";
+import { compileRunFrame } from "../../../../../utils/compileStory";
+import { getThemeCss } from "../../../../../themes";
+import { IS_WEB } from "../../../../../platform";
+import { getMeaningModelInfo } from "../../../../../meaning-models";
+
+export interface RunSession {
+  /** `null` until the Run frame reports the run's first state, and while the story has no start node. */
+  state: RunState | null;
+  runStory: RunStory;
+  canRun: boolean;
+  canStepBack: boolean;
+  draftCss: string;
+  setDraftCss: (css: string) => void;
+  commitCss: () => void;
+  draftScript: string;
+  setDraftScript: (script: string) => void;
+  commitScript: () => void;
+  scriptErrors: string[];
+  /** The Run frame's document; a new `key` reloads it. */
+  frame: { key: number; srcdoc: string };
+  attachFrame: (win: Window | null) => void;
+  restart: () => void;
+  stepBack: () => void;
+  jumpTo: (nodeId: string) => void;
+}
+
+const DRAFT_COMMIT_DELAY = 1000;
+const MAX_SCRIPT_ERRORS = 50;
+
+const RunContext = createContext<RunSession | null>(null);
+
+export const useRun = (): RunSession => {
+  const session = useContext(RunContext);
+  if (!session) throw new Error("useRun must be used inside <RunProvider>");
+  return session;
+};
+
+/** Commit the draft after idle time or on `commit`; follow undo, redo and loads. Blank is undefined. */
+const useStoryDraft = (field: "customCss" | "script", undoName: string) => {
+  const value = useStore((s) => s.story[field] ?? "");
+  const updateStory = useStore(doUpdateStory);
+  const [draft, setDraftState] = useState(value);
+  const draftRef = useRef(draft);
+  const setDraft = useCallback((next: string) => {
+    draftRef.current = next;
+    setDraftState(next);
+  }, []);
+
+  // A subscription sees every change, including a commit undone before React renders.
+  useEffect(
+    () =>
+      useStore.subscribe((next, prev) => {
+        if (next.story[field] !== prev.story[field]) setDraft(next.story[field] ?? "");
+      }),
+    [field, setDraft],
+  );
+
+  // Read current refs; blur can occur before React applies a story change.
+  const commit = useCallback(() => {
+    const next = draftRef.current;
+    if (next !== (useStore.getState().story[field] ?? ""))
+      updateStory({ [field]: next || undefined } as Partial<Story>, undoName);
+  }, [field, undoName, updateStory]);
+
+  useEffect(() => {
+    if (draft === value) return;
+    const id = setTimeout(commit, DRAFT_COMMIT_DELAY);
+    return () => clearTimeout(id);
+  }, [draft, value, commit]);
+
+  return [draft, setDraft, commit] as const;
+};
+
+/** Whether the frame may focus its reply field: not while the author is typing elsewhere. */
+const focusAllowed = () => {
+  const active = document.activeElement;
+  return active?.tagName === "IFRAME" || !isEditableTarget(active);
+};
+
+/** Ignore reported shortcuts unless the Run frame has focus. */
+const hasFocus = (frame: Window) => {
+  const active = document.activeElement;
+  return document.hasFocus() && active instanceof HTMLIFrameElement && active.contentWindow === frame;
+};
+
+/**
+ * Shared docked/pop-out Run state. Edits update the frame in place; restart, Go to, script changes and
+ * showing it again reload the frame. Resume unless asked to start.
+ */
+export const RunProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { t } = useTranslation();
+  const story = useStore(selectStory);
+  const runRequest = useStore((s) => s.layout.runRequest);
+
+  const [{ state, past }, dispatch] = useReducer(reduceRunHistory, EMPTY_RUN_HISTORY);
+  const [draftCss, setDraftCss, commitCss] = useStoryDraft("customCss", t("undo.updateStoryCss"));
+  const [draftScript, setDraftScript, commitScript] = useStoryDraft("script", t("undo.updateStoryScript"));
+  const [frameKey, setFrameKey] = useState(0);
+  const [scriptErrors, setScriptErrors] = useState<string[]>([]);
+  const [meaning, setMeaning] = useState<{ id: string; bytes: Uint8Array } | null>(null);
+
+  const frameRef = useRef<Window | null>(null);
+  /** What the next frame to load starts with: `null` resumes the current state. */
+  const startRef = useRef<{ nodeId?: string } | null>(null);
+
+  const runStory = useMemo(() => buildRunStory(story), [story]);
+  const srcdoc = useMemo(() => compileRunFrame(story.script), [story.script]);
+  const { blurb, language, restartLabel } = story;
+  const style = useMemo(
+    () => ({
+      themeCss: getThemeCss(story.theme),
+      customCss: draftCss,
+      title: story.title,
+      blurb: getBlurbHtml({ blurb }),
+      page: { ...getPageLanguage({ language }), restart: getRestartLabel({ restartLabel }) },
+    }),
+    [story.theme, draftCss, story.title, blurb, language, restartLabel],
+  );
+  const meaningId = usesMeaning(story) ? getMeaningModelInfo(story.meaningModel).id : null;
+  const meaningModel = meaning && meaning.id === meaningId ? meaning.bytes : null;
+  const latest = useRef({ state, runStory, style, meaningModel, srcdoc });
+  latest.current = { state, runStory, style, meaningModel, srcdoc };
+
+  const send = useCallback((command: FrameCommand) => frameRef.current?.postMessage(command, "*"), []);
+  const attachFrame = useCallback((win: Window | null) => {
+    frameRef.current = win;
+  }, []);
+
+  const reload = useCallback(() => {
+    setScriptErrors([]);
+    setFrameKey((key) => key + 1);
+  }, []);
+
+  const restart = useCallback(() => {
+    startRef.current = {};
+    reload();
+  }, [reload]);
+
+  const jumpTo = useCallback(
+    (nodeId: string) => {
+      startRef.current = { nodeId };
+      reload();
+    },
+    [reload],
+  );
+
+  const stepBack = useCallback(() => {
+    const target = past[past.length - 1];
+    if (!target) return;
+    dispatch({ type: "stepBack" });
+    send({ type: "resume", story: runStory, state: target });
+  }, [past, runStory, send]);
+
+  useEffect(() => {
+    const onMessage = (e: MessageEvent) => {
+      if (!frameRef.current || e.source !== frameRef.current) return;
+      // The web Run page requests its document after loading.
+      if (IS_WEB && (e.data as { type?: unknown } | null)?.type === "loaded") {
+        frameRef.current.postMessage({ type: "document", html: latest.current.srcdoc }, "*");
+        return;
+      }
+      const report = e.data as FrameReport;
+      switch (report.type) {
+        case "ready": {
+          const { state: current, runStory: playing, style: styled, meaningModel: model } = latest.current;
+          send({ type: "style", ...styled });
+          send({ type: "focus", allowed: focusAllowed() });
+          if (model) send({ type: "meaning", model });
+          const start = startRef.current;
+          startRef.current = null;
+          const nodeId = start?.nodeId ?? playing.startNodeId;
+          if (current && !start) send({ type: "resume", story: playing, state: current });
+          else if (playing.nodes[nodeId]) send({ type: "start", story: playing, nodeId });
+          else dispatch({ type: "clear" });
+          break;
+        }
+        case "state":
+          dispatch({ type: "posted", state: report.state, cause: report.cause });
+          break;
+        case "error":
+          setScriptErrors((errors) => [...errors, report.message].slice(-MAX_SCRIPT_ERRORS));
+          break;
+        case "restart":
+          restart();
+          break;
+        case "key": {
+          if (!hasFocus(frameRef.current)) break;
+          const { editable, ...chord } = report.key;
+          routeCommandKey(chord, editable);
+          break;
+        }
+      }
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, [send, restart]);
+
+  useEffect(() => {
+    const onFocus = () => send({ type: "focus", allowed: focusAllowed() });
+    document.addEventListener("focusin", onFocus);
+    document.addEventListener("focusout", onFocus);
+    return () => {
+      document.removeEventListener("focusin", onFocus);
+      document.removeEventListener("focusout", onFocus);
+    };
+  }, [send]);
+
+  useEffect(() => send({ type: "story", story: runStory }), [runStory, send]);
+
+  // The meaning model loads once a path matches by meaning; a frame already playing gets it then.
+  useEffect(() => {
+    if (!meaningId || meaningModel) return;
+    let current = true;
+    loadMeaningModel(meaningId).then((loaded) => {
+      if (current && loaded) setMeaning({ id: meaningId, bytes: loaded.bytes });
+    });
+    return () => {
+      current = false;
+    };
+  }, [meaningId, meaningModel]);
+  useEffect(() => {
+    if (meaningModel) send({ type: "meaning", model: meaningModel });
+  }, [meaningModel, send]);
+  useEffect(() => send({ type: "style", ...style }), [style, send]);
+
+  const handledRequest = useRef(runRequest);
+  useEffect(() => {
+    if (runRequest === handledRequest.current) return;
+    handledRequest.current = runRequest;
+    restart();
+  }, [runRequest, restart]);
+
+  const loadedScript = useRef(story.script);
+  useEffect(() => {
+    if (story.script === loadedScript.current) return;
+    loadedScript.current = story.script;
+    reload();
+  }, [story.script, reload]);
+
+  useEffect(() => {
+    if (state && !runStory.nodes[state.currentNodeId]) restart();
+  }, [state, runStory, restart]);
+
+  const session = useMemo<RunSession>(
+    () => ({
+      state,
+      runStory,
+      canRun: !!state || !!runStory.nodes[runStory.startNodeId],
+      canStepBack: past.length > 0,
+      draftCss,
+      setDraftCss,
+      commitCss,
+      draftScript,
+      setDraftScript,
+      commitScript,
+      scriptErrors,
+      frame: { key: frameKey, srcdoc },
+      attachFrame,
+      restart,
+      stepBack,
+      jumpTo,
+    }),
+    [
+      state,
+      runStory,
+      past.length,
+      draftCss,
+      setDraftCss,
+      commitCss,
+      draftScript,
+      setDraftScript,
+      commitScript,
+      scriptErrors,
+      frameKey,
+      srcdoc,
+      attachFrame,
+      restart,
+      stepBack,
+      jumpTo,
+    ],
+  );
+
+  return <RunContext.Provider value={session}>{children}</RunContext.Provider>;
+};

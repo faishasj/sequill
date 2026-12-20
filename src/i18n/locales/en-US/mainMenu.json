@@ -1,0 +1,35 @@
+{
+  "ready": "READY.",
+  "start": "Start",
+  "recent": "Recent",
+  "examples": "Examples",
+  "newStory": "New story",
+  "open": "Open…",
+  "starred": "Starred",
+  "settings": "Settings…",
+  "openStory": "Open",
+  "star": "Star",
+  "unstar": "Unstar",
+  "moreActions": "More actions",
+  "removeFromRecent": "Remove from recent",
+  "unreadable": "Couldn't open “{file}”: it isn't a Sequill story",
+  "readError": "Couldn't open “{file}”: {reason}",
+  "noRecent": "No recent stories. Create one, open a file or try an example below.",
+  "keptInBrowser": "Stories are kept in this browser. Use Download in the menu to keep a copy elsewhere.",
+  "deleteStory": "Delete…",
+  "deleteTitle": "Delete “{title}”?",
+  "deleteDetail": "It's kept only in this browser, so it can't be brought back.",
+  "deleteConfirm": "Delete",
+  "deleteFailed": "Couldn't delete “{title}”: {reason}",
+  "restore": {
+    "title": "Restore unsaved story?",
+    "body": "Sequill closed before saving changes to “{title}”. Restore them or discard them.",
+    "unkeptBody": "Changes to “{title}” couldn't be saved or kept for later: {reason}. Restore them to save them another way, or discard them.",
+    "discard": "Discard",
+    "restore": "Restore"
+  },
+  "themePicker": {
+    "title": "New story · choose a theme",
+    "create": "Create story"
+  }
+}

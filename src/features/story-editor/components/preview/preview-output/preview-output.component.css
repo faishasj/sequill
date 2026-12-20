@@ -1,0 +1,18 @@
+.preview-output-node p {
+  margin: 4px 0;
+}
+
+.preview-output-node h1,
+.preview-output-node h2 {
+  margin: 8px 0 4px;
+}
+
+.preview-output-node blockquote {
+  border-left: 3px solid var(--sq-border-strong);
+  margin: 4px 0;
+  padding-left: 12px;
+}
+
+.preview-output-node img {
+  max-width: 100%;
+}

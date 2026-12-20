@@ -1,0 +1,20 @@
+<!doctype html>
+<html>
+  <head>
+    <!--
+      The Run frame inherits this policy. It plays the story page, whose player and story script
+      are inline scripts ('unsafe-inline'), and story scripts may eval as they can in an export.
+      Story scripts can't reach the editor: the frame is sandboxed with an opaque origin, and the
+      window has context isolation and no Node.js.
+    -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:;"
+    />
+    <meta charset="UTF-8" />
+    <title>Sequill</title>
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>

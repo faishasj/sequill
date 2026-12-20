@@ -1,0 +1,10 @@
+{
+  "mapNotOnPage": "“{name}” is a Map: CSS hooks don't support Maps",
+  "noVariable": "no CSS hook for variable “{name}”",
+  "noTag": "no node or text has tag “{name}”",
+  "onlyTextTag": "only text has tag “{name}”: data-tags only matches node tags",
+  "noNodeTag": "no node has tag “{name}”",
+  "noAnchor": "no node has anchor “{name}”",
+  "notState": "“{name}” isn't a valid page state: use {states} or {last}",
+  "notNumber": "“{name}” isn't a Number: only Numbers set --var-{name}"
+}

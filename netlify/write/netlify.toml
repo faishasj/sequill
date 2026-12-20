@@ -1,0 +1,13 @@
+# Repository-built sites only. Production uses .github/workflows/deploy-web.yml.
+# Setup: docs/web-hosting.md.
+
+[build]
+  command = "npm run build:web"
+  publish = "out/web"
+
+[build.environment]
+  NODE_VERSION = "22"
+  # The npm that wrote the lockfile, as in package.json's packageManager.
+  NPM_VERSION = "11.9.0"
+  # The web build doesn't need Electron's binary.
+  ELECTRON_SKIP_BINARY_DOWNLOAD = "1"

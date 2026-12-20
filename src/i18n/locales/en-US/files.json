@@ -1,0 +1,29 @@
+{
+  "discardTitle": "Discard unsaved changes?",
+  "discardDetail": "Your changes since the last save will be lost.",
+  "discardChanges": "Discard changes",
+  "cancel": "Cancel",
+  "storyFiles": "Sequill files",
+  "imageFiles": "Images",
+  "zipFiles": "ZIP files",
+  "htmlFiles": "HTML files",
+  "untitledFile": "Untitled",
+  "untitledStory": "Untitled story",
+  "writeErrors": {
+    "ENOENT": "its folder no longer exists",
+    "EACCES": "permission denied",
+    "EPERM": "permission denied",
+    "EROFS": "the disk is read-only",
+    "ENOSPC": "the disk is full",
+    "EISDIR": "a folder has that name"
+  },
+  "browserFull": "the browser has no room left for it",
+  "changedInAnotherTab": "another tab changed or deleted it since. Use Save as… to keep this version",
+  "notAStory": "it isn't a Sequill story",
+  "importGone": "the file is no longer waiting to be kept. Open it again",
+  "readErrors": {
+    "EACCES": "permission denied",
+    "EPERM": "permission denied",
+    "EISDIR": "it's a folder"
+  }
+}

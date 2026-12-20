@@ -1,0 +1,4 @@
+{
+  "syntaxError": "syntax error: {message}",
+  "builtIn": "“{name}” is a built-in function: expressions use the built-in instead"
+}

@@ -1,0 +1,58 @@
+.editable {
+  font-family: var(--sq-font-prose);
+  font-size: 14px;
+  line-height: 1.6;
+  user-select: text;
+  cursor: text;
+}
+
+.editable > *:first-child {
+  margin-top: 1em;
+}
+
+.editable img {
+  max-width: 100%;
+}
+
+.editable blockquote {
+  border-left: 3px solid var(--sq-border-strong);
+  margin: 0;
+  padding: 2px 0 2px 16px;
+  font-style: italic;
+  color: var(--sq-text-muted);
+}
+
+.editable code {
+  font-family: var(--sq-font-mono);
+  font-size: 0.875em;
+  background: var(--sq-raised);
+  border: 1px solid var(--sq-border);
+  padding: 1px 6px;
+}
+
+/* Kept in the DOM so Slate can map the caret onto them. */
+.editable .variableBrace {
+  font-size: 0;
+}
+
+.editable .sq-conditional {
+  margin: 1em 0;
+}
+
+/* The label is a MUI ButtonBase, whose reset (padding, colour, background, font) outranks `.sq-branch-label`. */
+.editable .sq-branch-label {
+  padding: 0 8px;
+  background: var(--sq-raised);
+  color: var(--sq-magenta);
+  font-family: var(--sq-font-mono);
+  cursor: pointer;
+  user-select: none;
+}
+
+.editable .sq-branch-label:hover {
+  background: var(--sq-hover);
+}
+
+.editable .sq-branch > :not(.sq-branch-label) {
+  margin: 8px 12px;
+}

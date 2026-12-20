@@ -1,0 +1,22 @@
+{
+  "settings": "Settings…",
+  "file": "File",
+  "new": "New",
+  "open": "Open…",
+  "openExample": "Open example…",
+  "save": "Save",
+  "saveAs": "Save as…",
+  "download": "Download",
+  "exit": "Exit",
+  "edit": "Edit",
+  "undo": "Undo",
+  "undoAction": "Undo {action}",
+  "redo": "Redo",
+  "redoAction": "Redo {action}",
+  "help": "Help",
+  "docs": "Documentation",
+  "reportProblem": "Report a problem",
+  "showCrashReports": "Show crash reports",
+  "licenses": "Third-party licenses…",
+  "about": "About Sequill"
+}

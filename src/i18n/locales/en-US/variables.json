@@ -1,0 +1,20 @@
+{
+  "mapEntryFormat": "Write “{entry}” as key: value.",
+  "mapKeyTwice": "Key “{key}” appears twice.",
+  "mapEntryNumber": "Entry “{key}” must be a number.",
+  "mapEntryBoolean": "Entry “{key}” must be true or false.",
+  "minNumber": "Min must be a number.",
+  "maxNumber": "Max must be a number.",
+  "minAboveMax": "Min can't be greater than Max.",
+  "between": "between {min} and {max}",
+  "atLeast": "at least {min}",
+  "atMost": "at most {max}",
+  "nameEmpty": "Variable name cannot be empty.",
+  "nameSpaces": "Variable name cannot contain spaces.",
+  "nameMapSyntax": "Variable name cannot contain . [ ] {open} or {close}.",
+  "nameUnique": "Another variable already uses this name.",
+  "nameBuiltIn": "“{name}” is a built-in variable.",
+  "initialNumber": "Initial value must be a number.",
+  "initialBounds": "Initial value must be {bounds}.",
+  "entryBounds": "Entry “{key}” must be {bounds}."
+}

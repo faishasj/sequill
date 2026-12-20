@@ -1,0 +1,11 @@
+{
+  "title": "About Sequill",
+  "version": "Version {version}",
+  "webVersion": "Version {version} (web)",
+  "copyright": "© {year} Faisha Surjatin",
+  "license": "Released under the MIT License.",
+  "website": "sequill.app",
+  "source": "Source code",
+  "licenses": "Third-party licenses…",
+  "close": "Close"
+}

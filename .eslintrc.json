@@ -1,0 +1,108 @@
+{
+  "env": {
+    "browser": true,
+    "es6": true,
+    "node": true
+  },
+  "extends": [
+    "eslint:recommended",
+    "plugin:@typescript-eslint/eslint-recommended",
+    "plugin:@typescript-eslint/recommended",
+    "plugin:import/recommended",
+    "plugin:import/electron",
+    "plugin:import/typescript",
+    "plugin:react-hooks/recommended"
+  ],
+  "plugins": [
+    "react-hooks",
+    "unused-imports",
+    "i18next"
+  ],
+  "parser": "@typescript-eslint/parser",
+  "rules": {
+    "import/no-named-as-default": "off",
+    "import/no-unresolved": ["error", { "ignore": ["^@electron/fuses$"] }],
+    "react-hooks/rules-of-hooks": "error",
+    "react-hooks/exhaustive-deps": "warn",
+    "@typescript-eslint/no-unused-vars": "off",
+    "unused-imports/no-unused-imports": "error",
+    "unused-imports/no-unused-vars": [
+      "error",
+      {
+        "vars": "all",
+        "varsIgnorePattern": "^_",
+        "args": "after-used",
+        "argsIgnorePattern": "^_"
+      }
+    ]
+  },
+  "settings": {
+    "import/resolver": {
+      "typescript": {
+        "project": "./tsconfig.json"
+      }
+    }
+  },
+  "overrides": [
+    {
+      "files": [
+        "src/**/*.tsx"
+      ],
+      "excludedFiles": [
+        "src/__tests__/**"
+      ],
+      "rules": {
+        "i18next/no-literal-string": [
+          "error",
+          {
+            "mode": "jsx-only",
+            "jsx-attributes": {
+              "include": [
+                "aria-label",
+                "aria-valuetext",
+                "title",
+                "placeholder",
+                "label",
+                "alt",
+                "hint",
+                "helperText",
+                "ariaLabel",
+                "submitLabel",
+                "description",
+                "action",
+                "dragLabel",
+                "confirmLabel",
+                "message"
+              ]
+            },
+            "callees": {
+              "exclude": [
+                "i18n(ext)?",
+                "t",
+                "translate",
+                "commandSpec",
+                "mnemonicOf",
+                "require",
+                "getExportFileName"
+              ]
+            },
+            "words": {
+              "exclude": [
+                "[^A-Za-z]+",
+                "true",
+                "false",
+                "esc",
+                "\\{x\\}"
+              ]
+            },
+            "object-properties": {
+              "exclude": [
+                ".*"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

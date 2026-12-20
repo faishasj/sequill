@@ -1,0 +1,6 @@
+{
+  "anchorInvalid": "Use A–Z, a–z, 0–9, _ and -. Start with a letter or _, optionally preceded by -.",
+  "anchorUnique": "Another node already uses this anchor.",
+  "tagInvalid": "Use A–Z, a–z, 0–9, _ and -. Start with a letter or _, optionally preceded by -.",
+  "tagReserved": "The story page already uses “{tag}” as a CSS class."
+}

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Sequill run</title>
+  </head>
+  <body>
+    <!-- Separate Run origin and sandboxed frame; its CSP permits story scripts while the editor's forbids them. The editor sends the compiled document after load. -->
+    <script>
+      (function () {
+        var editor = window.parent;
+        if (editor === window) return;
+        function onMessage(event) {
+          if (event.source !== editor || !event.data || event.data.type !== "document") return;
+          window.removeEventListener("message", onMessage);
+          document.open();
+          document.write(String(event.data.html));
+          document.close();
+        }
+        window.addEventListener("message", onMessage);
+        editor.postMessage({ type: "loaded" }, "*");
+      })();
+    </script>
+  </body>
+</html>

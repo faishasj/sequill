@@ -1,0 +1,64 @@
+{
+  "actions": {
+    "SET": "set to",
+    "APPEND": "append",
+    "REMOVE": "remove",
+    "ADD": "add",
+    "SUBTRACT": "subtract",
+    "MULTIPLY": "multiply by",
+    "DIVIDE": "divide by",
+    "OR": "or",
+    "NOT": "not",
+    "AND": "and",
+    "RANDOM": "set to random",
+    "SHUFFLE": "shuffle",
+    "UNSET": "unset",
+    "CALL": "set by function"
+  },
+  "comparators": {
+    "EQUAL_TO": "is",
+    "NOT_EQUAL_TO": "is not",
+    "CONTAINS": "contains",
+    "NOT_CONTAINS": "lacks",
+    "CONTAINS_WORD": "has word",
+    "NOT_CONTAINS_WORD": "lacks word",
+    "STARTS_WITH": "starts with",
+    "ENDS_WITH": "ends with",
+    "GREATER_THAN": "greater than",
+    "LESS_THAN": "less than",
+    "GEQ_TO": "at least",
+    "LEQ_TO": "at most",
+    "EXISTS": "exists",
+    "NOT_EXISTS": "missing",
+    "MEANS": "means"
+  },
+  "connectives": {
+    "AND": "and",
+    "OR": "or"
+  },
+  "variableTypes": {
+    "TEXT": "Text",
+    "NUMBER": "Number",
+    "BOOLEAN": "Boolean",
+    "LIST": "List",
+    "MAP": "Map",
+    "BUTTON": "Choice",
+    "NODE": "Node"
+  },
+  "commentColors": {
+    "YELLOW": "Yellow",
+    "GREEN": "Green",
+    "BLUE": "Blue",
+    "PINK": "Pink"
+  },
+  "magic": {
+    "response": "response",
+    "link": "link",
+    "lastResponse": "last response",
+    "lastNode": "last node",
+    "nextNode": "next node",
+    "thisNode": "this node",
+    "visits": "visits",
+    "turns": "turns"
+  }
+}

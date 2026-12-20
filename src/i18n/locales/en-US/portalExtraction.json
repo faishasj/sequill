@@ -1,0 +1,8 @@
+{
+  "nothingSelected": "Select the nodes you want to move.",
+  "startNode": "The start node can't move into a portal. Remove it from the selection or mark another node as start.",
+  "entryOrExit": "A portal's entry and exits must stay in that portal. Remove them from the selection.",
+  "manyEntries": "Paths enter the selection at {nodes} nodes. A portal needs a single entry. Include the source nodes or retarget the incoming paths to one node.",
+  "manyDestinations": "Paths leave the selection for {nodes} different nodes. A portal returns to one node. Include those nodes or retarget the outgoing paths to one node.",
+  "portalEntry": "A portal node can't be another portal's entry. Include the node before it in the selection."
+}

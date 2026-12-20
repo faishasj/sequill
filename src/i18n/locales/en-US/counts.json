@@ -1,0 +1,17 @@
+{
+  "lines_one": "{count} line",
+  "lines_other": "{count} lines",
+  "functions_one": "{count} function",
+  "functions_other": "{count} functions",
+  "nodes_one": "{count} node",
+  "nodes_other": "{count} nodes",
+  "paths_one": "{count} path",
+  "paths_other": "{count} paths",
+  "variables_one": "{count} variable",
+  "variables_other": "{count} variables",
+  "errors_one": "{count} error",
+  "errors_other": "{count} errors",
+  "warnings_one": "{count} warning",
+  "warnings_other": "{count} warnings",
+  "justNow": "just now"
+}

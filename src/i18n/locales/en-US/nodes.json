@@ -1,0 +1,20 @@
+{
+  "newNode": "New node",
+  "newPortal": "Portal",
+  "untitledNode": "Untitled node",
+  "exit": "Exit",
+  "fork": "Fork",
+  "missingPortal": "Missing portal",
+  "kinds": {
+    "START": "START",
+    "END": "END",
+    "EXIT": "EXIT",
+    "RANDOM": "RANDOM",
+    "FORK": "FORK",
+    "PORTAL": "PORTAL",
+    "ENTRY": "ENTRY",
+    "TEXT": "TEXT",
+    "CHOICE": "CHOICE",
+    "AUTO": "AUTO"
+  }
+}

@@ -1,0 +1,106 @@
+{
+  "labels": {
+    "palette": {
+      "open": "Show all commands"
+    },
+    "run": {
+      "start": "Run story",
+      "restart": "Restart run",
+      "popOut": "Pop out run window",
+      "dock": "Dock run window"
+    },
+    "panel": {
+      "toggle": "Toggle bottom panel",
+      "run": "Panel: Run",
+      "problems": "Panel: Problems"
+    },
+    "sidebar": {
+      "toggle": "Toggle sidebar"
+    },
+    "view": {
+      "explorer": "Sidebar: Explorer",
+      "settings": "Sidebar: Story settings",
+      "export": "Export story…"
+    },
+    "inspector": {
+      "content": "Inspector: Content",
+      "paths": "Inspector: Paths",
+      "actions": "Inspector: Actions",
+      "properties": "Inspector: Properties"
+    },
+    "node": {
+      "add": "Add node",
+      "addFork": "Add fork",
+      "moveToPortal": "Move to new portal…"
+    },
+    "comment": {
+      "add": "Add comment",
+      "toggleHidden": "Toggle comments"
+    },
+    "edit": {
+      "selectAll": "Select all",
+      "duplicate": "Duplicate",
+      "undo": "Undo",
+      "redo": "Redo"
+    },
+    "arrange": {
+      "alignLeft": "Align left",
+      "alignCentre": "Align horizontal centers",
+      "alignRight": "Align right",
+      "alignTop": "Align top",
+      "alignMiddle": "Align vertical centers",
+      "alignBottom": "Align bottom",
+      "distributeHorizontal": "Distribute horizontally",
+      "distributeVertical": "Distribute vertically"
+    },
+    "graph": {
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "fit": "Fit graph to view",
+      "mainGraph": "Back to main graph"
+    },
+    "file": {
+      "new": "New story",
+      "open": "Open story…",
+      "save": "Save",
+      "saveAs": "Save as…",
+      "download": "Download story"
+    },
+    "app": {
+      "settings": "Settings…"
+    },
+    "appearance": {
+      "system": "Appearance: System",
+      "dark": "Appearance: Dark",
+      "light": "Appearance: Light",
+      "contrast": "Appearance: High contrast"
+    },
+    "dev": {
+      "pseudoLocale": "Developer: Toggle pseudo-locale"
+    }
+  },
+  "hints": {
+    "palette": {
+      "open": "Commands"
+    },
+    "run": {
+      "start": "Run"
+    },
+    "panel": {
+      "toggle": "Panel"
+    },
+    "file": {
+      "save": "Save"
+    }
+  },
+  "groups": {
+    "General": "General",
+    "Run": "Run",
+    "View": "View",
+    "File": "File",
+    "Node": "Node",
+    "Edit": "Edit",
+    "Arrange": "Arrange",
+    "Preferences": "Preferences"
+  }
+}

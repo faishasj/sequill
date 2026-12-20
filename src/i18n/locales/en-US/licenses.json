@@ -1,0 +1,9 @@
+{
+  "title": "Third-party licenses",
+  "list": "Software",
+  "missing": "This build has no license list.",
+  "chromium": "Chromium's license, and those of the components it includes, are listed on a page of their own.",
+  "openChromium": "Open in browser",
+  "chromiumMissing": "Couldn't find Chromium's licenses in this build.",
+  "close": "Close"
+}

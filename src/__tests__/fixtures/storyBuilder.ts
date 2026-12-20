@@ -1,0 +1,151 @@
+import {
+  ActionGroup,
+  ACTION,
+  COMPARATOR,
+  Condition,
+  CustomElement,
+  MapValue,
+  MapValueType,
+  Node,
+  NodeData,
+  Path,
+  PATH_TYPE,
+  Story,
+  Variable,
+  VARIABLE_TYPE,
+} from "@models";
+
+export const prose = (text: string) => ({
+  children: [{ type: "paragraph" as const, children: [{ text }] }],
+});
+
+export const link = (id: string, text: string) => ({
+  type: "link" as const,
+  id,
+  children: [{ text }],
+});
+
+export const linkedProse = (...parts: (string | ReturnType<typeof link>)[]) => ({
+  children: [
+    {
+      type: "paragraph" as const,
+      children: parts.map((p) => (typeof p === "string" ? { text: p } : p)),
+    },
+  ],
+});
+
+export const linkNode = (
+  id: string,
+  parts: (string | ReturnType<typeof link>)[],
+  data: Partial<NodeData> = {},
+): Node => ({
+  id,
+  position: { x: 0, y: 0 },
+  data: { pathType: PATH_TYPE.BUTTON, content: linkedProse(...parts), ...data },
+});
+
+export const paragraph = (text: string): CustomElement => ({ type: "paragraph", children: [{ text }] });
+
+/** A branch of a conditional: shows its blocks when `conditions` hold (an empty list always holds). */
+export const branch = (conditions: Condition[], ...blocks: CustomElement[]): CustomElement => ({
+  type: "branch",
+  conditions,
+  children: blocks,
+});
+
+export const conditional = (...branches: CustomElement[]): CustomElement => ({
+  type: "conditional",
+  children: branches,
+});
+
+export const blocksNode = (id: string, blocks: CustomElement[], data: Partial<NodeData> = {}): Node => ({
+  id,
+  position: { x: 0, y: 0 },
+  data: { pathType: PATH_TYPE.TEXT, content: { children: blocks }, ...data },
+});
+
+export const node = (id: string, text: string, data: Partial<NodeData> = {}): Node => ({
+  id,
+  position: { x: 0, y: 0 },
+  data: { pathType: PATH_TYPE.TEXT, content: prose(text), ...data },
+});
+
+export const fork = (id: string, data: Partial<NodeData> = {}): Node => ({
+  id,
+  position: { x: 0, y: 0 },
+  data: { pathType: PATH_TYPE.CONDITION, isForkNode: true, ...data },
+});
+
+export const portalRef = (id: string, portalId: string, data: Partial<NodeData> = {}): Node => ({
+  id,
+  position: { x: 0, y: 0 },
+  data: { pathType: PATH_TYPE.TEXT, isPortalRef: true, portalId, ...data },
+});
+
+let pathCount = 0;
+export const path = (source: string, target: string, conditions: Condition[] = []): Path => ({
+  id: `path-${pathCount++}`,
+  source,
+  target,
+  data: { conditions },
+});
+
+export const responseIs = (value: string): Condition => ({
+  variable: "response",
+  comparator: COMPARATOR.EQUAL_TO,
+  value,
+});
+
+export const responseMeans = (value: string): Condition => ({
+  variable: "response",
+  comparator: COMPARATOR.MEANS,
+  value,
+});
+
+export const textVariable = (name: string, initialValue = ""): Variable => ({
+  id: name,
+  name,
+  type: VARIABLE_TYPE.TEXT,
+  initialValue,
+});
+
+export const numberVariable = (name: string, initialValue = 0): Variable => ({
+  id: name,
+  name,
+  type: VARIABLE_TYPE.NUMBER,
+  initialValue,
+});
+
+export const listVariable = (name: string, initialValue: string[] = []): Variable => ({
+  id: name,
+  name,
+  type: VARIABLE_TYPE.LIST,
+  initialValue,
+});
+
+export const mapVariable = (
+  name: string,
+  valueType: MapValueType,
+  initialValue: MapValue = {},
+  id = name,
+): Variable => ({ id, name, type: VARIABLE_TYPE.MAP, valueType, initialValue });
+
+export const set = (variable: string, value: string | number): ActionGroup[] => [
+  { actions: [{ variable, action: ACTION.SET, value }] },
+];
+
+export const add = (variable: string, value: number): ActionGroup[] => [
+  { actions: [{ variable, action: ACTION.ADD, value }] },
+];
+
+/** The first node is the start node. */
+export const story = (nodes: Node[], paths: Path[], extra: Partial<Story> = {}): Story => ({
+  title: "Test",
+  nodes,
+  paths,
+  variables: [],
+  startNodeId: nodes[0].id,
+  errorMessages: ["Error"],
+  replaceNode: false,
+  ...extra,
+});

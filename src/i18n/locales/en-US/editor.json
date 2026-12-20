@@ -1,0 +1,58 @@
+{
+  "views": {
+    "explorer": "Explorer",
+    "export": "Export",
+    "settings": "Story settings"
+  },
+  "activity": "Activity",
+  "panel": "Panel",
+  "run": "Run",
+  "problems": "Problems",
+  "hidePanel": "Hide panel",
+  "runPoppedOut": "The run is in a separate window. <dock>Dock it here</dock>.",
+  "inspector": "Inspector",
+  "closeInspector": "Close inspector",
+  "tabs": {
+    "content": "Content",
+    "paths": "Paths",
+    "actions": "Actions",
+    "properties": "Properties"
+  },
+  "resizeSidebar": "Resize sidebar",
+  "resizePanel": "Resize panel",
+  "resizeInspector": "Resize inspector",
+  "windowTitle": "{title} — Sequill",
+  "saveFailed": "Couldn't save the story: {reason}",
+  "autosaveFailed": "Couldn't save “{file}”: {reason}",
+  "recoveryFailed": "Couldn't save a recovery copy: {reason}",
+  "palette": {
+    "label": "Commands",
+    "commands": "Commands",
+    "nodes": "Nodes",
+    "placeholder": "Search commands or nodes",
+    "input": "Command",
+    "results": "Results",
+    "noMatches": "No matches"
+  },
+  "hints": {
+    "select": "select",
+    "go": "go",
+    "add": "add",
+    "close": "close"
+  },
+  "portalName": {
+    "title": "New portal",
+    "name": "Name",
+    "rename": "Rename",
+    "create": "Create"
+  },
+  "addPortal": {
+    "label": "Add portal",
+    "find": "Find a portal or enter a new name",
+    "nameNew": "Name a new portal",
+    "input": "Portal",
+    "list": "Portals",
+    "empty": "No portals yet. Type a name to create one.",
+    "newPortal": "New portal “{name}”"
+  }
+}

@@ -1,0 +1,80 @@
+name: Bug report
+description: Something in Sequill doesn't work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Report security vulnerabilities privately as described in the [security policy](https://github.com/faishasj/sequill-desktop/blob/main/SECURITY.md), not in a public issue.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you saw, and what you expected to see instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: >-
+        Describe the smallest set of steps that shows the problem. If it happens
+        intermittently, describe what you were doing when it happened and how
+        often. If it depends on a particular story, attach a small example by
+        putting its `.sequill` file in a `.zip` file.
+        Remove any private content or unpublished writing you don't want to share.
+      placeholder: |
+        1. Open a new story
+        2. Connect two nodes with a Choice path
+        3. …
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Sequill version
+      description: >-
+        Find it under **Sequill › About Sequill** on macOS or **Help › About
+        Sequill** on Windows and Linux. If you can't open Sequill, enter the
+        version you installed, or say if you're not sure.
+      placeholder: "1.0.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - macOS
+        - Windows
+        - Linux
+    validations:
+      required: true
+  - type: input
+    id: os-version
+    attributes:
+      label: Operating system version
+      description: Enter the version if you know it.
+      placeholder: macOS 15, Windows 11 24H2 or Ubuntu 24.04
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where does it happen?
+      options:
+        - Installing or updating Sequill
+        - Opening Sequill
+        - In the editor
+        - In the Run tab
+        - While exporting a story
+        - In an exported story
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else?
+      description: >-
+        Screenshots, exact error messages or other details that help explain the
+        problem. For an exported story, include the browser and its version if
+        you know it. Remove private information before sharing attachments.

@@ -5,7 +5,7 @@ import { MakerSquirrel } from '@electron-forge/maker-squirrel';
 import { MakerZIP } from '@electron-forge/maker-zip';
 import { MakerDMG } from '@electron-forge/maker-dmg';
 import { MakerDeb } from '@electron-forge/maker-deb';
-import { MakerRpm } from '@electron-forge/maker-rpm';
+import { MakerRpm, type MakerRpmConfigOptions } from '@electron-forge/maker-rpm';
 import { PublisherGitHub } from '@electron-forge/publisher-github';
 import { AutoUnpackNativesPlugin } from '@electron-forge/plugin-auto-unpack-natives';
 import { WebpackPlugin } from '@electron-forge/plugin-webpack';
@@ -97,7 +97,9 @@ const config: ForgeConfig = {
     // The DMG is for people to install from; the ZIP is what auto-update downloads on macOS.
     new MakerDMG({ icon: "./assets/icons/icon.icns", format: "ULFO" }),
     new MakerZIP({}, ['darwin']),
-    new MakerRpm({ options: linuxPackage }),
+    // electron-installer-redhat's own spec copies from a relative path, but rpm 4.20+ runs %install
+    // in a subfolder of BUILD; this copy of it uses the absolute path. specTemplate isn't in its types.
+    new MakerRpm({ options: { ...linuxPackage, specTemplate: "./assets/linux/rpm.spec.ejs" } as MakerRpmConfigOptions }),
     new MakerDeb({ options: { ...linuxPackage, maintainer: AUTHOR, section: "devel" } }),
   ],
   // `npm run publish` uploads the installers to a draft release for the version's tag, which stays

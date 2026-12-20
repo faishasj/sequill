@@ -1,5 +1,4 @@
 import { t } from "@i18n";
-import { v4 as uuidv4 } from "uuid";
 import { Node as FlowNode } from "@xyflow/react";
 import { ActionGroup, CustomElement, PATH_TYPE } from "@models";
 
@@ -47,7 +46,7 @@ export interface NodeButton {
 export const NEW_NODE_SIZE = { width: 200, height: 100 };
 
 export const newPortalRefNode = (portalId: string): Node => ({
-  id: uuidv4(),
+  id: crypto.randomUUID(),
   data: {
     content: {
       children: [{ type: "paragraph", children: [{ text: t("nodes.newPortal") }] }],
@@ -63,7 +62,7 @@ export const newPortalRefNode = (portalId: string): Node => ({
 });
 
 export const newForkNode = (): Node => ({
-  id: uuidv4(),
+  id: crypto.randomUUID(),
   data: {
     pathType: PATH_TYPE.CONDITION,
     isEndNode: false,
@@ -77,7 +76,7 @@ export const newForkNode = (): Node => ({
 });
 
 export const newNode = (pathType: PATH_TYPE = PATH_TYPE.TEXT): Node => ({
-  id: uuidv4(),
+  id: crypto.randomUUID(),
   data: {
     content: {
       children: [{ type: "paragraph", children: [{ text: t("nodes.newNode") }] }],

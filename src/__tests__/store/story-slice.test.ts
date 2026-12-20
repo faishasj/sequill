@@ -24,11 +24,10 @@ import {
   COMMENT_COLOR,
   newComment,
 } from "@models";
-import { v4 as uuidv4 } from "uuid";
 import { selectHasUnsavedChanges } from "../../features/story-editor/store/selectors";
 import { RootState } from "@store";
 
-const makePortal = (): Portal => ({ id: uuidv4(), name: "Test Portal" });
+const makePortal = (): Portal => ({ id: crypto.randomUUID(), name: "Test Portal" });
 
 type TestStore = HistorySlice & StorySlice & UserDataSlice;
 
@@ -130,11 +129,11 @@ describe("nodes", () => {
     const store = makeStore();
     const node = newNode();
     const groupA: ActionGroup = {
-      id: uuidv4(),
+      id: crypto.randomUUID(),
       actions: [{ variable: "v1", action: ACTION.SET, value: "a" }],
     };
     const groupB: ActionGroup = {
-      id: uuidv4(),
+      id: crypto.randomUUID(),
       actions: [{ variable: "v2", action: ACTION.SET, value: "b" }],
     };
     store.getState().addNode(node);
@@ -153,11 +152,11 @@ describe("nodes", () => {
     const store = makeStore();
     const node = newNode();
     const groupA: ActionGroup = {
-      id: uuidv4(),
+      id: crypto.randomUUID(),
       actions: [{ variable: "v1", action: ACTION.SET, value: "a" }],
     };
     const groupB: ActionGroup = {
-      id: uuidv4(),
+      id: crypto.randomUUID(),
       actions: [{ variable: "v2", action: ACTION.SET, value: "b" }],
     };
     store.getState().addNode(node);
@@ -448,14 +447,14 @@ describe("paths", () => {
     const store = makeStore();
     const path = newPath();
     const condA: Condition = {
-      id: uuidv4(),
+      id: crypto.randomUUID(),
       variable: "v1",
       comparator: COMPARATOR.EQUAL_TO,
       value: "a",
       connective: CONNECTIVE.AND,
     };
     const condB: Condition = {
-      id: uuidv4(),
+      id: crypto.randomUUID(),
       variable: "v2",
       comparator: COMPARATOR.EQUAL_TO,
       value: "b",
@@ -477,14 +476,14 @@ describe("paths", () => {
     const store = makeStore();
     const path = newPath();
     const condA: Condition = {
-      id: uuidv4(),
+      id: crypto.randomUUID(),
       variable: "v1",
       comparator: COMPARATOR.EQUAL_TO,
       value: "a",
       connective: CONNECTIVE.AND,
     };
     const condB: Condition = {
-      id: uuidv4(),
+      id: crypto.randomUUID(),
       variable: "v2",
       comparator: COMPARATOR.EQUAL_TO,
       value: "b",

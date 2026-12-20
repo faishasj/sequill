@@ -22,7 +22,6 @@ import {
   EdgeChange,
   ConnectionState,
 } from "@xyflow/react";
-import { v4 as uuidv4 } from "uuid";
 
 import {
   CanvasControls,
@@ -434,7 +433,7 @@ export const GraphEditor = () => {
       );
       if (!isAlreadyConnected)
         addPath({
-          id: uuidv4(),
+          id: crypto.randomUUID(),
           source: connection.source,
           target: connection.target,
           data: {
@@ -447,7 +446,7 @@ export const GraphEditor = () => {
 
   const addConnectedNode = useCallback(
     (kind: "node" | "fork", position: XYPosition, source: string, sourceHandle: string | null) => {
-      const target = uuidv4();
+      const target = crypto.randomUUID();
       beginBatch(t("undo.addConnectedNode"));
       addNodeAt(kind, position, target);
       onConnectNodes({ source, sourceHandle, target });
@@ -570,7 +569,7 @@ export const GraphEditor = () => {
   const onCreatePortal = useCallback(
     (name: string) => {
       if (!addPortalAt) return;
-      const id = uuidv4();
+      const id = crypto.randomUUID();
       beginBatch(t("undo.newPortal"));
       addPortal({ id, name });
       onAddPortalRefNode(addPortalAt, id);

@@ -1,5 +1,4 @@
 import { MessageKey, messageRecord } from "@i18n";
-import { v4 as uuidv4 } from "uuid";
 import { Node as FlowNode, XYPosition } from "@xyflow/react";
 import { Node } from "@models";
 
@@ -46,7 +45,7 @@ export const newComment = (
   position: XYPosition = { x: 0, y: 0 },
   portalMembership?: string,
 ): StoryComment => ({
-  id: uuidv4(),
+  id: crypto.randomUUID(),
   text: "",
   position,
   ...NEW_COMMENT_SIZE,

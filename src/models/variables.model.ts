@@ -1,5 +1,4 @@
 import { MessageKey, messageRecord, t } from "@i18n";
-import { v4 as uuidv4 } from "uuid";
 
 export enum VARIABLE_TYPE {
   TEXT = "TEXT",
@@ -194,5 +193,5 @@ export const getDefaultValue = (type: MapValueType): Value => {
 
 export const createVariable = (type: VariableType): Variable =>
   type === VARIABLE_TYPE.MAP
-    ? { id: uuidv4(), name: "", type, valueType: VARIABLE_TYPE.TEXT, initialValue: {} }
-    : { id: uuidv4(), name: "", type, initialValue: getDefaultValue(type) };
+    ? { id: crypto.randomUUID(), name: "", type, valueType: VARIABLE_TYPE.TEXT, initialValue: {} }
+    : { id: crypto.randomUUID(), name: "", type, initialValue: getDefaultValue(type) };

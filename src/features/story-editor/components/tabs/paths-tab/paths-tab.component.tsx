@@ -1,7 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { t as translate } from "@i18n";
 import React, { useCallback, useId, useMemo, useState } from "react";
-import { v4 as uuidv4 } from "uuid";
 import {
   Box,
   Button,
@@ -655,7 +654,7 @@ const ChoicesEditor: React.FC<{
   const [dialog, setDialog] = useState<AlertDialogProps | null>(null);
 
   const addButton = useCallback(() => {
-    const id = uuidv4();
+    const id = crypto.randomUUID();
     setAddedId(id);
     setPathOptions(
       (p) => ({

@@ -1,7 +1,6 @@
 import { messageRecord, t } from "@i18n";
 import { useMemo } from "react";
 import { useReactFlow, XYPosition } from "@xyflow/react";
-import { v4 as uuidv4 } from "uuid";
 import { Node } from "@models";
 import { useStore } from "@store";
 import {
@@ -204,7 +203,7 @@ export const useSelectionActions = () => {
       },
 
       moveToNewPortal: (name: string) => {
-        const portalId = uuidv4();
+        const portalId = crypto.randomUUID();
         const extraction = extract(portalId);
         if ("error" in extraction) return;
         const s = state();

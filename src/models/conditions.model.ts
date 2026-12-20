@@ -1,4 +1,3 @@
-import { v4 as uuidv4 } from "uuid";
 import { COMPARATOR, CONNECTIVE, getDefaultValue, PATH_TYPE, Value, Variable, VARIABLE_TYPE } from "@models";
 
 /** Variable test or function condition, never both. */
@@ -22,14 +21,14 @@ export interface Condition {
 export const isFunctionCondition = (condition: Condition): boolean => condition.function !== undefined;
 
 export const newFunctionCondition = (): Condition => ({
-  id: uuidv4(),
+  id: crypto.randomUUID(),
   connective: CONNECTIVE.AND,
   function: "",
 });
 
 /** A condition selecting choice `choiceId`; on a Text node, where the choice is a link, it's marked `choice`. */
 export const newChoiceCondition = (choiceId: string, pathType: PATH_TYPE): Condition => ({
-  id: uuidv4(),
+  id: crypto.randomUUID(),
   connective: CONNECTIVE.AND,
   variable: "response",
   comparator: COMPARATOR.EQUAL_TO,
@@ -48,7 +47,7 @@ export const newCondition = (variable: Variable): Condition => {
     }
     case VARIABLE_TYPE.TEXT:
       return {
-        id: uuidv4(),
+        id: crypto.randomUUID(),
         connective: CONNECTIVE.AND,
         comparator: COMPARATOR.EQUAL_TO,
         variable: variable.id,
@@ -56,7 +55,7 @@ export const newCondition = (variable: Variable): Condition => {
       };
     case VARIABLE_TYPE.NUMBER:
       return {
-        id: uuidv4(),
+        id: crypto.randomUUID(),
         connective: CONNECTIVE.AND,
         comparator: COMPARATOR.EQUAL_TO,
         variable: variable.id,
@@ -64,7 +63,7 @@ export const newCondition = (variable: Variable): Condition => {
       };
     case VARIABLE_TYPE.BOOLEAN:
       return {
-        id: uuidv4(),
+        id: crypto.randomUUID(),
         connective: CONNECTIVE.AND,
         comparator: COMPARATOR.EQUAL_TO,
         variable: variable.id,
@@ -72,7 +71,7 @@ export const newCondition = (variable: Variable): Condition => {
       };
     case VARIABLE_TYPE.LIST:
       return {
-        id: uuidv4(),
+        id: crypto.randomUUID(),
         connective: CONNECTIVE.AND,
         comparator: COMPARATOR.EQUAL_TO,
         variable: variable.id,

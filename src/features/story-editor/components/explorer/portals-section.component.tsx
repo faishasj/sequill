@@ -1,7 +1,6 @@
 import { useTranslation } from "react-i18next";
 import React, { useCallback, useState } from "react";
 import { Box, List, ListItemButton, Typography } from "@mui/material";
-import { v4 as uuidv4 } from "uuid";
 import { Node, Portal, StoryComment } from "@models";
 import { useStore } from "@store";
 import {
@@ -87,7 +86,7 @@ export const PortalsSection: React.FC<{
 
   const handleCreate = useCallback(
     (name: string) => {
-      const id = uuidv4();
+      const id = crypto.randomUUID();
       addPortal({ id, name });
       setActivePortalId(id);
       open("portals");

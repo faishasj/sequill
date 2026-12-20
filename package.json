@@ -116,7 +116,7 @@
     "slate": "^0.103.0",
     "slate-history": "^0.100.0",
     "slate-react": "^0.106.0",
-    "uuid": "^11.1.1",
+    "uuid": "^14.0.0",
     "zustand": "^5.0.2"
   },
   "overrides": {

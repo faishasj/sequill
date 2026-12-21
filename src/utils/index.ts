@@ -29,6 +29,7 @@ export * from "./arrangeNodes";
 export * from "./cloneNodes";
 export * from "./getPortalExtraction";
 export * from "./migrateCursor";
+export * from "./getTextChangePoint";
 export * from "./isStoryData";
 export * from "./nodeRoles";
 export * from "./getRangeSelection";

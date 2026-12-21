@@ -1309,3 +1309,32 @@ describe("setMeaningModel", () => {
     expect(store.getState().story.meaningThreshold).toBeUndefined();
   });
 });
+
+describe("undoing text edits", () => {
+  it("undoes a run of text edits in one step, then the move before it", () => {
+    const store = makeStore();
+    const node = newNode();
+    store.getState().addNode(node);
+    const current = () => store.getState().story.nodes.find((n) => n.id === node.id);
+    const original = current();
+    const editKey = {};
+    const withText = (text: string) => ({
+      data: { ...original.data, content: { children: [{ type: "paragraph" as const, children: [{ text }] }] } },
+    });
+
+    store.getState().updateNode(node.id, { position: { x: 50, y: 50 } });
+    store.getState().updateNode(node.id, withText("H"), "Edit", editKey);
+    store.getState().updateNode(node.id, withText("Hi"), "Edit", editKey);
+
+    store.getState().undo();
+    expect(current().data.content).toEqual(original.data.content);
+    expect(current().position).toEqual({ x: 50, y: 50 });
+
+    store.getState().undo();
+    expect(current().position).toEqual(original.position);
+
+    store.getState().redo();
+    store.getState().redo();
+    expect(current().data.content).toEqual(withText("Hi").data.content);
+  });
+});

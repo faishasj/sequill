@@ -25,10 +25,11 @@ afterAll(() => {
 
 const undoKey = { key: "z", keyCode: 90, which: 90, ctrlKey: true };
 const redoKey = { ...undoKey, shiftKey: true };
+const enterKey = { key: "Enter", keyCode: 13, shiftKey: true };
 
-const placeCaret = async (text: HTMLElement) => {
+const placeCaret = async (text: HTMLElement, offset?: number) => {
   const leaf = text.querySelector("[data-slate-string]")?.firstChild as Text;
-  document.getSelection()?.collapse(leaf, leaf.length);
+  document.getSelection()?.collapse(leaf, offset ?? leaf.length);
   await act(async () => {
     document.dispatchEvent(new Event("selectionchange"));
     await new Promise((resolve) => setTimeout(resolve, 150));
@@ -51,26 +52,27 @@ const setup = () => {
 };
 
 describe("TextEditor", () => {
-  it("undoes the story while the text has no history of its own", () => {
-    const { onUndo, onRedo, text } = setup();
-    fireEvent.keyDown(text, undoKey);
-    fireEvent.keyDown(text, redoKey);
-    expect(onUndo).toHaveBeenCalledTimes(1);
-    expect(onRedo).toHaveBeenCalledTimes(1);
-  });
-
-  it("keeps the text's own undo and redo once it has been edited", async () => {
+  it("replaces its own undo and redo with the given ones", async () => {
     const { onUndo, onRedo, text } = setup();
     await placeCaret(text);
-    await press(text, { key: "Enter", keyCode: 13, shiftKey: true });
-    expect(text.textContent).toContain("\n");
-
-    await press(text, undoKey);
-    expect(text.textContent).not.toContain("\n");
+    await press(text, enterKey);
     await press(text, undoKey);
     await press(text, redoKey);
+    expect(onUndo).toHaveBeenCalledTimes(1);
+    expect(onRedo).toHaveBeenCalledTimes(1);
     expect(text.textContent).toContain("\n");
-    expect(onUndo).not.toHaveBeenCalled();
-    expect(onRedo).not.toHaveBeenCalled();
+  });
+
+  it("gives edits the same key while its own history would undo them together", async () => {
+    const { onChange, text } = setup();
+    await placeCaret(text);
+    await press(text, enterKey);
+    await press(text, enterKey);
+    await placeCaret(text, 0);
+    await press(text, enterKey);
+
+    const keys = onChange.mock.calls.map(([, key]) => key).filter(Boolean);
+    expect(new Set(keys).size).toBe(2);
+    expect(keys[keys.length - 1]).not.toBe(keys[0]);
   });
 });

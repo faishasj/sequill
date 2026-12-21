@@ -24,12 +24,12 @@ import {
   COLOR_TOKENS,
   ColorMode,
   isColorMode,
-  isColorModeSetting,
   isUiScale,
-  resolveColorMode,
+  resolveSavedColorMode,
   UI_ZOOM_FACTORS,
   UiScale,
 } from "./color-mode";
+import { SPLASH_MS } from "./splash";
 import { TITLE_BAR_HEIGHT } from "./window-chrome";
 import { describeReadError, describeWriteError, writeFileAtomic, writeFileAtomicSync } from "./file-io";
 import { ExportFiles, ExportFormat, getExportFileName, getZipEntries } from "./export-files";
@@ -308,7 +308,7 @@ const readSavedAppearance = (): { colorMode: ColorMode; uiScale: UiScale; locale
       fs.readFileSync(userDataFile(), "utf-8"),
     );
     return {
-      colorMode: isColorModeSetting(colorMode) ? resolveColorMode(colorMode, systemAppearance()) : "dark",
+      colorMode: resolveSavedColorMode(colorMode, systemAppearance()),
       uiScale: isUiScale(uiScale) ? uiScale : "default",
       locale: isLanguageSetting(language)
         ? resolveLocale(language, app.getPreferredSystemLanguages())
@@ -408,7 +408,6 @@ const createWindow = (): void => {
   mainWindow.on("session-end", () => endSession(sessionFile()));
   mainWindow.loadURL(MAIN_WINDOW_WEBPACK_ENTRY);
 
-  // Show splash for at least 3.5s so animations play fully, then show main window
   let mainReady = false;
   let minTimeElapsed = false;
   const onBothReady = () => {
@@ -425,7 +424,7 @@ const createWindow = (): void => {
   setTimeout(() => {
     minTimeElapsed = true;
     onBothReady();
-  }, 3000);
+  }, SPLASH_MS);
 
   const isMac = process.platform === "darwin";
 

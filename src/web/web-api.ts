@@ -1,6 +1,6 @@
 import JSZip from "jszip";
 import { APP_LINKS } from "../app-links";
-import { COLOR_TOKENS, UI_ZOOM_FACTORS } from "../color-mode";
+import { UI_ZOOM_FACTORS } from "../color-mode";
 import { getDocsUrl } from "../docs-links";
 import {
   getExportFileName,
@@ -28,6 +28,7 @@ import {
   reconcileRecentFiles,
 } from "./user-data";
 import { downloadFile, pickFile, readAsDataUrl, readAsText } from "./files";
+import { USER_DATA_KEY, applyPageColorMode, readUserDataJson } from "./page-appearance";
 import { t } from "@i18n";
 import { parseStoryFile } from "../utils/storyFiles";
 
@@ -35,8 +36,6 @@ declare const SEQUILL_VERSION: string;
 
 type MenuAPI = Window["menuAPI"];
 
-/** Where user data lives: `localStorage`, read synchronously before the first render. */
-export const USER_DATA_KEY = "sequill:userData";
 /** Each tab's recovery copy is `recovery:<session>` in the `app` store. */
 const RECOVERY_PREFIX = "recovery";
 const SESSION_KEY = "sequill:session";
@@ -45,14 +44,6 @@ const SESSION_LOCK_PREFIX = "sequill:session:";
 const MAX_PENDING_IMPORTS = 5;
 /** Serialize user-data reads and writes across tabs. */
 const USER_DATA_LOCK = "sequill:userData";
-
-const readUserDataJson = (): string | null => {
-  try {
-    return localStorage.getItem(USER_DATA_KEY);
-  } catch {
-    return null;
-  }
-};
 
 const readLanguageSetting = () => {
   try {
@@ -481,11 +472,7 @@ export const createWebMenuAPI = (): MenuAPI => {
       undoLabels.redo = action;
     },
 
-    setColorMode: (mode) => {
-      document
-        .querySelector('meta[name="theme-color"]')
-        ?.setAttribute("content", COLOR_TOKENS[mode].chrome);
-    },
+    setColorMode: applyPageColorMode,
     setUiScale: (scale) => {
       const zoom = UI_ZOOM_FACTORS[scale];
       document.documentElement.style.setProperty(

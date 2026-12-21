@@ -1,3 +1,4 @@
+import fs from "fs";
 import path from "path";
 import { DefinePlugin, type Configuration } from "webpack";
 import CopyPlugin from "copy-webpack-plugin";
@@ -6,6 +7,7 @@ import HtmlWebpackPlugin from "html-webpack-plugin";
 import { rendererAliases, themeFonts } from "./webpack.renderer.config";
 import { ThirdPartyLicensesPlugin } from "./webpack.licenses";
 import { version } from "./package.json";
+import { getSplashMarkup } from "./src/web/splash";
 
 /**
  * Serve editor and Run frame on separate origins so the editor CSP can forbid inline scripts and eval.
@@ -78,7 +80,7 @@ export const EDITOR_CACHING = "/*.js\n  Cache-Control: public, max-age=31536000,
 
 export const getWebConfig = (mode: WebMode, origins = WEB_ORIGINS[mode]): Configuration => ({
   mode,
-  entry: { sequill: "./src/web/index.ts" },
+  entry: { boot: "./src/web/boot.ts", sequill: "./src/web/index.ts" },
   output: {
     path: WEB_OUT,
     filename: "[name].[contenthash].js",
@@ -109,11 +111,23 @@ export const getWebConfig = (mode: WebMode, origins = WEB_ORIGINS[mode]): Config
       SEQUILL_VERSION: JSON.stringify(version),
       SEQUILL_RUN_ORIGIN: JSON.stringify(origins.run),
     }),
-    new HtmlWebpackPlugin({ template: "./src/web/index.html", scriptLoading: "defer" }),
+    new HtmlWebpackPlugin({
+      template: "./src/web/index.html",
+      inject: false,
+      templateParameters: {
+        splashCss: fs.readFileSync(path.resolve(__dirname, "public/splash.css"), "utf8"),
+        splashMarkup: getSplashMarkup(fs.readFileSync(path.resolve(__dirname, "public/splash.html"), "utf8"), version),
+      },
+    }),
     new CopyPlugin({
       patterns: [
         { from: "assets/models/*.bin", to: "models/[name][ext]" },
         { from: "public/icon-dark.png", to: "icon.png" },
+        { from: "public/icon-*.png", to: "[name][ext]" },
+        {
+          from: "node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-{400,600}-normal.woff2",
+          to: "fonts/[name][ext]",
+        },
       ],
     }),
     new ThirdPartyLicensesPlugin({

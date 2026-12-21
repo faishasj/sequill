@@ -1689,7 +1689,19 @@ const gloamCss = pixelAdventureCss({
 const withBase = (css: string, fonts: string[] = []) =>
   fonts.length ? `${baseCss}\n\n${getFontNotice(fonts)}\n\n${css}` : `${baseCss}\n\n${css}`;
 
+export const NO_THEME_ID = "none";
+
 export const themes: Theme[] = [
+  {
+    id: NO_THEME_ID,
+    get name() {
+      return t("themes.noneName");
+    },
+    get description() {
+      return t("themes.none");
+    },
+    css: "",
+  },
   {
     id: "inkwell",
     name: "Inkwell",

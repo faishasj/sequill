@@ -1,7 +1,9 @@
-import { getThemeCss, themes } from "../../themes";
+import { DEFAULT_THEME_ID, getThemeCss, NO_THEME_ID, themes } from "../../themes";
+
+const styledThemes = themes.filter((theme) => theme.id !== NO_THEME_ID);
 
 describe("built-in themes", () => {
-  it.each(themes.map((t) => [t.id]))("%s styles every page state the baseline covers", (id) => {
+  it.each(styledThemes.map((t) => [t.id]))("%s styles every page state the baseline covers", (id) => {
     const css = getThemeCss(id);
     expect(css).toContain('body[data-state="delay"] #output::after');
     expect(css).toContain('body[data-state="ended"] #output');
@@ -10,7 +12,7 @@ describe("built-in themes", () => {
     expect(css).toContain(":focus-visible");
   });
 
-  it.each(themes.map((t) => [t.id]))("%s animates only for readers who don't prefer reduced motion", (id) => {
+  it.each(styledThemes.map((t) => [t.id]))("%s animates only for readers who don't prefer reduced motion", (id) => {
     const css = getThemeCss(id);
     const motion = css.indexOf("@media (prefers-reduced-motion: no-preference)");
     expect(motion).toBeGreaterThan(-1);
@@ -21,7 +23,7 @@ describe("built-in themes", () => {
 
   // The Run frame's own style gives <body> a white background, so a theme that leaves body's
   // background alone shows white over its page there, though not in exports.
-  it.each(themes.map((t) => [t.id]))("%s sets body's background, over the Run frame's white", (id) => {
+  it.each(styledThemes.map((t) => [t.id]))("%s sets body's background, over the Run frame's white", (id) => {
     expect(getThemeCss(id)).toMatch(/(^|\n)(html, )?body \{[^}]*\bbackground(-color)?:/);
   });
 
@@ -75,5 +77,22 @@ describe("built-in themes", () => {
 
   it("falls back to Inkwell when no theme is given", () => {
     expect(getThemeCss()).toBe(getThemeCss("inkwell"));
+  });
+});
+
+describe("No theme", () => {
+  it("adds no CSS, not even the shared base", () => {
+    expect(getThemeCss(NO_THEME_ID)).toBe("");
+  });
+
+  it("comes first in the list, while Inkwell stays the default", () => {
+    expect(themes[0].id).toBe(NO_THEME_ID);
+    expect(DEFAULT_THEME_ID).toBe("inkwell");
+  });
+
+  it("has a name and description", () => {
+    const none = themes[0];
+    expect(none.name).toBe("No theme");
+    expect(none.description).toMatch(/custom CSS/);
   });
 });

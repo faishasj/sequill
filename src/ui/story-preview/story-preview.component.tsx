@@ -58,6 +58,8 @@ export const PagePreview: React.FC<PagePreviewProps> = ({ srcDoc, getRun }) => {
             width: STORY_PREVIEW_SIZE.width,
             height: STORY_PREVIEW_SIZE.height,
             border: 0,
+            // A page that sets no background shows white, as in a browser, not the editor behind it.
+            background: "#fff",
             transform: `scale(${scale})`,
             transformOrigin: "0 0",
             pointerEvents: "none",

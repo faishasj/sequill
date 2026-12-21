@@ -1,8 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { Fragment, createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
-import imageExtensions from "image-extensions";
 import isHotkey from "is-hotkey";
-import isUrl from "is-url";
 import {
   Editable,
   withReact,
@@ -83,7 +81,6 @@ import {
   TagTarget,
   VARIABLE_CLASS,
   addBranch,
-  arrayBufferToString,
   escapeBranch,
   getBranchLabel,
   getProseResolver,
@@ -93,6 +90,7 @@ import {
   guardBranchStart,
   NodeLabels,
   insertConditional,
+  insertImage,
   isBranch,
   isLinkActive,
   removeBranch,
@@ -103,6 +101,7 @@ import {
   toggleLink,
   variableDecorator,
   withConditionals,
+  withImages,
   withLinks,
 } from "@utils";
 import { useStore } from "@store";
@@ -379,55 +378,6 @@ const TagHint: React.FC<{ children: React.ReactNode }> = ({ children }) => {
       </Box>
     </Tooltip>
   );
-};
-
-const withImages = (editor: CustomEditor) => {
-  const { insertData, isVoid } = editor;
-
-  editor.isVoid = (element: CustomElement) => {
-    return element.type === "image" ? true : isVoid(element);
-  };
-
-  editor.insertData = (data: DataTransfer) => {
-    const text = data.getData("text/plain");
-    const { files } = data;
-
-    if (files && files.length > 0) {
-      for (const file of files) {
-        const reader = new FileReader();
-        const [mime] = file.type.split("/");
-
-        if (mime === "image") {
-          reader.addEventListener("load", () => {
-            const url = arrayBufferToString(reader.result);
-            insertImage(editor, url);
-          });
-
-          reader.readAsDataURL(file);
-        }
-      }
-    } else if (isImageUrl(text)) {
-      insertImage(editor, text);
-    } else {
-      insertData(data);
-    }
-  };
-
-  return editor;
-};
-
-const insertImage = (editor: CustomEditor, url: string) => {
-  const text = { text: "" };
-  const image: CustomElement = { type: "image", url, children: [text] };
-  const paragraph: CustomElement = { type: "paragraph", children: [text] };
-  Transforms.insertNodes(editor, [image, paragraph]);
-};
-
-const isImageUrl = (url: string) => {
-  if (!url) return false;
-  if (!isUrl(url)) return false;
-  const ext = new URL(url).pathname.split(".").pop();
-  return imageExtensions.includes(ext);
 };
 
 const toggleBlock = (

@@ -37,6 +37,7 @@ export * from "./getNodeChoices";
 export * from "./getEditWarnings";
 export * from "./withLinks";
 export * from "./withConditionals";
+export * from "./withImages";
 export * from "./nodeAttributes";
 export * from "./explorerFilter";
 export * from "./proseTags";

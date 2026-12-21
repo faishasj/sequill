@@ -47,6 +47,8 @@ export interface LayoutState {
   runPaneFocus: RunPane | null;
   /** Pending focus request for Story settings. */
   settingsFocus: SettingsField | null;
+  /** Pending focus request for a new node's text; its Content tab clears it on mount. */
+  contentFocus: string | null;
   /** A never-saved story's export settings, for the load they were made in (`loadCount`). */
   unsavedExport: (StoryExport & { loadCount: number }) | null;
   settingsOpen: boolean;
@@ -89,6 +91,7 @@ export const initialLayoutState: LayoutState = {
   runRequest: 0,
   runPaneFocus: null,
   settingsFocus: null,
+  contentFocus: null,
   unsavedExport: null,
   settingsOpen: false,
   licensesOpen: false,

@@ -141,7 +141,8 @@ export const TextEditor: React.FC<{
   variables?: Variable[];
   /** Offered by conditional text's conditions; omit to hide the Condition button. */
   conditionVariables?: Variable[];
-}> = ({ initialValue, onChange, variables, conditionVariables }) => {
+  autoFocus?: boolean;
+}> = ({ initialValue, onChange, variables, conditionVariables, autoFocus }) => {
   const { t } = useTranslation();
   const storyVariables = useStore(selectVariables);
   const nodeLabels = useStore(useShallow(selectNodeLabels));
@@ -277,7 +278,7 @@ export const TextEditor: React.FC<{
           renderLeaf={renderLeaf}
           decorate={decorate}
           spellCheck
-          autoFocus
+          autoFocus={autoFocus}
           onKeyDown={(event) => {
             if (
               (isHotkey("left", event) || isHotkey("right", event)) &&

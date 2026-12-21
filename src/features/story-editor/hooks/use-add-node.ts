@@ -2,6 +2,7 @@ import { useCallback } from "react";
 import { useReactFlow, XYPosition } from "@xyflow/react";
 import { newDefaultNode, newForkNode, newPortalRefNode, NewNodeDefaults, Node } from "@models";
 import { selectNewNodeDefaults, selectSetLayout, useStore } from "@store";
+import { isContentless } from "@utils";
 import { selectActivePortalId } from "@features/story-editor/store/selectors";
 import { doAddNode } from "@features/story-editor/store/actions";
 import { useRevealNode } from "./use-reveal-node";
@@ -44,7 +45,7 @@ export const useAddNode = () => {
       };
       addNode(node);
       revealNode(node);
-      setLayout({ inspectorTab: "content" });
+      setLayout({ inspectorTab: "content", contentFocus: isContentless(node.data) ? null : node.id });
     },
     [activePortalId, addNode, newNodeDefaults, reactFlow, revealNode, setLayout],
   );

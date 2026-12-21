@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import React, { useCallback, useMemo } from "react";
+import React, { useCallback, useEffect, useMemo } from "react";
 import { Box } from "@mui/material";
 import { TextEditor } from "@features/story-editor/components";
 import {
@@ -13,7 +13,7 @@ import {
   PATH_TYPE,
   ResponseVariable,
 } from "@models";
-import { useStore } from "@store";
+import { selectLayout, selectSetLayout, useStore } from "@store";
 import { getActionVariables } from "@utils";
 
 export const ContentTab = () => {
@@ -21,8 +21,14 @@ export const ContentTab = () => {
   const selectedNode = useStore(selectSelectedNode);
   const variables = useStore(selectVariables);
   const updateNode = useStore(doUpdateNode);
+  const setLayout = useStore(selectSetLayout);
+  const { contentFocus } = useStore(selectLayout);
 
   const { id, data } = selectedNode;
+
+  useEffect(() => {
+    if (contentFocus === id) setLayout({ contentFocus: null });
+  }, [contentFocus, id, setLayout]);
 
   const updateNodeContent = useCallback(
     (content: CustomElement[]) => {
@@ -63,6 +69,7 @@ export const ContentTab = () => {
         onChange={updateNodeContent}
         variables={insertableVariables}
         conditionVariables={conditionVariables}
+        autoFocus={contentFocus === id}
       />
     </Box>
   );

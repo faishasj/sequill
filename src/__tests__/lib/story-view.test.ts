@@ -50,7 +50,9 @@ const story = (...nodes: RunNode[]): RunStory => ({
 });
 
 /** Mounts a view on a fresh page whose reader prefers reduced motion when `reduceMotion` is set. */
+let mounted: StoryView;
 const mount = (events?: StoryViewEvents, reduceMotion = false) => {
+  if (mounted) mounted.destroy();
   document.body.getAttributeNames().forEach((name) => document.body.removeAttribute(name));
   document.body.innerHTML = getStoryBodyHtml("Title", "");
   window.scrollTo = jest.fn();
@@ -59,6 +61,7 @@ const mount = (events?: StoryViewEvents, reduceMotion = false) => {
   const onRestart = jest.fn();
   const onSkip = jest.fn();
   const view = createStoryView(document, { submit: onSubmit, restart: onRestart, skip: onSkip }, events);
+  mounted = view;
   const output = () =>
     Array.from(document.querySelectorAll("#output > div")).map((el) => el.textContent);
   const shown = () => Array.from(document.querySelectorAll("#output > div"), visibleText);
@@ -653,6 +656,137 @@ describe("createStoryView focus", () => {
     expect(document.activeElement).not.toBe(text);
     view.render(runState([entry("A")]), story());
     expect(document.activeElement).toBe(text);
+  });
+});
+
+describe("createStoryView choice keys", () => {
+  const choices = {
+    inputMode: "button" as const,
+    buttons: [
+      { id: "b1", label: "One" },
+      { id: "b2", label: "Two" },
+      { id: "b3", label: "Three" },
+    ],
+  };
+  const press = (key: string, target: EventTarget = document.activeElement, init: KeyboardEventInit = {}) => {
+    const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init });
+    target.dispatchEvent(event);
+    return event;
+  };
+  const focused = () => (document.activeElement as HTMLButtonElement).value;
+
+  afterEach(() => {
+    (document.activeElement as HTMLElement).blur();
+  });
+
+  it("moves into the choices from the page: Down or Right to the first, Up or Left to the last", () => {
+    const { view } = mount();
+    view.render(runState([], choices), story());
+    expect(press("ArrowDown", document.body).defaultPrevented).toBe(true);
+    expect(focused()).toBe("b1");
+    (document.activeElement as HTMLElement).blur();
+    press("ArrowUp", document.body);
+    expect(focused()).toBe("b3");
+    (document.activeElement as HTMLElement).blur();
+    press("ArrowRight", document.body);
+    expect(focused()).toBe("b1");
+    (document.activeElement as HTMLElement).blur();
+    press("ArrowLeft", document.body);
+    expect(focused()).toBe("b3");
+  });
+
+  it("steps through the choices in list order and stops at either end", () => {
+    const { view } = mount();
+    view.render(runState([], choices), story());
+    document.getElementById("b1").focus();
+    press("ArrowDown");
+    expect(focused()).toBe("b2");
+    press("ArrowRight");
+    expect(focused()).toBe("b3");
+    press("ArrowDown");
+    expect(focused()).toBe("b3");
+    press("ArrowUp");
+    press("ArrowLeft");
+    press("ArrowLeft");
+    expect(focused()).toBe("b1");
+  });
+
+  it("flips Left and Right on a right-to-left page", () => {
+    const { view } = mount();
+    document.getElementById("buttons").style.direction = "rtl";
+    view.render(runState([], choices), story());
+    document.getElementById("b2").focus();
+    press("ArrowLeft");
+    expect(focused()).toBe("b3");
+    press("ArrowRight");
+    press("ArrowRight");
+    expect(focused()).toBe("b1");
+  });
+
+  it.each([
+    ["with a modifier", () => press("ArrowDown", document.body, { altKey: true })],
+    ["from the reply field", () => press("ArrowDown", document.getElementById("text"))],
+    ["from Restart", () => press("ArrowDown", document.getElementById("restart"))],
+    [
+      "already handled by a script",
+      () => {
+        const claim = (e: Event) => e.preventDefault();
+        document.addEventListener("keydown", claim, true);
+        press("ArrowDown", document.body);
+        document.removeEventListener("keydown", claim, true);
+      },
+    ],
+  ])("leaves an arrow key alone %s", (_case, send) => {
+    const { view } = mount();
+    view.render(runState([], choices), story());
+    send();
+    expect(document.querySelector("#buttons button:focus")).toBeNull();
+  });
+
+  it("leaves arrow keys to scroll the page when no choices show", () => {
+    const { view } = mount();
+    view.render(runState([], { inputMode: "button" }), story());
+    expect(press("ArrowDown", document.body).defaultPrevented).toBe(false);
+    view.render(runState([], { inputMode: "pending", buttons: choices.buttons }), story());
+    expect(press("ArrowDown", document.body).defaultPrevented).toBe(false);
+  });
+
+  it("focuses the next choices after a keyboard pick, unless focus is withheld when they show", () => {
+    const { view } = mount();
+    view.render(runState([], choices), story());
+    document.getElementById("b2").dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 }));
+    view.render(runState([], { inputMode: "pending" }), story());
+    view.render(runState([], choices), story());
+    expect(focused()).toBe("b1");
+    document.getElementById("b1").dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 }));
+    (document.activeElement as HTMLElement).blur();
+    view.render(runState([], choices), story(), false);
+    view.render(runState([], choices), story());
+    expect(document.querySelector("#buttons button:focus")).toBeNull();
+  });
+
+  it("keeps a focused choice focused when the same choices are drawn again", () => {
+    const { view } = mount();
+    view.render(runState([], choices), story());
+    document.getElementById("b2").focus();
+    view.render(runState([entry("A")], choices), story());
+    expect(focused()).toBe("b2");
+  });
+
+  it("leaves focus alone after a choice picked with the mouse", () => {
+    const { view } = mount();
+    view.render(runState([], choices), story());
+    document.getElementById("b2").dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+    view.render(runState([], choices), story());
+    expect(document.querySelector("#buttons button:focus")).toBeNull();
+  });
+
+  it("stops handling arrow keys once destroyed", () => {
+    const { view } = mount();
+    view.render(runState([], choices), story());
+    view.destroy();
+    press("ArrowDown", document.body);
+    expect(document.querySelector("#buttons button:focus")).toBeNull();
   });
 });
 

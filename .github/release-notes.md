@@ -2,7 +2,9 @@ Sequill is a free, open-source desktop application for creating interactive fict
 
 ## What's new
 
-<!-- Say what changed for people who use Sequill, then delete this comment. The pull requests merged since the last release are listed at the end. -->
+<!-- Say what changed for people who use Sequill, above the pull requests merged since the last release, then delete this comment. -->
+
+{{changes}}
 
 ## Download
 

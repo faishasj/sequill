@@ -1,6 +1,6 @@
 # Releasing
 
-Pushing a version tag runs `.github/workflows/release.yml`. It makes a draft GitHub release for the tag, starting its notes with [`.github/release-notes.md`](../.github/release-notes.md) (with `{{version}}` filled in) followed by the pull requests merged since the last release, then builds the installers on each platform and uploads them to it:
+Pushing a version tag runs `.github/workflows/release.yml`. It makes a draft GitHub release for the tag, with notes from [`.github/release-notes.md`](../.github/release-notes.md). The workflow fills in `{{version}}` and puts the pull requests merged since the last release in place of `{{changes}}`, leaving out those from `chore/` and `docs/` branches. It then builds the installers on each platform and uploads them to it:
 
 | Platform | Installers |
 | --- | --- |

@@ -594,22 +594,27 @@ const Image: React.FC<RenderElementProps> = ({
   children,
   element,
 }) => {
+  const { t } = useTranslation();
   const editor = useSlate();
-  const path = ReactEditor.findPath(editor as ReactEditor, element);
-
   const selected = useSelected();
   const focused = useFocused();
+  const active = selected && focused;
   return (
     <div {...attributes}>
-      <div contentEditable={false} style={{ position: "relative" }}>
+      <div contentEditable={false} className={active ? "sq-image sq-image--selected" : "sq-image"}>
         <img src={element.url} />
-        <div
-          className="deleteImage"
-          style={{ display: selected && focused ? "inline" : "none" }}
-          onClick={() => Transforms.removeNodes(editor, { at: path })}
-        >
-          <TrashIcon />
-        </div>
+        {active && (
+          // Focusing it would blur the editor and unmount it before the click; Delete and Backspace cover the keyboard.
+          <ButtonBase
+            className="sq-image-delete"
+            aria-label={t("textEditor.deleteImage")}
+            tabIndex={-1}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => Transforms.removeNodes(editor, { at: ReactEditor.findPath(editor as ReactEditor, element) })}
+          >
+            <TrashIcon sx={{ fontSize: "12px" }} />
+          </ButtonBase>
+        )}
       </div>
       {children}
     </div>

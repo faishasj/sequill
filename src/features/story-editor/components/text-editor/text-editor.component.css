@@ -10,8 +10,30 @@
   margin-top: 1em;
 }
 
-.editable img {
+.editable .sq-image {
+  position: relative;
+  width: fit-content;
   max-width: 100%;
+}
+
+.editable .sq-image img {
+  display: block;
+  max-width: 100%;
+}
+
+.editable .sq-image--selected {
+  outline: 2px solid var(--sq-edge-selected);
+}
+
+/* The button is a MUI ButtonBase, whose reset outranks a lone class. */
+.editable .sq-image-delete {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 26px;
+  height: 26px;
+  background: var(--sq-edge-selected);
+  color: var(--sq-canvas);
 }
 
 .editable blockquote {

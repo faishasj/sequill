@@ -141,7 +141,11 @@ export const TextEditor: React.FC<{
   variables?: Variable[];
   /** Offered by conditional text's conditions; omit to hide the Condition button. */
   conditionVariables?: Variable[];
-}> = ({ initialValue, onChange, variables, conditionVariables }) => {
+  /** Story undo, run by Mod+Z while the text has no history of its own. */
+  onUndo?: () => void;
+  /** Story redo, run by Mod+Shift+Z while the text has no history of its own. */
+  onRedo?: () => void;
+}> = ({ initialValue, onChange, variables, conditionVariables, onUndo, onRedo }) => {
   const { t } = useTranslation();
   const storyVariables = useStore(selectVariables);
   const nodeLabels = useStore(useShallow(selectNodeLabels));
@@ -279,6 +283,18 @@ export const TextEditor: React.FC<{
           spellCheck
           autoFocus
           onKeyDown={(event) => {
+            const storyHistory = isHotkey("mod+z", event)
+              ? onUndo
+              : isHotkey("mod+shift+z", event)
+                ? onRedo
+                : undefined;
+            // Each text edit is also a story command, so once the text has history of its own, story undo
+            // could re-apply an edit that the text's own undo reverted.
+            if (storyHistory && editor.history.undos.length === 0 && editor.history.redos.length === 0) {
+              event.preventDefault();
+              storyHistory();
+              return;
+            }
             if (
               (isHotkey("left", event) || isHotkey("right", event)) &&
               stepAcrossLinkEdge(editor, isHotkey("left", event))

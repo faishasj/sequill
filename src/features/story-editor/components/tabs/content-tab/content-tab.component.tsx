@@ -15,12 +15,14 @@ import {
 } from "@models";
 import { useStore } from "@store";
 import { getActionVariables } from "@utils";
+import { useStoryUndo } from "../../../hooks/use-story-undo";
 
 export const ContentTab = () => {
   const { t } = useTranslation();
   const selectedNode = useStore(selectSelectedNode);
   const variables = useStore(selectVariables);
   const updateNode = useStore(doUpdateNode);
+  const { undo, redo } = useStoryUndo();
 
   const { id, data } = selectedNode;
 
@@ -63,6 +65,8 @@ export const ContentTab = () => {
         onChange={updateNodeContent}
         variables={insertableVariables}
         conditionVariables={conditionVariables}
+        onUndo={undo}
+        onRedo={redo}
       />
     </Box>
   );

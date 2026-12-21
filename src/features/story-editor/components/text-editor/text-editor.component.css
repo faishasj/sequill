@@ -36,6 +36,10 @@
   color: var(--sq-canvas);
 }
 
+.editable .sq-image-delete:hover {
+  filter: brightness(0.85);
+}
+
 .editable blockquote {
   border-left: 3px solid var(--sq-border-strong);
   margin: 0;

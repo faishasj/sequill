@@ -14,6 +14,7 @@
   "justify": "Justify",
   "image": "Image",
   "imageTooltip": "Insert an image from a file. You can also paste or drop one.",
+  "deleteImage": "Delete image",
   "editCondition": "Edit condition: {label}",
   "randomBranchHint": "This branch can always be picked at random.",
   "alwaysShown": "Always shown.",

@@ -85,13 +85,13 @@ describe("No theme", () => {
     expect(getThemeCss(NO_THEME_ID)).toBe("");
   });
 
-  it("comes first in the list, while Inkwell stays the default", () => {
-    expect(themes[0].id).toBe(NO_THEME_ID);
+  it("comes last in the list, while Inkwell stays the default", () => {
+    expect(themes[themes.length - 1].id).toBe(NO_THEME_ID);
     expect(DEFAULT_THEME_ID).toBe("inkwell");
   });
 
   it("has a name and description", () => {
-    const none = themes[0];
+    const none = themes[themes.length - 1];
     expect(none.name).toBe("No theme");
     expect(none.description).toMatch(/custom CSS/);
   });

@@ -1693,16 +1693,6 @@ export const NO_THEME_ID = "none";
 
 export const themes: Theme[] = [
   {
-    id: NO_THEME_ID,
-    get name() {
-      return t("themes.noneName");
-    },
-    get description() {
-      return t("themes.none");
-    },
-    css: "",
-  },
-  {
     id: "inkwell",
     name: "Inkwell",
     get description() {
@@ -1795,6 +1785,16 @@ export const themes: Theme[] = [
     },
     css: withBase(gloamCss, ["Pixelify Sans"]),
     picture: true,
+  },
+  {
+    id: NO_THEME_ID,
+    get name() {
+      return t("themes.noneName");
+    },
+    get description() {
+      return t("themes.none");
+    },
+    css: "",
   },
 ];
 

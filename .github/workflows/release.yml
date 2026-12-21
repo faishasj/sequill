@@ -30,6 +30,9 @@ jobs:
             echo "::error::Tag $GITHUB_REF_NAME doesn't match package.json's version $version"
             exit 1
           fi
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
       - name: Create the draft release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -43,21 +46,8 @@ jobs:
             echo "::error::The release for $GITHUB_REF_NAME is already published"
             exit 1
           else
-            version="${GITHUB_REF_NAME#v}"
-            # GitHub's generated notes go in place of {{changes}}, without pull requests from chore/ or
-            # docs/ branches, and with their own headings a level down.
-            gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" -f tag_name="$GITHUB_REF_NAME" --jq .body > "$RUNNER_TEMP/generated.md"
-            for number in $(grep -o '/pull/[0-9]*$' "$RUNNER_TEMP/generated.md" | grep -o '[0-9]*$' | sort -u); do
-              branch="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$number" --jq .head.ref)"
-              case "$branch" in
-                chore/* | docs/*) sed -i "\#/pull/$number\$#d" "$RUNNER_TEMP/generated.md" ;;
-              esac
-            done
-            sed -e "/^## What's Changed$/d" -e 's/^## /### /' "$RUNNER_TEMP/generated.md" > "$RUNNER_TEMP/changes.md"
-            sed "s/{{version}}/$version/g" .github/release-notes.md \
-              | awk -v changes="$RUNNER_TEMP/changes.md" '$0 == "{{changes}}" { while ((getline line < changes) > 0) print line; next } { print }' \
-              > "$RUNNER_TEMP/release-notes.md"
-            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "Sequill $version" \
+            node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/release-notes.ts "$RUNNER_TEMP/release-notes.md"
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "Sequill ${GITHUB_REF_NAME#v}" \
               --notes-file "$RUNNER_TEMP/release-notes.md"
           fi
 

@@ -40,4 +40,3 @@ You can also use Sequill at [write.sequill.app](https://write.sequill.app) witho
 - [Documentation](https://sequill.app/docs/)
 
 Report bugs and suggest ideas in [Issues](https://github.com/faishasj/sequill/issues). Report security problems privately as described in the [security policy](https://github.com/faishasj/sequill/blob/main/SECURITY.md). Sequill is released under the [MIT licence](https://github.com/faishasj/sequill/blob/main/LICENSE).
-

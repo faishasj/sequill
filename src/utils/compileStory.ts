@@ -23,7 +23,7 @@ const getScript = (story: Story) => (story.script?.trim() ? story.script : "");
 /** Text for an inline `<script>`: `</script` is escaped so the script can't close its tag early. */
 const inlineScript = (js: string) => js.replace(/<\/(script)/gi, "<\\/$1");
 
-const getHtml = (story: Story, options: ExportOptions, js: string, meaning: string | undefined) => {
+const getHtml = (story: Story, options: ExportOptions, js: string, meaning: string | undefined, themeCss: string) => {
   const script = getScript(story);
   const meaningBlock = meaning === undefined
     ? ""
@@ -40,9 +40,11 @@ const getHtml = (story: Story, options: ExportOptions, js: string, meaning: stri
       : `<script src='js/script.js'></script>`;
   const jsBlock = scriptBlock ? `${playerBlock}\n    ${scriptBlock}` : playerBlock;
 
-  const themeCssBlock = options.embedCss
-    ? `<style id="theme-css">\n${getThemeCss(story.theme)}\n    </style>`
-    : `<link rel="stylesheet" href="css/theme.css">`;
+  const themeCssBlock = !themeCss
+    ? ""
+    : options.embedCss
+      ? `<style id="theme-css">\n${themeCss}\n    </style>`
+      : `<link rel="stylesheet" href="css/theme.css">`;
 
   const cssLinkBlock = !options.embedCss && story.customCss
     ? `<link rel="stylesheet" href="css/style.css">`
@@ -111,13 +113,14 @@ export const compileStory = (
 ): ExportFiles => {
   const js = getJs(story);
   const meaning = usesMeaning(story) ? getMeaningJs(story, meaningModel) : undefined;
-  const html = getHtml(story, options, js, meaning);
+  const themeCss = getThemeCss(story.theme);
+  const html = getHtml(story, options, js, meaning, themeCss);
   return {
     html,
     meaning: options.embedJs ? undefined : meaning,
     js: options.embedJs ? undefined : js,
     script: options.embedJs || !getScript(story) ? undefined : getScript(story),
-    themeCss: options.embedCss ? undefined : getThemeCss(story.theme),
+    themeCss: options.embedCss || !themeCss ? undefined : themeCss,
     css: !options.embedCss && story.customCss ? story.customCss : undefined,
   };
 };

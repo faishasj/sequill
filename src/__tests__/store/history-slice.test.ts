@@ -20,6 +20,34 @@ const makeCommand = (name = "test"): Command & { execCount: number; undoCount: n
 };
 
 describe("executeCommand", () => {
+  it("merges consecutive commands with the same key into one undo step", () => {
+    const store = makeStore();
+    const first = { ...makeCommand("edit"), mergeKey: "k" };
+    const second = { ...makeCommand("edit"), mergeKey: "k" };
+    store.getState().executeCommand(first);
+    store.getState().executeCommand(second);
+    expect(store.getState()._undoStack).toHaveLength(1);
+    expect(store.getState()._undoStack[0].undo).toBe(first.undo);
+    expect(store.getState()._undoStack[0].execute).toBe(second.execute);
+  });
+
+  it("keeps commands with different or no keys apart", () => {
+    const store = makeStore();
+    store.getState().executeCommand({ ...makeCommand(), mergeKey: "a" });
+    store.getState().executeCommand({ ...makeCommand(), mergeKey: "b" });
+    store.getState().executeCommand(makeCommand());
+    store.getState().executeCommand(makeCommand());
+    expect(store.getState()._undoStack).toHaveLength(4);
+  });
+
+  it("doesn't merge with a command separated by another", () => {
+    const store = makeStore();
+    store.getState().executeCommand({ ...makeCommand(), mergeKey: "k" });
+    store.getState().executeCommand(makeCommand("move"));
+    store.getState().executeCommand({ ...makeCommand(), mergeKey: "k" });
+    expect(store.getState()._undoStack).toHaveLength(3);
+  });
+
   it("calls execute() on the command", () => {
     const store = makeStore();
     const cmd = makeCommand();

@@ -87,6 +87,7 @@ import {
   getSelectionTags,
   getStoryTags,
   getTagHintRows,
+  getTextChangePoint,
   guardBranchStart,
   NodeLabels,
   insertConditional,
@@ -100,9 +101,11 @@ import {
   stepAcrossLinkEdge,
   toggleLink,
   variableDecorator,
+  UndoHandlers,
   withConditionals,
   withImages,
   withLinks,
+  withUndoHandlers,
 } from "@utils";
 import { useStore } from "@store";
 import { selectNodeLabels, selectNodes, selectVariables } from "@features/story-editor/store";
@@ -135,12 +138,17 @@ const isValidPoint = (editor: Editor, point: Point): boolean => {
 
 export const TextEditor: React.FC<{
   initialValue: Descendant[];
-  onChange?: (value: Descendant[]) => void;
+  /** `mergeKey` is shared by the edits that the text's own history would undo together. */
+  onChange?: (value: Descendant[], mergeKey: unknown) => void;
   /** Offered by the toolbar's Variable menu; omit to hide it. */
   variables?: Variable[];
   /** Offered by conditional text's conditions; omit to hide the Condition button. */
   conditionVariables?: Variable[];
-}> = ({ initialValue, onChange, variables, conditionVariables }) => {
+  /** Replaces the text's own undo, so that undo continues past its edits. */
+  onUndo?: () => void;
+  /** Replaces the text's own redo. */
+  onRedo?: () => void;
+}> = ({ initialValue, onChange, variables, conditionVariables, onUndo, onRedo }) => {
   const { t } = useTranslation();
   const storyVariables = useStore(selectVariables);
   const nodeLabels = useStore(useShallow(selectNodeLabels));
@@ -153,8 +161,16 @@ export const TextEditor: React.FC<{
     (props: RenderLeafProps) => <Leaf {...props} />,
     [],
   );
+  const undoHandlers = useRef<UndoHandlers>({ onUndo, onRedo });
+  useLayoutEffect(() => {
+    undoHandlers.current = { onUndo, onRedo };
+  }, [onUndo, onRedo]);
   const editor = useMemo(
-    () => withConditionals(withLinks(withImages(withHistory(withReact(createEditor() as Editor))))),
+    () =>
+      withUndoHandlers(
+        withConditionals(withLinks(withImages(withHistory(withReact(createEditor() as Editor))))),
+        undoHandlers,
+      ),
     [],
   );
 
@@ -172,21 +188,26 @@ export const TextEditor: React.FC<{
   const syncing = useRef(false);
   const handleChange = useCallback(
     (value: Descendant[]) => {
-      if (!syncing.current) onChange?.(value);
+      if (!syncing.current) onChange?.(value, editor.history.undos[editor.history.undos.length - 1]);
     },
-    [onChange],
+    [editor, onChange],
   );
 
-  // On external content changes, keep a valid caret but discard the old history, tracked ranges and
-  // branch paths.
+  // On external content changes, such as undo, put a focused caret where the text changed, and discard
+  // the old history, tracked ranges and branch paths.
   useLayoutEffect(() => {
     if (initialValue === editor.children || JSON.stringify(initialValue) === JSON.stringify(editor.children)) return;
     const { selection } = editor;
+    const focused = ReactEditor.isFocused(editor as ReactEditor);
+    const change = focused ? getTextChangePoint(editor.children, initialValue) : null;
     editor.children = initialValue;
-    editor.selection =
-      selection && [selection.anchor, selection.focus].every((point) => isValidPoint(editor, point))
+    editor.selection = change
+      ? { anchor: change, focus: change }
+      : selection && [selection.anchor, selection.focus].every((point) => isValidPoint(editor, point))
         ? selection
-        : null;
+        : focused
+          ? Editor.range(editor, Editor.end(editor, []))
+          : null;
     editor.history = { undos: [], redos: [] };
     for (const ref of [...Editor.rangeRefs(editor), ...Editor.pathRefs(editor), ...Editor.pointRefs(editor)]) {
       ref.unref();

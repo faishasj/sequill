@@ -4,6 +4,7 @@ export interface Command {
   name: string;
   execute: () => void;
   undo: () => void;
+  mergeKey?: unknown;
 }
 
 export interface HistorySlice {
@@ -30,13 +31,17 @@ export const createHistorySlice: StateCreator<HistorySlice> = (
 
   executeCommand: (command) => {
     command.execute();
-    const { _batchBuffer } = get();
+    const { _batchBuffer, _undoStack } = get();
     if (_batchBuffer !== null) {
       set((state) => ({ _batchBuffer: [...state._batchBuffer, command] }));
       return;
     }
+    const last = _undoStack[_undoStack.length - 1];
+    const merges = command.mergeKey !== undefined && last?.mergeKey === command.mergeKey;
     set((state) => ({
-      _undoStack: [...state._undoStack, command],
+      _undoStack: merges
+        ? [...state._undoStack.slice(0, -1), { ...command, undo: last.undo }]
+        : [...state._undoStack, command],
       _redoStack: [],
     }));
     window.menuAPI.updateUndoLabel(command.name);

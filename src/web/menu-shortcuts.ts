@@ -5,7 +5,7 @@ import { fireMenuAction, MenuAction } from "./menu-events";
 
 const SHORTCUT_ITEMS = getAppMenuActions(getAppMenu("web")).filter((item) => item.shortcut);
 
-/** Text fields and Slate keep local undo; CodeEditor uses story undo. */
+/** Text fields keep local undo; a node's text sends undo to the story itself, and CodeEditor uses this story undo. */
 export const keepsOwnUndo = (target: EventTarget | null): boolean =>
   isEditableTarget(target) && !(target as Element).closest?.(".cm-editor");
 

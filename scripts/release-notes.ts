@@ -4,6 +4,9 @@
  *
  * Usage (in the release workflow, with GITHUB_REF_NAME and GITHUB_REPOSITORY set):
  *   node scripts/release-notes.ts <output file>
+ *
+ * Node runs this file by stripping its types, without ts-node or npm ci, so it can only use
+ * TypeScript that Node can strip: no enums, namespaces, parameter properties or path aliases.
  */
 
 import { execFileSync } from "node:child_process";
@@ -17,21 +20,23 @@ export function isUnlistedBranch(branch: string): boolean {
   return UNLISTED_BRANCH.test(branch);
 }
 
-function getPullRequestNumber(line: string): number | undefined {
-  const match = PULL_REQUEST_URL.exec(line);
-  return match ? Number(match[1]) : undefined;
+interface GeneratedLine {
+  text: string;
+  pullRequest?: number;
 }
 
-/** The pull requests in the generated notes' What's Changed list. */
-export function getListedPullRequests(generated: string): number[] {
-  const numbers: number[] = [];
+/** Each line of GitHub's generated notes, with its pull request number when it is in What's Changed. */
+function parseGenerated(generated: string): GeneratedLine[] {
   let inWhatsChanged = false;
-  for (const line of generated.split("\n")) {
-    if (line.startsWith("## ")) inWhatsChanged = line === WHATS_CHANGED;
-    const number = inWhatsChanged ? getPullRequestNumber(line) : undefined;
-    if (number !== undefined) numbers.push(number);
-  }
-  return numbers;
+  return generated.split("\n").map((text) => {
+    if (text.startsWith("## ")) inWhatsChanged = text === WHATS_CHANGED;
+    const match = inWhatsChanged ? PULL_REQUEST_URL.exec(text) : null;
+    return match ? { text, pullRequest: Number(match[1]) } : { text };
+  });
+}
+
+export function getListedPullRequests(generated: string): number[] {
+  return parseGenerated(generated).flatMap(({ pullRequest }) => (pullRequest === undefined ? [] : [pullRequest]));
 }
 
 /**
@@ -39,18 +44,11 @@ export function getListedPullRequests(generated: string): number[] {
  * remaining headings down a level to sit under What's new.
  */
 export function formatChanges(generated: string, unlisted: ReadonlySet<number>): string {
-  const lines: string[] = [];
-  let inWhatsChanged = false;
-  for (const line of generated.split("\n")) {
-    if (line.startsWith("## ")) {
-      inWhatsChanged = line === WHATS_CHANGED;
-      if (!inWhatsChanged) lines.push(`#${line}`);
-      continue;
-    }
-    const number = inWhatsChanged ? getPullRequestNumber(line) : undefined;
-    if (number === undefined || !unlisted.has(number)) lines.push(line);
-  }
-  return lines.join("\n").trim();
+  return parseGenerated(generated)
+    .filter(({ text, pullRequest }) => text !== WHATS_CHANGED && (pullRequest === undefined || !unlisted.has(pullRequest)))
+    .map(({ text }) => (text.startsWith("## ") ? `#${text}` : text))
+    .join("\n")
+    .trim();
 }
 
 export function fillReleaseNotes(template: string, version: string, changes: string): string {

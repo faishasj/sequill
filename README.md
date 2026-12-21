@@ -79,6 +79,7 @@ Sequill is built with Electron, TypeScript and React.
 | --- | --- |
 | `npm start` | Builds the app in development mode and opens it |
 | `npm test` | Runs the Jest tests |
+| `npm test -- --coverage` | Runs the tests and writes a coverage report to `coverage/index.html` |
 | `npm run lint` | Checks the code with ESLint |
 | `npx tsc --noEmit` | Checks TypeScript types |
 | `npm run package` | Creates the packaged app in `out` |

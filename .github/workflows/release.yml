@@ -43,7 +43,10 @@ jobs:
             echo "::error::The release for $GITHUB_REF_NAME is already published"
             exit 1
           else
-            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "Sequill ${GITHUB_REF_NAME#v}" --generate-notes
+            version="${GITHUB_REF_NAME#v}"
+            sed "s/{{version}}/$version/g" .github/release-notes.md > "$RUNNER_TEMP/release-notes.md"
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "Sequill $version" \
+              --notes-file "$RUNNER_TEMP/release-notes.md" --generate-notes
           fi
 
   release:

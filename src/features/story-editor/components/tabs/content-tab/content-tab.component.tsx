@@ -27,11 +27,11 @@ export const ContentTab = () => {
   const { id, data } = selectedNode;
 
   const updateNodeContent = useCallback(
-    (content: CustomElement[], editKey: object | undefined) => {
+    (content: CustomElement[], mergeKey: unknown) => {
       if (JSON.stringify(content) === JSON.stringify(data.content?.children)) {
         return;
       }
-      updateNode(id, { data: { ...data, content: { children: content } } }, t("undo.editNodeContent"), editKey);
+      updateNode(id, { data: { ...data, content: { children: content } } }, t("undo.editNodeContent"), mergeKey);
     },
     [id, data, updateNode, t],
   );

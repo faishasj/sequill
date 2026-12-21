@@ -27,12 +27,15 @@ const undoKey = { key: "z", keyCode: 90, which: 90, ctrlKey: true };
 const redoKey = { ...undoKey, shiftKey: true };
 const enterKey = { key: "Enter", keyCode: 13, shiftKey: true };
 
+/** Longer than Slate's 100 ms throttle on selection changes. */
+const SELECTION_SYNC_MS = 150;
+
 const placeCaret = async (text: HTMLElement, offset?: number) => {
   const leaf = text.querySelector("[data-slate-string]")?.firstChild as Text;
   document.getSelection()?.collapse(leaf, offset ?? leaf.length);
   await act(async () => {
     document.dispatchEvent(new Event("selectionchange"));
-    await new Promise((resolve) => setTimeout(resolve, 150));
+    await new Promise((resolve) => setTimeout(resolve, SELECTION_SYNC_MS));
   });
 };
 

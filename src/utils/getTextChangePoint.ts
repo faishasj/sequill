@@ -4,7 +4,7 @@ const getTexts = (children: Descendant[]): NodeEntry<Text>[] => [
   ...Node.texts({ children } as unknown as Node),
 ];
 
-/** The end of the first text node that differs between `before` and `after`, as a point in `after`; null if none does. */
+/** In the first text node that differs between `before` and `after`, the end of its changed part, as a point in `after`; null if none differs. */
 export const getTextChangePoint = (before: Descendant[], after: Descendant[]): Point | null => {
   const oldTexts = getTexts(before);
   const newTexts = getTexts(after);

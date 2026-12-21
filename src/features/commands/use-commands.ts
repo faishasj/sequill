@@ -14,17 +14,14 @@ import {
   selectActivePortalId,
   selectSelectedNode,
 } from "@features/story-editor/store/selectors";
-import {
-  doRedo,
-  doSetActivePortalId,
-  doUndo,
-} from "@features/story-editor/store/actions";
+import { doSetActivePortalId } from "@features/story-editor/store/actions";
 import { hasProperties, isContentless, isPathless } from "@utils";
 import { canvasCentre, useAddNode } from "@features/story-editor/hooks/use-add-node";
 import { useAddComment } from "@features/story-editor/hooks/use-add-comment";
 import { useToggleComments } from "@features/story-editor/hooks/use-toggle-comments";
 import { useCanvasZoom } from "@features/story-editor/hooks/use-canvas-zoom";
 import { useSelectionActions } from "@features/story-editor/hooks/use-selection-actions";
+import { useStoryUndo } from "@features/story-editor/hooks/use-story-undo";
 import { COMMAND_SPECS, CommandId, CommandSpec } from "./command-specs";
 import { IS_WEB } from "../../platform";
 
@@ -52,8 +49,7 @@ export const useCommands = (files: FileHandlers): Command[] => {
   const selectedNode = useStore(selectSelectedNode);
   const activePortalId = useStore(selectActivePortalId);
   const setActivePortalId = useStore(doSetActivePortalId);
-  const undo = useStore(doUndo);
-  const redo = useStore(doRedo);
+  const { undo, redo } = useStoryUndo();
   const zoom = useCanvasZoom();
   const addNodeAt = useAddNode();
   const addCommentAt = useAddComment();

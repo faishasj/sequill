@@ -103,8 +103,10 @@ import {
   stepAcrossLinkEdge,
   toggleLink,
   variableDecorator,
+  UndoHandlers,
   withConditionals,
   withLinks,
+  withUndoHandlers,
 } from "@utils";
 import { useStore } from "@store";
 import { selectNodeLabels, selectNodes, selectVariables } from "@features/story-editor/store";
@@ -137,8 +139,8 @@ const isValidPoint = (editor: Editor, point: Point): boolean => {
 
 export const TextEditor: React.FC<{
   initialValue: Descendant[];
-  /** `editKey` is shared by the edits that the text's own history would undo together. */
-  onChange?: (value: Descendant[], editKey: object | undefined) => void;
+  /** `mergeKey` is shared by the edits that the text's own history would undo together. */
+  onChange?: (value: Descendant[], mergeKey: unknown) => void;
   /** Offered by the toolbar's Variable menu; omit to hide it. */
   variables?: Variable[];
   /** Offered by conditional text's conditions; omit to hide the Condition button. */
@@ -160,17 +162,18 @@ export const TextEditor: React.FC<{
     (props: RenderLeafProps) => <Leaf {...props} />,
     [],
   );
-  const historyHandlers = useRef({ onUndo, onRedo });
+  const undoHandlers = useRef<UndoHandlers>({ onUndo, onRedo });
   useLayoutEffect(() => {
-    historyHandlers.current = { onUndo, onRedo };
+    undoHandlers.current = { onUndo, onRedo };
   }, [onUndo, onRedo]);
-  const editor = useMemo(() => {
-    const created = withConditionals(withLinks(withImages(withHistory(withReact(createEditor() as Editor)))));
-    const { undo, redo } = created;
-    created.undo = () => (historyHandlers.current.onUndo ?? undo)();
-    created.redo = () => (historyHandlers.current.onRedo ?? redo)();
-    return created;
-  }, []);
+  const editor = useMemo(
+    () =>
+      withUndoHandlers(
+        withConditionals(withLinks(withImages(withHistory(withReact(createEditor() as Editor))))),
+        undoHandlers,
+      ),
+    [],
+  );
 
   const branchContext = useMemo(
     () => ({ variables: conditionVariables ?? [], nodeLabels, openBranch: setOpenBranchPath }),

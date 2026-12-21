@@ -2,12 +2,9 @@ import "@testing-library/jest-dom";
 import { setI18n } from "react-i18next";
 import { i18n } from "@i18n";
 
-// jsdom lacks TextDecoder and TextEncoder, which browsers have (the meaning model and react-router use them).
+// jsdom lacks TextDecoder, which browsers have (the meaning model reads its vocabulary with it).
 if (typeof globalThis.TextDecoder === "undefined") {
   globalThis.TextDecoder = jest.requireActual("util").TextDecoder;
-}
-if (typeof globalThis.TextEncoder === "undefined") {
-  globalThis.TextEncoder = jest.requireActual("util").TextEncoder;
 }
 
 setI18n(i18n);

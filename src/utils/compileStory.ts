@@ -138,7 +138,7 @@ export const compileRunFrame = (script: string | undefined): string => {
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <style>html, body { min-height: 100%; margin: 0; background: #fff; color: #000; color-scheme: light; }</style>
+  <style>html { color-scheme: light; }</style>
   <style id="theme-css"></style>
   <style id="custom-css"></style>
 </head>

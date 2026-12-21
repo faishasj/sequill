@@ -21,9 +21,7 @@ describe("built-in themes", () => {
     expect(outside).not.toMatch(/\btransition:/);
   });
 
-  // The Run frame's own style gives <body> a white background, so a theme that leaves body's
-  // background alone shows white over its page there, though not in exports.
-  it.each(styledThemes.map((t) => [t.id]))("%s sets body's background, over the Run frame's white", (id) => {
+  it.each(styledThemes.map((t) => [t.id]))("%s sets body's background", (id) => {
     expect(getThemeCss(id)).toMatch(/(^|\n)(html, )?body \{[^}]*\bbackground(-color)?:/);
   });
 

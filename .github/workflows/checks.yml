@@ -38,16 +38,11 @@ jobs:
         run: npm run lint
       - name: Test
         run: npm test -- --coverage
-      - name: Upload the coverage report
-        id: coverage-report
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
-          name: coverage-report
-          path: coverage/
-          retention-days: 14
-      - name: Summarise coverage
-        env:
-          COVERAGE_REPORT_URL: ${{ steps.coverage-report.outputs.artifact-url }}
-        run: node scripts/coverage-summary.mjs >> "$GITHUB_STEP_SUMMARY"
+          files: coverage/lcov.info
+          disable_search: true
+          token: ${{ secrets.CODECOV_TOKEN }}
       - name: Build the web version
         run: npm run build:web

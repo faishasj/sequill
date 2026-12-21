@@ -16,7 +16,7 @@ const config: Config = {
   },
   coverageProvider: "v8",
   collectCoverageFrom: ["src/**/*.{ts,tsx}", "!src/**/*.d.ts", "!src/__tests__/**"],
-  coverageReporters: ["text-summary", "json-summary", "html"],
+  coverageReporters: ["text-summary", "html", "lcovonly"],
   testMatch: [
     "<rootDir>/src/__tests__/**/*.test.ts",
     "<rootDir>/src/__tests__/**/*.test.tsx",

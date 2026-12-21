@@ -5,6 +5,7 @@ import {
   isColorMode,
   isColorModeSetting,
   resolveColorMode,
+  resolveSavedColorMode,
   isUiScale,
   UI_SCALES,
   UI_ZOOM_FACTORS,
@@ -141,6 +142,19 @@ describe("resolveColorMode", () => {
   it("picks high contrast for System when the OS asks for more contrast, dark or light", () => {
     expect(resolveColorMode("system", contrastOs)).toBe("high-contrast");
     expect(resolveColorMode("system", { dark: true, highContrast: true })).toBe("high-contrast");
+  });
+});
+
+describe("resolveSavedColorMode", () => {
+  const lightOs = { dark: false, highContrast: false };
+
+  it("resolves a saved setting, System included", () => {
+    expect(resolveSavedColorMode("light", { dark: true, highContrast: false })).toBe("light");
+    expect(resolveSavedColorMode("system", lightOs)).toBe("light");
+  });
+
+  it.each([undefined, null, "sepia", 3])("starts dark when the saved setting is %p", (setting) => {
+    expect(resolveSavedColorMode(setting, lightOs)).toBe("dark");
   });
 });
 

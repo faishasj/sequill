@@ -78,7 +78,7 @@ export const EDITOR_CACHING = "/*.js\n  Cache-Control: public, max-age=31536000,
 
 export const getWebConfig = (mode: WebMode, origins = WEB_ORIGINS[mode]): Configuration => ({
   mode,
-  entry: { sequill: "./src/web/index.ts" },
+  entry: { boot: "./src/web/boot.ts", sequill: "./src/web/index.ts" },
   output: {
     path: WEB_OUT,
     filename: "[name].[contenthash].js",
@@ -109,7 +109,7 @@ export const getWebConfig = (mode: WebMode, origins = WEB_ORIGINS[mode]): Config
       SEQUILL_VERSION: JSON.stringify(version),
       SEQUILL_RUN_ORIGIN: JSON.stringify(origins.run),
     }),
-    new HtmlWebpackPlugin({ template: "./src/web/index.html", scriptLoading: "defer" }),
+    new HtmlWebpackPlugin({ template: "./src/web/index.html", inject: false }),
     new CopyPlugin({
       patterns: [
         { from: "assets/models/*.bin", to: "models/[name][ext]" },

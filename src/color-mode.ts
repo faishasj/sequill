@@ -26,6 +26,10 @@ export const resolveColorMode = (
   return system.dark ? "dark" : "light";
 };
 
+/** Resolves a saved setting before the renderer has loaded user data; dark when none is saved. */
+export const resolveSavedColorMode = (setting: unknown, system: SystemAppearance): ColorMode =>
+  isColorModeSetting(setting) ? resolveColorMode(setting, system) : "dark";
+
 /** All tokens must be opaque for high-contrast mode. */
 export interface ColorTokens {
   canvas: string;

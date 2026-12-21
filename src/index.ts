@@ -24,9 +24,8 @@ import {
   COLOR_TOKENS,
   ColorMode,
   isColorMode,
-  isColorModeSetting,
   isUiScale,
-  resolveColorMode,
+  resolveSavedColorMode,
   UI_ZOOM_FACTORS,
   UiScale,
 } from "./color-mode";
@@ -308,7 +307,7 @@ const readSavedAppearance = (): { colorMode: ColorMode; uiScale: UiScale; locale
       fs.readFileSync(userDataFile(), "utf-8"),
     );
     return {
-      colorMode: isColorModeSetting(colorMode) ? resolveColorMode(colorMode, systemAppearance()) : "dark",
+      colorMode: resolveSavedColorMode(colorMode, systemAppearance()),
       uiScale: isUiScale(uiScale) ? uiScale : "default",
       locale: isLanguageSetting(language)
         ? resolveLocale(language, app.getPreferredSystemLanguages())

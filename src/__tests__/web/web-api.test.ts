@@ -8,7 +8,9 @@ import { closeIdb } from "../../web/idb";
 import { downloadFile, pickFile, readAsDataUrl, readAsText } from "../../web/files";
 import { fireMenuAction } from "../../web/menu-events";
 import { isBrowserStoryKey } from "../../web/story-store";
-import { USER_DATA_KEY, createWebMenuAPI } from "../../web/web-api";
+import { USER_DATA_KEY } from "../../web/page-appearance";
+import { createWebMenuAPI } from "../../web/web-api";
+import { COLOR_TOKENS } from "../../color-mode";
 import { initialUserData, normalizeUserData } from "../../store/slices/user-data-slice";
 
 jest.mock("../../web/files", () => ({
@@ -610,6 +612,15 @@ describe("the rest of the bridge", () => {
     const info = await api.getLanguageInfo();
     expect(info.systemLanguages).toEqual([...navigator.languages]);
     expect(["en-US", "en-GB"]).toContain(info.locale);
+  });
+
+  it("paints the page and its theme colour in the editor's colour mode", () => {
+    document.head.innerHTML = '<meta name="theme-color" content="#000000">';
+    api.setColorMode("light");
+    expect(document.documentElement.style.backgroundColor).toBe("rgb(245, 244, 240)");
+    expect(document.querySelector('meta[name="theme-color"]')?.getAttribute("content")).toBe(
+      COLOR_TOKENS.light.chrome,
+    );
   });
 
   it("never reveals a download", async () => {

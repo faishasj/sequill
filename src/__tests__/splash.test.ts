@@ -1,21 +1,24 @@
-import { readFileSync } from "fs";
+import { existsSync, readFileSync } from "fs";
 import { join } from "path";
 import { COLOR_MODES, COLOR_TOKENS, ColorMode, ColorTokens } from "../color-mode";
 import { WORDMARK_PIXELS } from "../ui/wordmark/wordmark.component";
+import { getSplashMarkup } from "../web/splash";
 
-const html = readFileSync(join(__dirname, "../../public/splash.html"), "utf8");
+const PUBLIC = join(__dirname, "../../public");
+const html = readFileSync(join(PUBLIC, "splash.html"), "utf8");
+const css = readFileSync(join(PUBLIC, "splash.css"), "utf8");
 
 const SELECTORS: Record<ColorMode, string> = {
-  dark: ":root",
-  light: ':root[data-mode="light"]',
-  "high-contrast": ':root[data-mode="high-contrast"]',
+  dark: "#splash",
+  light: ':root[data-mode="light"] #splash',
+  "high-contrast": ':root[data-mode="high-contrast"] #splash',
 };
 
 const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const declaredTokens = (mode: ColorMode): Record<string, string> => {
-  const block = html.match(new RegExp(`^\\s*${escapeRegExp(SELECTORS[mode])}\\s*\\{([^}]*)\\}`, "m"));
-  if (!block) throw new Error(`splash.html has no ${SELECTORS[mode]} block`);
+  const block = css.match(new RegExp(`^\\s*${escapeRegExp(SELECTORS[mode])}\\s*\\{([^}]*)\\}`, "m"));
+  if (!block) throw new Error(`splash.css has no ${SELECTORS[mode]} block`);
   return Object.fromEntries(
     [...block[1].matchAll(/--sq-([a-z-]+):\s*(#[0-9a-fA-F]{6})/g)].map(([, name, value]) => [
       name.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase()),
@@ -24,7 +27,7 @@ const declaredTokens = (mode: ColorMode): Record<string, string> => {
   );
 };
 
-describe("splash.html", () => {
+describe("splash", () => {
   describe("colour tokens", () => {
     it("declares the same tokens in every mode", () => {
       const darkNames = Object.keys(declaredTokens("dark")).sort();
@@ -46,5 +49,20 @@ describe("splash.html", () => {
 
   it("draws the same wordmark as the Wordmark component", () => {
     expect(html).toContain(`d="${WORDMARK_PIXELS}"`);
+  });
+
+  it("shows each colour mode's app icon", () => {
+    for (const mode of COLOR_MODES) {
+      expect(css).toContain(`url("icon-${mode}.png")`);
+      expect(existsSync(join(PUBLIC, `icon-${mode}.png`))).toBe(true);
+    }
+  });
+
+  it("shares its scene with the web editor's page, with the build's version", () => {
+    const markup = getSplashMarkup(html, "1.2.3");
+    expect(markup.trim()).toMatch(/^<div id="splash">[\s\S]*<\/div>$/);
+    expect(markup).toContain('<div id="version">v1.2.3</div>');
+    expect(markup).toContain(`d="${WORDMARK_PIXELS}"`);
+    expect(() => getSplashMarkup("<body></body>", "1.2.3")).toThrow();
   });
 });

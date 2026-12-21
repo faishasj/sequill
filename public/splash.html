@@ -7,433 +7,96 @@
       var params = new URLSearchParams(location.search);
       document.documentElement.dataset.mode = params.get("mode") ?? "dark";
     </script>
+    <link rel="stylesheet" href="splash.css" />
     <style>
-      @font-face {
-        font-family: "IBM Plex Mono";
-        font-weight: 400;
-        src: url("fonts/ibm-plex-mono-latin-400-normal.woff2") format("woff2");
-      }
-
-      @font-face {
-        font-family: "IBM Plex Mono";
-        font-weight: 600;
-        src: url("fonts/ibm-plex-mono-latin-600-normal.woff2") format("woff2");
-      }
-
-      /* Values must equal COLOR_TOKENS in src/color-mode.ts (enforced by splash.test.ts). */
-      :root {
-        --sq-canvas: #141414;
-        --sq-panel: #1c1c1c;
-        --sq-chrome: #181818;
-        --sq-border: #2e2e2e;
-        --sq-border-strong: #454545;
-        --sq-text: #e4e4e0;
-        --sq-text-muted: #9a9a94;
-        --sq-amber: #f5d547;
-        --sq-edge: #7a7a74;
-        --sq-edge-selected: #f5d547;
-        --sq-grid-dot: #2c2c2c;
-      }
-
-      :root[data-mode="light"] {
-        --sq-canvas: #f5f4f0;
-        --sq-panel: #ffffff;
-        --sq-chrome: #faf9f6;
-        --sq-border: #dddad2;
-        --sq-border-strong: #b9b5ab;
-        --sq-text: #1b1b1b;
-        --sq-text-muted: #62625c;
-        --sq-amber: #8a5a00;
-        --sq-edge: #86827a;
-        --sq-edge-selected: #8a5a00;
-        --sq-grid-dot: #d6d3ca;
-      }
-
-      :root[data-mode="high-contrast"] {
-        --sq-canvas: #000000;
-        --sq-panel: #000000;
-        --sq-chrome: #000000;
-        --sq-border: #ffffff;
-        --sq-border-strong: #ffffff;
-        --sq-text: #ffffff;
-        --sq-text-muted: #e0e0e0;
-        --sq-amber: #ffeb3b;
-        --sq-edge: #ffffff;
-        --sq-edge-selected: #ffeb3b;
-        --sq-grid-dot: #3a3a3a;
-      }
-
-      *,
-      *::before,
-      *::after {
-        box-sizing: border-box;
-      }
-
       html,
       body {
         height: 100%;
         margin: 0;
         overflow: hidden;
         -webkit-app-region: drag;
-        user-select: none;
-      }
-
-      body {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        background-color: var(--sq-canvas);
-        background-image: radial-gradient(
-          circle,
-          var(--sq-grid-dot) 1px,
-          transparent 1.5px
-        );
-        background-size: 20px 20px;
-        background-position: 10px 10px;
-        color: var(--sq-text);
-        font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
-      }
-
-      /* Coordinates below are px within this 800×600 scene. */
-      #scene {
-        position: relative;
-        flex-shrink: 0;
-        width: 800px;
-        height: 600px;
-      }
-
-      #paths {
-        position: absolute;
-        inset: 0;
-        shape-rendering: crispEdges;
-      }
-
-      #paths polyline {
-        fill: none;
-        stroke: var(--sq-edge);
-        stroke-width: 2;
-      }
-
-      #paths #path-start {
-        stroke: var(--sq-edge-selected);
-      }
-
-      .node {
-        position: absolute;
-        display: flex;
-        flex-direction: column;
-        border: 1px solid var(--sq-border-strong);
-        background: var(--sq-panel);
-        font-size: 11px;
-        line-height: 18px;
-      }
-
-      .title {
-        flex-shrink: 0;
-        height: 22px;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding: 0 8px;
-        border-bottom: 1px solid var(--sq-border);
-        background: var(--sq-chrome);
-        color: var(--sq-text-muted);
-      }
-
-      .prose {
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
-        padding: 12px 8px;
-      }
-
-      .prose span {
-        height: 4px;
-        background: var(--sq-border);
-      }
-
-      .row {
-        flex-shrink: 0;
-        height: 18px;
-        padding: 0 8px;
-        color: var(--sq-text-muted);
-      }
-
-      .port {
-        position: absolute;
-        width: 6px;
-        height: 6px;
-        background: var(--sq-edge);
-      }
-
-      /* Ghost nodes overhang the left edge; padding keeps their text in view. */
-      .ghost {
-        left: -40px;
-        width: 180px;
-      }
-
-      .ghost .title,
-      .ghost .prose,
-      .ghost .row {
-        padding-left: 48px;
-      }
-
-      .ghost .prose {
-        flex: 1;
-        justify-content: center;
-        padding-top: 0;
-        padding-bottom: 0;
-        border-bottom: 1px solid var(--sq-border);
-      }
-
-      #dark-cave {
-        top: 20px;
-        height: 72px;
-      }
-
-      #game-over {
-        top: 180px;
-        height: 82px;
-      }
-
-      #start {
-        left: 220px;
-        top: 170px;
-        width: 360px;
-        height: 240px;
-        border: 3px double var(--sq-text);
-        font-size: 12px;
-      }
-
-      #start .title {
-        height: 28px;
-        padding: 0 10px;
-        color: var(--sq-text);
-      }
-
-      #start .tag {
-        font-size: 11px;
-        font-weight: 600;
-        letter-spacing: 0.04em;
-        color: var(--sq-amber);
-      }
-
-      #start .body {
-        flex: 1;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 14px;
-      }
-
-      #app-icon {
-        display: block;
-        image-rendering: pixelated;
-      }
-
-      #wordmark {
-        display: block;
-        shape-rendering: crispEdges;
-      }
-
-      #tagline {
-        margin: 0;
-        color: var(--sq-text-muted);
-      }
-
-      #start .row {
-        flex-shrink: 0;
-        height: 26px;
-        display: flex;
-        align-items: center;
-        padding: 0 10px;
-        border-top: 1px solid var(--sq-border);
-      }
-
-      #start-port {
-        left: 576px;
-        top: 390px;
-        width: 8px;
-        height: 8px;
-        background: var(--sq-edge-selected);
-      }
-
-      #welcome {
-        left: 620px;
-        top: 360px;
-        width: 170px;
-        height: 124px;
-        border-color: var(--sq-edge-selected);
-      }
-
-      #welcome .title {
-        font-size: 12px;
-        color: var(--sq-text);
-      }
-
-      #welcome .title span + span {
-        font-size: 11px;
-        color: var(--sq-text-muted);
-      }
-
-      #welcome .status {
-        flex: 1;
-        display: flex;
-        align-items: center;
-        padding: 0 8px;
-        border-bottom: 1px solid var(--sq-border);
-        font-size: 12px;
-        color: var(--sq-text-muted);
-      }
-
-      #cursor {
-        display: inline-block;
-        width: 7px;
-        height: 13px;
-        margin-left: 4px;
-        background: var(--sq-text);
-        animation: blink 1s steps(1, end) infinite;
-      }
-
-      #version {
-        position: absolute;
-        right: 16px;
-        top: 12px;
-        font-size: 11px;
-        line-height: 16px;
-        color: var(--sq-text-muted);
-      }
-
-      /* ── Entrance: stepped so motion moves in whole pixels ── */
-      #start,
-      #start-port {
-        animation: rise 480ms steps(4, end) both;
-      }
-
-      #path-start {
-        stroke-dasharray: 1;
-        animation: draw 480ms 700ms steps(8, end) both;
-      }
-
-      #welcome,
-      .welcome-port {
-        animation: appear 40ms 1200ms steps(1, end) both;
-      }
-
-      @keyframes rise {
-        from {
-          opacity: 0;
-          transform: translateY(8px);
-        }
-      }
-
-      @keyframes draw {
-        from {
-          stroke-dashoffset: 1;
-        }
-        to {
-          stroke-dashoffset: 0;
-        }
-      }
-
-      @keyframes appear {
-        from {
-          opacity: 0;
-        }
-      }
-
-      @keyframes blink {
-        50% {
-          opacity: 0;
-        }
-      }
-
-      @media (prefers-reduced-motion: reduce) {
-        *,
-        *::before,
-        *::after {
-          animation: none !important;
-        }
       }
     </style>
   </head>
   <body>
-    <div id="scene">
-      <svg
-        id="paths"
-        width="800"
-        height="600"
-        viewBox="0 0 800 600"
-        aria-hidden="true"
-      >
-        <polyline points="140,82 160,82 160,160 100,160 100,180" />
-        <polyline points="140,252 220,252" />
-        <polyline id="path-start" pathLength="1" points="580,394 620,394" />
-      </svg>
+    <!-- The web editor's page shows what's between these markers (src/web/splash.ts). -->
+    <!-- splash:start -->
+    <div id="splash">
+      <div id="scene">
+        <svg
+          id="paths"
+          width="800"
+          height="600"
+          viewBox="0 0 800 600"
+          aria-hidden="true"
+        >
+          <polyline points="140,82 160,82 160,160 100,160 100,180" />
+          <polyline points="140,252 220,252" />
+          <polyline id="path-start" pathLength="1" points="580,394 620,394" />
+        </svg>
 
-      <div id="dark-cave" class="node ghost" aria-hidden="true">
-        <div class="title"><span>Dark cave</span><span>CHOICE</span></div>
-        <div class="prose">
-          <span style="width: 90%"></span><span style="width: 55%"></span>
+        <div id="dark-cave" class="node ghost" aria-hidden="true">
+          <div class="title"><span>Dark cave</span><span>CHOICE</span></div>
+          <div class="prose">
+            <span style="width: 90%"></span><span style="width: 55%"></span>
+          </div>
+          <div class="row">go deeper</div>
         </div>
-        <div class="row">go deeper</div>
+        <div class="port" style="left: 137px; top: 79px"></div>
+
+        <div id="game-over" class="node ghost" aria-hidden="true">
+          <div class="title"><span>Game over</span><span>CHOICE</span></div>
+          <div class="prose">
+            <span style="width: 80%"></span><span style="width: 45%"></span>
+          </div>
+          <div class="row">try again</div>
+        </div>
+        <div class="port" style="left: 137px; top: 249px"></div>
+
+        <div id="start" class="node">
+          <div class="title">
+            <span>Splash screen</span><span class="tag">START</span>
+          </div>
+          <div class="body">
+            <div id="app-icon"></div>
+            <svg
+              id="wordmark"
+              width="205"
+              height="35"
+              viewBox="0 0 41 7"
+              role="img"
+              aria-label="Sequill"
+            >
+              <path
+                fill="currentColor"
+                d="M1 0h3v1h-3zM6 0h5v1h-5zM13 0h3v1h-3zM18 0h1v1h-1zM22 0h1v1h-1zM25 0h3v1h-3zM30 0h1v1h-1zM36 0h1v1h-1zM0 1h1v1h-1zM4 1h1v1h-1zM6 1h1v1h-1zM12 1h1v1h-1zM16 1h1v1h-1zM18 1h1v1h-1zM22 1h1v1h-1zM26 1h1v1h-1zM30 1h1v1h-1zM36 1h1v1h-1zM0 2h1v1h-1zM6 2h1v1h-1zM12 2h1v1h-1zM16 2h1v1h-1zM18 2h1v1h-1zM22 2h1v1h-1zM26 2h1v1h-1zM30 2h1v1h-1zM36 2h1v1h-1zM1 3h3v1h-3zM6 3h4v1h-4zM12 3h1v1h-1zM16 3h1v1h-1zM18 3h1v1h-1zM22 3h1v1h-1zM26 3h1v1h-1zM30 3h1v1h-1zM36 3h1v1h-1zM4 4h1v1h-1zM6 4h1v1h-1zM12 4h1v1h-1zM14 4h1v1h-1zM16 4h1v1h-1zM18 4h1v1h-1zM22 4h1v1h-1zM26 4h1v1h-1zM30 4h1v1h-1zM36 4h1v1h-1zM0 5h1v1h-1zM4 5h1v1h-1zM6 5h1v1h-1zM12 5h1v1h-1zM15 5h1v1h-1zM18 5h1v1h-1zM22 5h1v1h-1zM26 5h1v1h-1zM30 5h1v1h-1zM36 5h1v1h-1zM1 6h3v1h-3zM6 6h5v1h-5zM13 6h2v1h-2zM16 6h1v1h-1zM19 6h3v1h-3zM25 6h3v1h-3zM30 6h5v1h-5zM36 6h5v1h-5z"
+              />
+            </svg>
+            <p id="tagline">An interactive fiction studio.</p>
+          </div>
+          <div class="row">continue</div>
+        </div>
+        <div id="start-port" class="port"></div>
+
+        <div id="welcome" class="node">
+          <div class="title"><span>Welcome</span><span>CHOICE</span></div>
+          <div class="status">
+            Loading…<span id="cursor" aria-hidden="true"></span>
+          </div>
+          <div class="row">New story</div>
+          <div class="row">Open…</div>
+          <div class="row">Examples</div>
+        </div>
+        <div class="port welcome-port" style="left: 787px; top: 430px"></div>
+        <div class="port welcome-port" style="left: 787px; top: 448px"></div>
+        <div class="port welcome-port" style="left: 787px; top: 466px"></div>
+
+        <div id="version"></div>
       </div>
-      <div class="port" style="left: 137px; top: 79px"></div>
-
-      <div id="game-over" class="node ghost" aria-hidden="true">
-        <div class="title"><span>Game over</span><span>CHOICE</span></div>
-        <div class="prose">
-          <span style="width: 80%"></span><span style="width: 45%"></span>
-        </div>
-        <div class="row">try again</div>
-      </div>
-      <div class="port" style="left: 137px; top: 249px"></div>
-
-      <div id="start" class="node">
-        <div class="title">
-          <span>Splash screen</span><span class="tag">START</span>
-        </div>
-        <div class="body">
-          <img id="app-icon" width="64" height="64" alt="" />
-          <svg
-            id="wordmark"
-            width="205"
-            height="35"
-            viewBox="0 0 41 7"
-            role="img"
-            aria-label="Sequill"
-          >
-            <path
-              fill="currentColor"
-              d="M1 0h3v1h-3zM6 0h5v1h-5zM13 0h3v1h-3zM18 0h1v1h-1zM22 0h1v1h-1zM25 0h3v1h-3zM30 0h1v1h-1zM36 0h1v1h-1zM0 1h1v1h-1zM4 1h1v1h-1zM6 1h1v1h-1zM12 1h1v1h-1zM16 1h1v1h-1zM18 1h1v1h-1zM22 1h1v1h-1zM26 1h1v1h-1zM30 1h1v1h-1zM36 1h1v1h-1zM0 2h1v1h-1zM6 2h1v1h-1zM12 2h1v1h-1zM16 2h1v1h-1zM18 2h1v1h-1zM22 2h1v1h-1zM26 2h1v1h-1zM30 2h1v1h-1zM36 2h1v1h-1zM1 3h3v1h-3zM6 3h4v1h-4zM12 3h1v1h-1zM16 3h1v1h-1zM18 3h1v1h-1zM22 3h1v1h-1zM26 3h1v1h-1zM30 3h1v1h-1zM36 3h1v1h-1zM4 4h1v1h-1zM6 4h1v1h-1zM12 4h1v1h-1zM14 4h1v1h-1zM16 4h1v1h-1zM18 4h1v1h-1zM22 4h1v1h-1zM26 4h1v1h-1zM30 4h1v1h-1zM36 4h1v1h-1zM0 5h1v1h-1zM4 5h1v1h-1zM6 5h1v1h-1zM12 5h1v1h-1zM15 5h1v1h-1zM18 5h1v1h-1zM22 5h1v1h-1zM26 5h1v1h-1zM30 5h1v1h-1zM36 5h1v1h-1zM1 6h3v1h-3zM6 6h5v1h-5zM13 6h2v1h-2zM16 6h1v1h-1zM19 6h3v1h-3zM25 6h3v1h-3zM30 6h5v1h-5zM36 6h5v1h-5z"
-            />
-          </svg>
-          <p id="tagline">An interactive fiction studio.</p>
-        </div>
-        <div class="row">continue</div>
-      </div>
-      <div id="start-port" class="port"></div>
-
-      <div id="welcome" class="node">
-        <div class="title"><span>Welcome</span><span>CHOICE</span></div>
-        <div class="status">
-          Loading…<span id="cursor" aria-hidden="true"></span>
-        </div>
-        <div class="row">New story</div>
-        <div class="row">Open…</div>
-        <div class="row">Examples</div>
-      </div>
-      <div class="port welcome-port" style="left: 787px; top: 430px"></div>
-      <div class="port welcome-port" style="left: 787px; top: 448px"></div>
-      <div class="port welcome-port" style="left: 787px; top: 466px"></div>
-
-      <div id="version"></div>
     </div>
+    <!-- splash:end -->
 
     <script>
-      document.getElementById("app-icon").src =
-        "icon-" + document.documentElement.dataset.mode + ".png";
       var version = params.get("version");
       if (version) document.getElementById("version").textContent = "v" + version;
       var tagline = params.get("tagline");

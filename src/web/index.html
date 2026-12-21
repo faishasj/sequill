@@ -12,6 +12,12 @@
       :root:not([data-splash]) #splash {
         display: none;
       }
+      /* The page doesn't clip the scene's left edge as the desktop splash window does. */
+      #splash .ghost .title,
+      #splash .ghost .prose,
+      #splash .ghost .row {
+        padding-left: 8px;
+      }
     </style>
     <!-- boot.ts blocks rendering so the page has the editor's background or splash from its first paint. -->
     <% for (const src of htmlWebpackPlugin.files.js) { %>

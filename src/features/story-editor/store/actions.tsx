@@ -41,7 +41,6 @@ export const doReorderVariables = (state: RootState) => state.reorderVariables;
 export const doAddPortal = (state: RootState) => state.addPortal;
 export const doUpdatePortal = (state: RootState) => state.updatePortal;
 export const doDeletePortal = (state: RootState) => state.deletePortal;
-export const doReorderPortals = (state: RootState) => state.reorderPortals;
 export const doSetActivePortalId = (state: RootState) => state.setActivePortalId;
 
 export const doUndo = (state: RootState) => state.undo;

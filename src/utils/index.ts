@@ -42,6 +42,7 @@ export * from "./withConditionals";
 export * from "./withImages";
 export * from "./nodeAttributes";
 export * from "./explorerFilter";
+export * from "./explorerTree";
 export * from "./proseTags";
 export * from "./pageHooks";
 export * from "./getCssHooks";

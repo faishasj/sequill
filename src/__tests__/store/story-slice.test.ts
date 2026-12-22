@@ -807,32 +807,6 @@ describe("portals", () => {
     expect(restored?.name).toBe("Original");
   });
 
-  describe("reorderPortals", () => {
-    const makeStoreWithPortals = () => {
-      const store = makeStore();
-      const portals = [makePortal(), makePortal(), makePortal()];
-      store.getState().loadStory({ ...store.getState().story, portals });
-      const ids = () => store.getState().story.portals?.map((p) => p.id);
-      return { store, ids, original: portals.map((p) => p.id) };
-    };
-
-    it("moves a portal from one index to another", () => {
-      const { store, ids, original: [a, b, c] } = makeStoreWithPortals();
-      store.getState().reorderPortals(2, 1);
-      expect(ids()).toEqual([a, c, b]);
-    });
-
-    it("undoes and redoes as a single entry", () => {
-      const { store, ids, original } = makeStoreWithPortals();
-      store.getState().reorderPortals(0, 1);
-      expect(store.getState()._undoStack.map((c) => c.name)).toEqual(["reorder portals"]);
-      store.getState().undo();
-      expect(ids()).toEqual(original);
-      store.getState().redo();
-      expect(ids()).toEqual([original[1], original[0], original[2]]);
-    });
-  });
-
   it("setActivePortalId sets activePortalId", () => {
     const store = makeStore();
     store.getState().setActivePortalId("portal-abc");

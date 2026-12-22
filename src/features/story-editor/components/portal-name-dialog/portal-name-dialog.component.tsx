@@ -8,8 +8,8 @@ interface PortalNameDialogProps {
   onClose: () => void;
   onSubmit: (name: string) => void;
   initialName?: string;
-  title?: string;
-  submitLabel?: string;
+  title: string;
+  submitLabel: string;
   description?: string;
 }
 
@@ -25,7 +25,6 @@ export const PortalNameDialog: React.FC<PortalNameDialogProps> = ({
   const { t } = useTranslation();
   const inputId = useId();
   const [name, setName] = useState(initialName);
-  const label = submitLabel ?? (initialName ? t("editor.portalName.rename") : t("editor.portalName.create"));
 
   const handleSubmit = () => {
     const trimmed = name.trim();
@@ -42,7 +41,7 @@ export const PortalNameDialog: React.FC<PortalNameDialogProps> = ({
   };
 
   return (
-    <Modal open={open} onClose={handleClose} title={title ?? t("editor.portalName.title")}>
+    <Modal open={open} onClose={handleClose} title={title}>
       <Box sx={{ display: "flex", flexDirection: "column", gap: "10px", p: "14px 12px" }}>
         {description && (
           <Typography sx={{ fontSize: "12px", lineHeight: 1.5, color: "text.secondary" }}>
@@ -84,7 +83,7 @@ export const PortalNameDialog: React.FC<PortalNameDialogProps> = ({
           onClick={handleSubmit}
           disabled={!name.trim()}
         >
-          {label}
+          {submitLabel}
         </Button>
       </ModalFooter>
     </Modal>

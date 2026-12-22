@@ -41,10 +41,8 @@
     "close": "close"
   },
   "portalName": {
-    "title": "New portal",
     "name": "Name",
-    "rename": "Rename",
-    "create": "Create"
+    "rename": "Rename"
   },
   "addPortal": {
     "label": "Add portal",

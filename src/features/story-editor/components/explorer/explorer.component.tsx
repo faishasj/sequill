@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Box, Divider, IconButton, InputAdornment, List, Menu, MenuItem, TextField, Tooltip } from "@mui/material";
 import { selectLayout, selectSetLayout, useStore } from "@store";
-import { Node, StoryComment } from "@models";
+import { Node, Portal, StoryComment } from "@models";
 import {
   ContextMenuPosition,
   ResizeHandle,
@@ -11,15 +11,17 @@ import {
   useRowMenu,
 } from "@ui";
 import {
-  getNodeLabel,
+  ExplorerBranch,
+  ExplorerItemRow,
+  ExplorerRow,
+  getBranchesTo,
+  getExplorerRows,
+  getPortalPlacements,
   getRangeSelection,
   getStoryTags,
   isExplorerFilterActive,
   isMacPlatform,
   isModClick,
-  matchesCommentFilter,
-  matchesFilterTags,
-  matchesFilterText,
   parseExplorerFilter,
   toggleFilterTag,
 } from "@utils";
@@ -38,20 +40,35 @@ import {
 } from "@features/story-editor/store/actions";
 import { useCommentMenu } from "../../hooks/use-comment-menu";
 import { useNodeMenu } from "../../hooks/use-node-menu";
-import { useRevealComment, useRevealNode } from "../../hooks/use-reveal-node";
+import { usePortalActions } from "../../hooks/use-portal-actions";
+import { useEnterPortal, useRevealComment, useRevealNode } from "../../hooks/use-reveal-node";
 import {
   CommentRow,
   EmptyRow,
   NodeRow,
+  PortalRow,
   SectionHeader,
 } from "./explorer-rows.component";
-import { PortalEntry, PortalsSection } from "./portals-section.component";
 import { RenameTagDialog } from "./rename-tag-dialog.component";
 import { VariablesSection } from "./variables-section.component";
 
 const MIN_PANE = 80;
 
 const IS_MAC = isMacPlatform(navigator.platform);
+
+const scrollToItems = (list: HTMLElement | null, ids: string[]): boolean => {
+  if (!list) return false;
+  const items = Array.from(list.querySelectorAll<HTMLElement>("[data-explorer-item]")).filter(
+    (item) => ids.includes(item.dataset.explorerItem ?? ""),
+  );
+  const { top, bottom } = list.getBoundingClientRect();
+  const isShown = (item: HTMLElement) => {
+    const rect = item.getBoundingClientRect();
+    return rect.top >= top && rect.bottom <= bottom;
+  };
+  if (!items.some(isShown)) items[0]?.scrollIntoView({ block: "nearest" });
+  return items.length > 0;
+};
 
 export const Explorer: React.FC = () => {
   const { t } = useTranslation();
@@ -66,38 +83,44 @@ export const Explorer: React.FC = () => {
   const toggleNodeSelection = useStore(doToggleNodeSelection);
   const toggleCommentSelection = useStore(doToggleCommentSelection);
   const renameTag = useStore(doRenameTag);
+  const enterPortal = useEnterPortal();
   const revealNode = useRevealNode();
   const revealComment = useRevealComment();
   const { selectForMenu, getSelectionMenu, getNodeMenu, confirmDialog } = useNodeMenu();
   const { selectCommentForMenu, getCommentMenu } = useCommentMenu();
+  const { renamePortal, deletePortal, portalDialogs } = usePortalActions();
   const { open: openMenu, element: menu } = useRowMenu();
   const bodyRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const knownSelectionRef = useRef<Set<string>>(new Set());
+  const pendingScrollRef = useRef<string[] | null>(null);
   /** Shift-click anchor; invalidate when the selection changes elsewhere. */
   const anchorRef = useRef<{ id: string; nodes: string[]; comments: string[] } | null>(null);
 
   const [filter, setFilter] = useState("");
   const [tagMenu, setTagMenu] = useState<HTMLElement | null>(null);
   const [renamingTag, setRenamingTag] = useState<string | null>(null);
-  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set(["builtIn"]));
+  const [openState, setOpenState] = useState<Record<string, boolean>>({ builtIn: false });
   const [bodyHeight, setBodyHeight] = useState(0);
 
-  const isOpen = useCallback((key: string) => !collapsed.has(key), [collapsed]);
-  const toggle = useCallback((key: string) => {
-    setCollapsed((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
-  }, []);
-  const open = useCallback((key: string) => {
-    setCollapsed((prev) => {
-      if (!prev.has(key)) return prev;
-      const next = new Set(prev);
-      next.delete(key);
-      return next;
-    });
-  }, []);
+  const isOpen = useCallback(
+    (key: string, defaultOpen = true) => openState[key] ?? defaultOpen,
+    [openState],
+  );
+  const toggle = useCallback(
+    (key: string, defaultOpen = true) =>
+      setOpenState((prev) => ({ ...prev, [key]: !(prev[key] ?? defaultOpen) })),
+    [],
+  );
+  const open = useCallback(
+    (...keys: string[]) =>
+      setOpenState((prev) => ({ ...prev, ...Object.fromEntries(keys.map((key) => [key, true])) })),
+    [],
+  );
+  const onToggleBranch = useCallback(
+    ({ id, defaultOpen }: ExplorerBranch) => toggle(id, defaultOpen),
+    [toggle],
+  );
   const resizeVariables = useCallback(
     (height: number) => {
       if (bodyHeight > 0) setLayout({ variablesFraction: height / bodyHeight });
@@ -108,39 +131,11 @@ export const Explorer: React.FC = () => {
   const parsed = useMemo(() => parseExplorerFilter(filter), [filter]);
   const filtering = isExplorerFilterActive(parsed);
   const storyTags = useMemo(() => getStoryTags(groups.flatMap((g) => g.nodes)), [groups]);
-  const { mainRows, mainComments, portalEntries } = useMemo(() => {
-    const [main, ...portalGroups] = groups.map((group) => ({
-      group,
-      rows: group.nodes
-        .filter((node) => matchesFilterTags(node, parsed))
-        .map((node) => ({ node, label: getNodeLabel(node, portals) })),
-    }));
-    const entries: PortalEntry[] = [];
-    portalGroups.forEach(({ group, rows }) => {
-      const portal = portals.find((p) => p.id === group.portalId);
-      if (!portal) return;
-      // A portal whose name matches the text keeps all its nodes that match the tags, and
-      // its comments unless the filter has tags.
-      const nameMatches = !!parsed.text && matchesFilterText(portal.name, parsed);
-      const shown = nameMatches ? rows : rows.filter((r) => matchesFilterText(r.label, parsed));
-      const comments = group.comments.filter((c) =>
-        nameMatches ? !parsed.tags.length : matchesCommentFilter(c, parsed),
-      );
-      if (
-        !filtering ||
-        shown.length > 0 ||
-        comments.length > 0 ||
-        (nameMatches && !parsed.tags.length)
-      ) {
-        entries.push({ portal, rows: shown, comments });
-      }
-    });
-    return {
-      mainRows: main.rows.filter((r) => matchesFilterText(r.label, parsed)),
-      mainComments: main.group.comments.filter((c) => matchesCommentFilter(c, parsed)),
-      portalEntries: entries,
-    };
-  }, [groups, portals, parsed, filtering]);
+  const placements = useMemo(() => getPortalPlacements(groups, portals), [groups, portals]);
+  const rows = useMemo(
+    () => getExplorerRows({ graphs: groups, portals, placements, filter: parsed, isOpen }),
+    [groups, portals, placements, parsed, isOpen],
+  );
 
   /**
    * Range/toggle selection is limited to the current graph; reset the range anchor after external
@@ -150,6 +145,7 @@ export const Explorer: React.FC = () => {
     (
       e: React.MouseEvent,
       id: string,
+      parentKey: string,
       membership: string | undefined,
       toggleItem: (id: string) => void,
       reveal: () => void,
@@ -171,11 +167,12 @@ export const Explorer: React.FC = () => {
           saved?.nodes === selectedNodeIds && saved.comments === selectedCommentIds
             ? saved.id
             : selected[selected.length - 1] ?? null;
-        const entry = membership
-          ? portalEntries.find((p) => p.portal.id === membership)
-          : undefined;
-        const nodeIds = (membership ? entry?.rows ?? [] : mainRows).map((r) => r.node.id);
-        const commentIds = (membership ? entry?.comments ?? [] : mainComments).map((c) => c.id);
+        const siblings = [...rows.main, ...rows.unused].filter(
+          (row): row is ExplorerRow & ExplorerItemRow =>
+            "parentKey" in row && row.parentKey === parentKey,
+        );
+        const nodeIds = siblings.flatMap((row) => (row.kind === "node" ? [row.node.id] : []));
+        const commentIds = siblings.flatMap((row) => (row.kind === "comment" ? [row.comment.id] : []));
         const range = new Set(getRangeSelection([...nodeIds, ...commentIds], anchor, id));
         setSelection(
           nodeIds.filter((n) => range.has(n)),
@@ -187,38 +184,46 @@ export const Explorer: React.FC = () => {
       reveal();
       setAnchor(id);
     },
-    [activePortalId, selectedNodeIds, selectedCommentIds, mainRows, mainComments, portalEntries, setSelection],
+    [activePortalId, selectedNodeIds, selectedCommentIds, rows, setSelection],
   );
 
   const onNodeClick = useCallback(
-    (e: React.MouseEvent, node: Node) =>
-      onRowClick(e, node.id, node.data.portalMembership, toggleNodeSelection, () =>
+    (e: React.MouseEvent, node: Node, parentKey: string) =>
+      onRowClick(e, node.id, parentKey, node.data.portalMembership, toggleNodeSelection, () =>
         revealNode(node),
       ),
     [onRowClick, toggleNodeSelection, revealNode],
   );
 
   const onCommentClick = useCallback(
-    (e: React.MouseEvent, comment: StoryComment) =>
-      onRowClick(e, comment.id, comment.portalMembership, toggleCommentSelection, () =>
+    (e: React.MouseEvent, comment: StoryComment, parentKey: string) =>
+      onRowClick(e, comment.id, parentKey, comment.portalMembership, toggleCommentSelection, () =>
         revealComment(comment),
       ),
     [onRowClick, toggleCommentSelection, revealComment],
   );
 
   const onNodeMenu = useCallback(
-    (node: Node, position: ContextMenuPosition) => {
+    (node: Node, portal: Portal | undefined, position: ContextMenuPosition) => {
       if (selectForMenu(node)) {
         openMenu(getSelectionMenu(), position);
         return;
       }
       const [first, ...rest] = getNodeMenu(node);
       openMenu(
-        [{ label: t("explorer.goTo"), action: () => revealNode(node) }, { ...first, divider: true }, ...rest],
+        [
+          { label: t("explorer.goTo"), action: () => revealNode(node) },
+          portal
+            ? { ...first, divider: true, action: () => enterPortal(portal.id) }
+            : { ...first, divider: true },
+          ...(portal ? [{ label: t("explorer.renamePortal"), action: () => renamePortal(portal) }] : []),
+          ...rest,
+          ...(portal ? [{ label: t("explorer.deletePortal"), action: () => deletePortal(portal) }] : []),
+        ],
         position,
       );
     },
-    [selectForMenu, getSelectionMenu, getNodeMenu, openMenu, revealNode, t],
+    [selectForMenu, getSelectionMenu, getNodeMenu, openMenu, revealNode, enterPortal, renamePortal, deletePortal, t],
   );
 
   const onCommentMenu = useCallback(
@@ -247,6 +252,108 @@ export const Explorer: React.FC = () => {
     [selectCommentForMenu, getSelectionMenu, getCommentMenu, openMenu, revealComment, t],
   );
 
+  const onUnusedPortalMenu = useCallback(
+    (portal: Portal, position: ContextMenuPosition) =>
+      openMenu(
+        [
+          { label: t("explorer.enterPortal"), action: () => enterPortal(portal.id) },
+          { label: t("explorer.renamePortal"), action: () => renamePortal(portal) },
+          { label: t("explorer.deletePortal"), action: () => deletePortal(portal), divider: true },
+        ],
+        position,
+      ),
+    [openMenu, enterPortal, renamePortal, deletePortal, t],
+  );
+
+  const renderRow = (row: ExplorerRow) => {
+    switch (row.kind) {
+      case "node": {
+        const { node, portal } = row;
+        const shared = {
+          node,
+          depth: row.depth,
+          selected: selectedNodeIds.includes(node.id),
+          onClick: (e: React.MouseEvent) => onNodeClick(e, node, row.parentKey),
+          onMenu: (position: ContextMenuPosition) => onNodeMenu(node, portal, position),
+        };
+        return portal ? (
+          <PortalRow
+            key={row.key}
+            {...shared}
+            portal={portal}
+            branch={row.branch}
+            active={portal.id === activePortalId}
+            onToggle={onToggleBranch}
+            onDoubleClick={() => enterPortal(portal.id)}
+            onRename={() => renamePortal(portal)}
+            onDelete={() => deletePortal(portal)}
+          />
+        ) : (
+          <NodeRow key={row.key} {...shared} label={row.label} />
+        );
+      }
+      case "comment":
+        return (
+          <CommentRow
+            key={row.key}
+            comment={row.comment}
+            depth={row.depth}
+            selected={selectedCommentIds.includes(row.comment.id)}
+            onClick={(e) => onCommentClick(e, row.comment, row.parentKey)}
+            onMenu={(position) => onCommentMenu(row.comment, position)}
+          />
+        );
+      case "portal":
+        return (
+          <PortalRow
+            key={row.key}
+            portal={row.portal}
+            branch={row.branch}
+            depth={row.depth}
+            active={row.portal.id === activePortalId}
+            onToggle={onToggleBranch}
+            onClick={() => enterPortal(row.portal.id)}
+            onRename={() => renamePortal(row.portal)}
+            onDelete={() => deletePortal(row.portal)}
+            onMenu={(position) => onUnusedPortalMenu(row.portal, position)}
+          />
+        );
+      case "empty":
+        return (
+          <EmptyRow key={row.key} depth={row.depth}>
+            {filtering ? t("explorer.noMatches") : t("explorer.empty")}
+          </EmptyRow>
+        );
+    }
+  };
+
+  useEffect(() => {
+    const ids = pendingScrollRef.current;
+    pendingScrollRef.current = null;
+    if (ids) scrollToItems(listRef.current, ids);
+  });
+
+  useEffect(() => {
+    const known = knownSelectionRef.current;
+    const selected = [...selectedNodeIds, ...selectedCommentIds];
+    knownSelectionRef.current = new Set(selected);
+    const added = selected.filter((id) => !known.has(id));
+    const anchor = anchorRef.current;
+    const pickedHere = anchor?.nodes === selectedNodeIds && anchor.comments === selectedCommentIds;
+    if (!added.length || pickedHere || scrollToItems(listRef.current, added)) return;
+    const graph = groups.find(
+      ({ nodes, comments }) =>
+        nodes.some((n) => n.id === added[0]) || comments.some((c) => c.id === added[0]),
+    );
+    if (!graph) return;
+    const closed = getBranchesTo(graph.portalId, placements).filter((key) => !isOpen(key));
+    if (!closed.length) return;
+    pendingScrollRef.current = added;
+    open(...closed);
+    // Only a new selection reveals its row: closing a branch over the selection must keep it closed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedNodeIds, selectedCommentIds]);
+
   useEffect(() => {
     const body = bodyRef.current;
     if (!body) return;
@@ -257,6 +364,7 @@ export const Explorer: React.FC = () => {
 
   const variablesOpen = isOpen("variables");
   const mainOpen = isOpen("main");
+  const unusedOpen = isOpen("unused");
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", minHeight: 0, flex: 1 }}>
@@ -348,50 +456,30 @@ export const Explorer: React.FC = () => {
         )}
       </Box>
       <Box ref={bodyRef} sx={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
-        <Box sx={{ flex: 1, minHeight: `${MIN_PANE}px`, overflowY: "auto", pb: "8px" }}>
+        <Box ref={listRef} sx={{ flex: 1, minHeight: `${MIN_PANE}px`, overflowY: "auto", pb: "8px" }}>
           <Box component="section" aria-label={t("explorer.mainGraph")}>
             <SectionHeader title={t("explorer.mainGraph")} open={mainOpen} onToggle={() => toggle("main")} />
             {mainOpen && (
               <List dense disablePadding>
-                {mainRows.map(({ node, label }) => (
-                  <NodeRow
-                    key={node.id}
-                    node={node}
-                    label={label}
-                    depth={1}
-                    selected={selectedNodeIds.includes(node.id)}
-                    onClick={(e) => onNodeClick(e, node)}
-                    onMenu={(position) => onNodeMenu(node, position)}
-                  />
-                ))}
-                {mainComments.map((comment) => (
-                  <CommentRow
-                    key={comment.id}
-                    comment={comment}
-                    depth={1}
-                    selected={selectedCommentIds.includes(comment.id)}
-                    onClick={(e) => onCommentClick(e, comment)}
-                    onMenu={(position) => onCommentMenu(comment, position)}
-                  />
-                ))}
-                {mainRows.length === 0 && mainComments.length === 0 && (
-                  <EmptyRow depth={1}>{filtering ? t("explorer.noMatches") : t("explorer.empty")}</EmptyRow>
-                )}
+                {rows.main.map(renderRow)}
               </List>
             )}
           </Box>
-          <PortalsSection
-            entries={portalEntries}
-            total={portals.length}
-            filtering={filtering}
-            isOpen={isOpen}
-            toggle={toggle}
-            open={open}
-            onNodeClick={onNodeClick}
-            onNodeMenu={onNodeMenu}
-            onCommentClick={onCommentClick}
-            onCommentMenu={onCommentMenu}
-          />
+          {rows.unused.length > 0 && (
+            <Box component="section" aria-label={t("explorer.unusedPortals")} sx={{ mt: "8px" }}>
+              <SectionHeader
+                title={t("explorer.unusedPortals")}
+                open={unusedOpen}
+                onToggle={() => toggle("unused")}
+                count={placements.unused.length}
+              />
+              {unusedOpen && (
+                <List dense disablePadding>
+                  {rows.unused.map(renderRow)}
+                </List>
+              )}
+            </Box>
+          )}
         </Box>
         {variablesOpen && (
           <ResizeHandle
@@ -421,6 +509,7 @@ export const Explorer: React.FC = () => {
       </Box>
       {menu}
       {confirmDialog}
+      {portalDialogs}
     </Box>
   );
 };

@@ -16,19 +16,23 @@ import {
   Droppable,
   DropResult,
 } from "@hello-pangea/dnd";
-import { Node, StoryComment } from "@models";
+import { Node, Portal, StoryComment } from "@models";
 import {
   CommentIcon,
   ContextMenuPosition,
   CountBadge,
   NodeKindIcon,
+  PencilIcon,
   rowMenuProps,
+  TrashIcon,
 } from "@ui";
-import { getCommentLabel, getCommentTone, getNodeKind } from "@utils";
+import { ExplorerBranch, getCommentLabel, getCommentTone, getNodeKind, NodeKind } from "@utils";
 
 export const ROW_HEIGHT = "24px";
 
-export const indent = (depth: 1 | 2) => (depth === 1 ? "28px" : "46px");
+const TOGGLE_WIDTH = 18;
+
+export const indent = (depth: number) => `${10 + depth * TOGGLE_WIDTH}px`;
 
 const ACTIONS_CLASS = "explorer-row-actions";
 
@@ -133,7 +137,7 @@ export const GroupToggle: React.FC<{
     onClick={onToggle}
     aria-expanded={open}
     aria-label={label}
-    sx={{ width: "18px", height: ROW_HEIGHT, flexShrink: 0, color: "text.secondary" }}
+    sx={{ width: `${TOGGLE_WIDTH}px`, height: ROW_HEIGHT, flexShrink: 0, color: "text.secondary" }}
   >
     {open ? "▾" : "▸"}
   </ButtonBase>
@@ -142,7 +146,7 @@ export const GroupToggle: React.FC<{
 export const NodeRow: React.FC<{
   node: Node;
   label: string;
-  depth: 1 | 2;
+  depth: number;
   selected: boolean;
   onClick: (e: React.MouseEvent) => void;
   onMenu: (position: ContextMenuPosition) => void;
@@ -153,6 +157,7 @@ export const NodeRow: React.FC<{
 
   return (
     <ListItemButton
+      data-explorer-item={node.id}
       selected={selected}
       onClick={onClick}
       {...rowMenuProps(onMenu)}
@@ -171,9 +176,108 @@ export const NodeRow: React.FC<{
   );
 };
 
+export const PortalRow: React.FC<{
+  portal: Portal;
+  node?: Node;
+  branch?: ExplorerBranch;
+  depth: number;
+  selected?: boolean;
+  active: boolean;
+  onToggle: (branch: ExplorerBranch) => void;
+  onClick: (e: React.MouseEvent) => void;
+  onDoubleClick?: () => void;
+  onRename: () => void;
+  onDelete: () => void;
+  onMenu: (position: ContextMenuPosition) => void;
+}> = ({
+  portal: { name },
+  node,
+  branch,
+  depth,
+  selected = false,
+  active,
+  onToggle,
+  onClick,
+  onDoubleClick,
+  onRename,
+  onDelete,
+  onMenu,
+}) => {
+  const { t } = useTranslation();
+  const kind: NodeKind = node ? getNodeKind(node) : { glyph: "portal", tone: "cyan" };
+  const kindColor = selected ? "inherit" : `tokens.${kind.tone}`;
+
+  return (
+    <Box
+      {...rowMenuProps(onMenu)}
+      sx={{
+        ...HOVER_ROW_SX,
+        pl: indent(depth - 1),
+        ...(selected && {
+          "&, &:hover": { backgroundColor: "tokens.selection", color: "tokens.onSelection" },
+          "& .MuiButtonBase-root, & .MuiButtonBase-root:hover": { color: "inherit" },
+        }),
+      }}
+    >
+      {branch ? (
+        <GroupToggle
+          open={branch.open}
+          onToggle={() => onToggle(branch)}
+          label={t(branch.open ? "explorer.collapse" : "explorer.expand", { name })}
+        />
+      ) : (
+        <Box sx={{ width: `${TOGGLE_WIDTH}px`, flexShrink: 0 }} />
+      )}
+      <ListItemButton
+        data-explorer-item={node?.id}
+        selected={selected}
+        onClick={onClick}
+        onDoubleClick={onDoubleClick}
+        aria-current={active ? "location" : undefined}
+        sx={{
+          flex: 1,
+          minWidth: 0,
+          height: "100%",
+          pl: 0,
+          pr: "8px",
+          gap: "8px",
+          "&:hover": { backgroundColor: "transparent" },
+        }}
+      >
+        <NodeKindIcon glyph={kind.glyph} sx={{ color: kindColor }} />
+        <Typography
+          noWrap
+          variant="body2"
+          sx={{
+            flex: 1,
+            fontSize: "12px",
+            color: active && !selected ? "primary.light" : "inherit",
+            fontWeight: active ? 600 : 400,
+          }}
+        >
+          {name}
+        </Typography>
+        {kind.tag && (
+          <Box component="span" sx={{ fontSize: "10px", color: kindColor }}>
+            {kind.tag}
+          </Box>
+        )}
+      </ListItemButton>
+      <RowActions>
+        <RowAction label={t("explorer.renamePortalNamed", { name })} onClick={onRename}>
+          <PencilIcon />
+        </RowAction>
+        <RowAction label={t("explorer.deletePortalNamed", { name })} onClick={onDelete}>
+          <TrashIcon />
+        </RowAction>
+      </RowActions>
+    </Box>
+  );
+};
+
 export const CommentRow: React.FC<{
   comment: StoryComment;
-  depth: 1 | 2;
+  depth: number;
   selected: boolean;
   onClick: (e: React.MouseEvent) => void;
   onMenu: (position: ContextMenuPosition) => void;
@@ -184,6 +288,7 @@ export const CommentRow: React.FC<{
 
   return (
     <ListItemButton
+      data-explorer-item={comment.id}
       selected={selected}
       onClick={onClick}
       {...rowMenuProps(onMenu)}
@@ -206,7 +311,7 @@ export const CommentRow: React.FC<{
   );
 };
 
-export const EmptyRow: React.FC<{ depth: 1 | 2; children: React.ReactNode }> = ({
+export const EmptyRow: React.FC<{ depth: number; children: React.ReactNode }> = ({
   depth,
   children,
 }) => (

@@ -66,7 +66,6 @@ export interface StorySlice {
   deletePortal: (id: string) => void;
   updatePortal: (id: string, data: Partial<Portal>, name?: string) => void;
   setActivePortalId: (id: string | null) => void;
-  reorderPortals: (from: number, to: number) => void;
 
   addVariable: (variable: Variable) => void;
   deleteVariable: (id: string) => void;
@@ -602,19 +601,6 @@ export const createStorySlice: StateCreator<
         ? {}
         : { activePortalId: id, selectedNodeIds: [] },
     );
-  },
-
-  reorderPortals: (from, to) => {
-    const previousPortals = get().story.portals ?? [];
-    const portals = moveItem(previousPortals, from, to);
-    get().executeCommand({
-      name: t("undo.reorderPortals"),
-      execute: () => set((state) => ({ story: { ...state.story, portals } })),
-      undo: () =>
-        set((state) => ({
-          story: { ...state.story, portals: previousPortals },
-        })),
-    });
   },
 
   addVariable: (variable) => {

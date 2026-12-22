@@ -71,7 +71,6 @@ const makeState = (
   deletePortal: jest.fn(),
   updatePortal: jest.fn(),
   setActivePortalId: jest.fn(),
-  reorderPortals: jest.fn(),
   addVariable: jest.fn(),
   deleteVariable: jest.fn(),
   updateVariable: jest.fn(),

@@ -80,11 +80,12 @@ export const SoundsSection: React.FC<{
   }, [pickSound, open, edit]);
 
   const replace = useCallback(async () => {
+    const id = draft?.id;
     const picked = await pickSound();
     if (!picked) return;
     stop();
-    setDraft((current) => current && { ...current, ...picked });
-  }, [pickSound, stop]);
+    setDraft((current) => (current?.id === id ? { ...current, ...picked } : current));
+  }, [draft?.id, pickSound, stop]);
 
   const save = useCallback(() => {
     if (!draft) return;

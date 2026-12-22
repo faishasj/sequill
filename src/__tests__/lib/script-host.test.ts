@@ -149,6 +149,10 @@ describe("play, playMusic and stopMusic", () => {
     expect([...played, ...music]).toEqual([]);
   });
 
+  it("say so when the story hasn't started", () => {
+    expect(() => setup(null).sequill.playMusic("rain")).toThrow("playMusic() can't run before the story starts");
+  });
+
   it("throw inside a function the story calls", () => {
     const { sequill, script, played, music } = setup();
     sequill.define("creak", () => sequill.play("door creak"));

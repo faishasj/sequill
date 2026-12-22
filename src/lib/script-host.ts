@@ -42,9 +42,9 @@ export const createScriptHost = (random: () => number, onError: (message: string
     return story.variableNames[name];
   };
 
-  const lookupSound = (name: string) => {
-    const story = player ? player.story() : null;
-    const sound = story ? story.sounds.filter((s) => s.name === name)[0] : undefined;
+  const lookupSound = (name: string, what: string) => {
+    if (!player || !player.state()) throw new Error(`${what} can't run before the story starts`);
+    const sound = player.story().sounds.filter((s) => s.name === name)[0];
     if (!sound) throw new Error(`No sound named “${name}”`);
     return sound.id;
   };
@@ -90,13 +90,13 @@ export const createScriptHost = (random: () => number, onError: (message: string
     },
     /** Plays a sound once. */
     play: (name: string) => {
-      const id = lookupSound(name);
+      const id = lookupSound(name, "play()");
       outsideCall("play()");
       player.play(id);
     },
     /** Loops a sound as the music, in place of any other; the same one plays on. */
     playMusic: (name: string) => {
-      const id = lookupSound(name);
+      const id = lookupSound(name, "playMusic()");
       outsideCall("playMusic()");
       player.setMusic(id);
     },

@@ -1,6 +1,7 @@
 import { COMPARATOR, Story } from "@models";
 import { getExportedLabel, getExportSummary } from "@utils";
 import { minimalStory } from "../fixtures/stories";
+import { sound } from "../fixtures/storyBuilder";
 
 describe("getExportSummary", () => {
   it("lists the theme, custom CSS, script, typewriter and progress, each with its settings field", () => {
@@ -41,6 +42,13 @@ describe("getExportSummary", () => {
     expect(getExportSummary({ ...story, meaningModel: "retired" })[3].value).toBe("Small (8 MB)");
     expect(getExportSummary({ ...story, meaningModel: "mdbr-leaf-mt" })[3].value).toBe("Large (24 MB)");
     expect(getExportSummary(minimalStory).map((row) => row.field)).not.toContain("meaningModel");
+  });
+
+  it("lists the sounds with their size only when the story has some", () => {
+    const data = `data:audio/mpeg;base64,${"A".repeat(2_000_000)}`;
+    const sounds = [sound("rain", { data }), sound("door", { data })];
+    expect(getExportSummary({ ...minimalStory, sounds })[3]).toEqual({ field: "sounds", label: "Sounds", value: "2 · 3 MB" });
+    expect(getExportSummary(minimalStory).map((row) => row.field)).not.toContain("sounds");
   });
 
   it("lists the language last, by name, only when the story sets one", () => {

@@ -15,13 +15,13 @@ import { selectProblemCounts, selectStory } from "@features/story-editor/store";
 import {
   selectSetLayout,
   selectStoryExport,
-  SettingsField,
   StoryExport,
   useStore,
 } from "@store";
 import { AlertSnackbar, DownloadIcon, Hint, LabelledField, SeverityIcon } from "@ui";
 import {
   compileStory,
+  ExportSummaryRow,
   fileNameOf,
   getExportedLabel,
   getExportSummary,
@@ -79,7 +79,10 @@ export const ExportTab: React.FC = () => {
   }, []);
 
   const goToSetting = useCallback(
-    (field: SettingsField) => setLayout({ sidebarView: "settings", settingsFocus: field }),
+    (field: ExportSummaryRow["field"]) =>
+      setLayout(
+        field === "sounds" ? { sidebarView: "explorer" } : { sidebarView: "settings", settingsFocus: field },
+      ),
     [setLayout],
   );
 

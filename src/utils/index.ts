@@ -24,6 +24,7 @@ export * from "./getVariableLabel";
 export * from "./getActionVariables";
 export * from "./variableDraft";
 export * from "./sounds";
+export * from "./storyJson";
 export * from "./moveItem";
 export * from "./getPortalOptions";
 export * from "./arrangeNodes";

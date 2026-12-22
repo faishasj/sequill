@@ -2,7 +2,7 @@ import { RootState, selectLocale } from "@store";
 import { t } from "@i18n";
 import { createSelector } from "reselect";
 import { Node, Portal, Sound, StoryComment } from "@models";
-import { countProblems, getNodeLabel, getScriptFunctions, getStoryProblems, NodeLabels } from "@utils";
+import { countProblems, getNodeLabel, getScriptFunctions, getStoryJson, getStoryProblems, NodeLabels } from "@utils";
 
 export const selectStory = (state: RootState) => state.story;
 export const selectNodes = (state: RootState) => state.story.nodes;
@@ -24,7 +24,7 @@ export const selectStartNodeId = (state: RootState) => state.story.startNodeId;
 
 /** Serializes the story; read on demand with `getState()`, not by subscription. */
 export const selectHasUnsavedChanges = (state: RootState) =>
-  JSON.stringify(state.story) !== state._savedStoryJson;
+  getStoryJson(state.story) !== state._savedStoryJson;
 
 export const selectSelectedNodePaths = createSelector(
   [selectPaths, selectSelectedNodeId],

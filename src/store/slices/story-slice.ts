@@ -3,7 +3,7 @@ import { StateCreator } from "zustand";
 import { Command, HistorySlice } from "./history-slice";
 import { Story, StoryComment, Node, Variable, Path, Portal, Sound } from "@models";
 import { initialStory } from "../initial";
-import { moveItem, normalizeStory, renameCssHook, renameTag, renameVariableReferences } from "@utils";
+import { getStoryJson, moveItem, normalizeStory, renameCssHook, renameTag, renameVariableReferences } from "@utils";
 
 export interface StorySlice {
   story: Story;
@@ -113,7 +113,7 @@ export const createStorySlice: StateCreator<
     const normalized = normalizeStory(story);
     set((state) => ({
       story: normalized,
-      _savedStoryJson: JSON.stringify(normalized),
+      _savedStoryJson: getStoryJson(normalized),
       filePath,
       selectedNodeIds: [],
       selectedCommentIds: [],
@@ -132,7 +132,7 @@ export const createStorySlice: StateCreator<
   },
 
   markSaved: (story) => {
-    set(() => ({ _savedStoryJson: JSON.stringify(story) }));
+    set(() => ({ _savedStoryJson: getStoryJson(story) }));
   },
 
   addNode: (node) => {

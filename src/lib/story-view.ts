@@ -188,9 +188,37 @@ export const createStoryView = (doc: Document, actions: StoryViewActions, events
     text.value = "";
     actions.submit(reply);
   };
+  /** Set when the reader picks a choice from the keyboard, so the next step's choices take focus. */
+  let pickedByKey = false;
   const onClick = (e: MouseEvent) => {
     const button = (e.target as Element).closest("button");
-    if (button) actions.submit(button.value);
+    if (!button) return;
+    // A click raised by Enter or Space on a button has no click count.
+    pickedByKey = e.detail === 0;
+    actions.submit(button.value);
+  };
+  /** Arrow keys step through the choices in list order, whatever the layout; Left and Right flip right to left. */
+  const onArrowKey = (e: KeyboardEvent) => {
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const target = e.target as Element;
+    if (target !== doc.body && target !== doc.documentElement && !buttons.contains(target)) return;
+    if (buttons.style.display === "none") return;
+    const choices = buttons.querySelectorAll("button");
+    if (!choices.length) return;
+    const rtl = doc.defaultView.getComputedStyle(buttons).direction === "rtl";
+    const steps: Record<string, number> = {
+      ArrowUp: -1,
+      ArrowDown: 1,
+      ArrowLeft: rtl ? 1 : -1,
+      ArrowRight: rtl ? -1 : 1,
+    };
+    const step = steps[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const index = Array.prototype.indexOf.call(choices, doc.activeElement);
+    const next =
+      index === -1 ? (step > 0 ? 0 : choices.length - 1) : Math.max(0, Math.min(choices.length - 1, index + step));
+    choices[next].focus();
   };
   /** Only links holding an `href` are live; `render` sets it on the current node's links. */
   const onLinkClick = (e: MouseEvent) => {
@@ -210,6 +238,7 @@ export const createStoryView = (doc: Document, actions: StoryViewActions, events
   restart.addEventListener("click", actions.restart);
   doc.addEventListener("click", onSkip, true);
   doc.addEventListener("keydown", onSkip, true);
+  doc.addEventListener("keydown", onArrowKey);
   doc.defaultView.addEventListener("resize", onResize);
 
   /** Hidden spans reserve the text's height while it types out. */
@@ -325,10 +354,20 @@ export const createStoryView = (doc: Document, actions: StoryViewActions, events
     input.style.display = mode === "text" || hasButtons ? "" : "none";
     textrow.style.display = mode === "text" ? "" : "none";
     buttons.style.display = hasButtons ? "" : "none";
+    const held = buttons.contains(doc.activeElement) ? (doc.activeElement as HTMLButtonElement).value : null;
     buttons.innerHTML = state.buttons
       .map((b) => `<button type="button" id="${b.id}" value="${b.id}">${b.label}</button>`)
       .join("");
     if (mode === "text" && focus) text.focus({ preventScroll: true });
+    if (hasButtons) {
+      let kept: HTMLElement = null;
+      for (let i = 0; i < buttons.children.length; i++) {
+        if ((buttons.children[i] as HTMLButtonElement).value === held) kept = buttons.children[i] as HTMLElement;
+      }
+      if (kept) kept.focus({ preventScroll: true });
+      else if (pickedByKey && focus) (buttons.firstElementChild as HTMLElement).focus({ preventScroll: true });
+    }
+    if (mode === "text" || hasButtons) pickedByKey = false;
     follow(topOf(stepStart), adds);
     if (events && events.render) {
       const info = nodeInfo(state.currentNodeId, story);
@@ -343,6 +382,7 @@ export const createStoryView = (doc: Document, actions: StoryViewActions, events
     restart.removeEventListener("click", actions.restart);
     doc.removeEventListener("click", onSkip, true);
     doc.removeEventListener("keydown", onSkip, true);
+    doc.removeEventListener("keydown", onArrowKey);
     doc.defaultView.removeEventListener("resize", onResize);
   };
 

@@ -127,7 +127,7 @@ export const TextValueField: React.FC<TextValueFieldProps> = ({
         title={variable ? undefined : value || undefined}
         sx={[
           {
-            "& .MuiInputBase-root, & .MuiInputBase-input": { cursor: disabled ? "default" : "pointer" },
+            "& .MuiInputBase-root, & .MuiInputBase-input": { cursor: disabled ? "default" : "text" },
             "& .MuiInputBase-input": {
               fontSize: "14px",
               fontStyle: variable?.isMagic ? "italic" : "normal",

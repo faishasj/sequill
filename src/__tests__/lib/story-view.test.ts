@@ -808,14 +808,17 @@ describe("createPlayer", () => {
     const causes: StateCause[] = [];
     const errors: string[] = [];
     const onRestart = jest.fn();
+    const plays: string[] = [];
     const player = createPlayer(
       engine,
       view,
       (_s, cause) => causes.push(cause),
       (m) => errors.push(m),
       onRestart,
+      undefined,
+      (id) => plays.push(id),
     );
-    return { player, causes, errors, output, onRestart };
+    return { player, causes, errors, output, onRestart, plays };
   };
   const hp = (state: RunState) => state.variables[Object.keys(state.variables).find((k) => k.endsWith("hp"))].value;
 
@@ -930,6 +933,28 @@ describe("createPlayer", () => {
     const withoutB = { ...runStory, nodes: { a: runStory.nodes.a, c: runStory.nodes.c } };
     expect(setup().player.restore(withoutB, saved)).toBe(false);
     expect(causes).toEqual(["start", "reply"]);
+  });
+
+  it("changes the music without moving on, and not when the same one plays", () => {
+    const { player, causes } = setup({ render: () => player.setMusic("rain") });
+    player.start(runStory);
+    expect(player.state()).toMatchObject({ currentNodeId: "a", music: "rain" });
+    player.setMusic("rain");
+    expect(causes).toEqual(["start", "script"]);
+    player.submit("go");
+    expect(player.state()).toMatchObject({ currentNodeId: "b", music: "rain" });
+  });
+
+  it("plays a sound a render asked for once its state is reported", () => {
+    const { player, causes, plays } = setup({
+      render: () => {
+        player.play("door");
+        expect(plays).toEqual([]);
+      },
+    });
+    player.start(runStory);
+    expect(plays).toEqual(["door"]);
+    expect(causes).toEqual(["start"]);
   });
 
   it("asks to restart once a render in progress finishes", () => {

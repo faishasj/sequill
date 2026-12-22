@@ -419,6 +419,7 @@ export const createPlayer = (
   onError: (message: string) => void,
   onRestart: () => void,
   warm: (texts: string[], done: () => void) => void = (_texts, done) => done(),
+  onPlay: (soundId: string) => void = () => undefined,
 ) => {
   let story: RunStory;
   let state: RunState | null = null;
@@ -547,6 +548,14 @@ export const createPlayer = (
         submit(id === undefined ? text : id);
       }),
     restart: () => later(onRestart),
+    play: (soundId: string) => later(() => onPlay(soundId)),
+    setMusic: (soundId?: string) =>
+      later(() => {
+        if (!state || state.music === soundId) return;
+        // No render: a "render" handler that sets the music would run again.
+        state = engine.setMusic(state, soundId);
+        onState(state, "script");
+      }),
   };
 };
 
@@ -604,7 +613,7 @@ export const assemblePlayer = (
     sound.update(state.music, state.cues || [], cause);
     onState(state, cause);
   };
-  const player: Player = parts.createPlayer(engine, view, onStep, onError, onRestart, warm);
+  const player: Player = parts.createPlayer(engine, view, onStep, onError, onRestart, warm, sound.play);
   script.connect(player);
   return Object.assign({ sound }, player);
 };

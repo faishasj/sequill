@@ -7,13 +7,15 @@ export interface ScriptNodeInfo {
   tags: string[];
 }
 
-/** The run a script host acts on; `set`, `reply` and `restart` may apply later, after a render in progress. */
+/** The run a script host acts on; its changes may apply later, after a render in progress. */
 export interface ScriptPlayer {
   story: () => RunStory;
   state: () => RunState | null;
   set: (id: string, value: unknown, name: string) => void;
   reply: (text: string) => void;
   restart: () => void;
+  play: (soundId: string) => void;
+  setMusic: (soundId?: string) => void;
 }
 
 export type ScriptHost = ReturnType<typeof createScriptHost>;
@@ -38,6 +40,13 @@ export const createScriptHost = (random: () => number, onError: (message: string
     const story = player ? player.story() : null;
     if (!story || !has(story.variableNames, name)) throw new Error(`No variable named “${name}”`);
     return story.variableNames[name];
+  };
+
+  const lookupSound = (name: string) => {
+    const story = player ? player.story() : null;
+    const sound = story ? story.sounds.filter((s) => s.name === name)[0] : undefined;
+    if (!sound) throw new Error(`No sound named “${name}”`);
+    return sound.id;
   };
 
   const outsideCall = (what: string) => {
@@ -78,6 +87,22 @@ export const createScriptHost = (random: () => number, onError: (message: string
     restart: () => {
       outsideCall("restart()");
       if (player) player.restart();
+    },
+    /** Plays a sound once. */
+    play: (name: string) => {
+      const id = lookupSound(name);
+      outsideCall("play()");
+      player.play(id);
+    },
+    /** Loops a sound as the music, in place of any other; the same one plays on. */
+    playMusic: (name: string) => {
+      const id = lookupSound(name);
+      outsideCall("playMusic()");
+      player.setMusic(id);
+    },
+    stopMusic: () => {
+      outsideCall("stopMusic()");
+      if (player) player.setMusic();
     },
     random: () => random(),
   };

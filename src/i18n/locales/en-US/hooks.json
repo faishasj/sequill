@@ -50,9 +50,12 @@
     "define": "register a story function",
     "get": "read a variable",
     "reply": "submit a reader reply",
+    "play": "play a sound once",
+    "playMusic": "loop a sound",
     "random": "random number from 0 to less than 1",
     "render": "after each page render",
     "entry": "when a node entry is inserted",
-    "variable": "variable"
+    "variable": "variable",
+    "sound": "sound"
   }
 }

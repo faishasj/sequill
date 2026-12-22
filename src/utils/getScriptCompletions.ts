@@ -11,6 +11,9 @@ const members = () => [
   { label: "get", detail: `(name) ${t("hooks.script.get")}` },
   { label: "set", detail: "(name, value)" },
   { label: "reply", detail: `(text) ${t("hooks.script.reply")}` },
+  { label: "play", detail: `(sound) ${t("hooks.script.play")}` },
+  { label: "playMusic", detail: `(sound) ${t("hooks.script.playMusic")}` },
+  { label: "stopMusic", detail: "()" },
   { label: "random", detail: `() ${t("hooks.script.random")}` },
 ];
 
@@ -20,12 +23,24 @@ const events = () => [
 ];
 
 /**
- * `sequill` members after `sequill.`, event names inside `sequill.on("`, and variable names inside
- * `sequill.get("` or `sequill.set("`, for the text before the cursor.
+ * `sequill` members after `sequill.`, and event, variable or sound names inside the quotes of a call that
+ * takes one, for the text before the cursor.
  */
-export const getScriptCompletions = (textBefore: string, variableNames: string[]): ScriptCompletions | null => {
+export const getScriptCompletions = (
+  textBefore: string,
+  variableNames: string[],
+  soundNames: string[],
+): ScriptCompletions | null => {
   const member = /\bsequill\s*\.\s*([\w$]*)$/.exec(textBefore);
   if (member) return { from: textBefore.length - member[1].length, options: members() };
+  const sound = /\bsequill\s*\.\s*(?:play|playMusic)\s*\(\s*(?:"([^"\n]*)|'([^'\n]*)|`([^`\n]*))$/.exec(textBefore);
+  if (sound) {
+    const typed = sound[1] ?? sound[2] ?? sound[3];
+    return {
+      from: textBefore.length - typed.length,
+      options: soundNames.map((name) => ({ label: name, detail: t("hooks.script.sound") })),
+    };
+  }
   const argument = /\bsequill\s*\.\s*(on|get|set)\s*\(\s*["'`]([\w$]*)$/.exec(textBefore);
   if (!argument) return null;
   const options =

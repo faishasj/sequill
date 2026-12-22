@@ -47,11 +47,11 @@ describe("getScriptProblems", () => {
 });
 
 describe("getScriptCompletions", () => {
-  const labels = (text: string) => getScriptCompletions(text, ["hp", "gold"])?.options.map((o) => o.label);
+  const labels = (text: string) => getScriptCompletions(text, ["hp", "gold"], ["rain", "door creak"])?.options.map((o) => o.label);
 
   it("completes sequill's members after the dot", () => {
-    expect(labels("sequill.")).toEqual(["define", "on", "get", "set", "reply", "random"]);
-    expect(getScriptCompletions("x = sequill.ge", [])?.from).toBe("x = sequill.".length);
+    expect(labels("sequill.")).toEqual(["define", "on", "get", "set", "reply", "play", "playMusic", "stopMusic", "random"]);
+    expect(getScriptCompletions("x = sequill.ge", [], [])?.from).toBe("x = sequill.".length);
   });
 
   it("completes event names inside sequill.on", () => {
@@ -60,11 +60,17 @@ describe("getScriptCompletions", () => {
 
   it("completes variable names inside sequill.get and sequill.set", () => {
     expect(labels("sequill.get('")).toEqual(["hp", "gold"]);
-    expect(getScriptCompletions('sequill.set("go', ["gold"])?.from).toBe('sequill.set("'.length);
+    expect(getScriptCompletions('sequill.set("go', ["gold"], [])?.from).toBe('sequill.set("'.length);
+  });
+
+  it("completes sound names, spaces included, inside sequill.play and sequill.playMusic", () => {
+    expect(labels("sequill.playMusic('")).toEqual(["rain", "door creak"]);
+    expect(getScriptCompletions('sequill.play("door cr', [], ["door creak"])?.from).toBe('sequill.play("'.length);
+    expect(labels('sequill.play("rain"')).toBeUndefined();
   });
 
   it("offers nothing elsewhere", () => {
-    expect(getScriptCompletions("const x = ", ["hp"])).toBeNull();
-    expect(getScriptCompletions('sequill.define("', ["hp"])).toBeNull();
+    expect(getScriptCompletions("const x = ", ["hp"], ["rain"])).toBeNull();
+    expect(getScriptCompletions('sequill.define("', ["hp"], ["rain"])).toBeNull();
   });
 });

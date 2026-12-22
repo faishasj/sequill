@@ -34,6 +34,12 @@ export const scriptedEngine = (story: Story, ...rolls: number[]): Engine => {
     restart: () => {
       throw new Error("restart() outside a run");
     },
+    play: () => {
+      throw new Error("play() outside a run");
+    },
+    setMusic: () => {
+      throw new Error("playMusic() or stopMusic() outside a run");
+    },
   });
   return createEngine(createRuntimeScope(script.host));
 };

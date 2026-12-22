@@ -1,9 +1,12 @@
 import { buildRunStory, engine, RunState } from "../../lib/engine";
 import { createScriptHost, ScriptPlayer } from "../../lib/script-host";
-import { listVariable, node, numberVariable, story } from "../fixtures/storyBuilder";
+import { listVariable, node, numberVariable, sound, story } from "../fixtures/storyBuilder";
 
 const runStory = buildRunStory(
-  story([node("a", "Start")], [], { variables: [numberVariable("hp", 5), listVariable("items", ["torch"])] }),
+  story([node("a", "Start")], [], {
+    variables: [numberVariable("hp", 5), listVariable("items", ["torch"])],
+    sounds: [sound("rain"), sound("door creak")],
+  }),
 );
 const hpId = runStory.variableNames.hp.id;
 const itemsId = runStory.variableNames.items.id;
@@ -13,6 +16,8 @@ const setup = (state: RunState | null = engine.start(runStory)) => {
   const errors: string[] = [];
   const sets: [string, unknown, string][] = [];
   const replies: string[] = [];
+  const played: string[] = [];
+  const music: (string | undefined)[] = [];
   let restarts = 0;
   const script = createScriptHost(() => 0.25, (m) => errors.push(m));
   const player: ScriptPlayer = {
@@ -21,9 +26,11 @@ const setup = (state: RunState | null = engine.start(runStory)) => {
     set: (id, value, name) => sets.push([id, value, name]),
     reply: (text) => replies.push(text),
     restart: () => restarts++,
+    play: (id) => played.push(id),
+    setMusic: (id) => music.push(id),
   };
   script.connect(player);
-  return { script, sequill: script.sequill, errors, sets, replies, restarts: () => restarts };
+  return { script, sequill: script.sequill, errors, sets, replies, played, music, restarts: () => restarts };
 };
 
 describe("define and calls from the story", () => {
@@ -120,6 +127,37 @@ describe("set, reply and restart", () => {
     expect(sets).toEqual([]);
     expect(replies).toEqual([]);
     expect(restarts()).toBe(0);
+  });
+});
+
+describe("play, playMusic and stopMusic", () => {
+  const [rain, door] = runStory.sounds.map((s) => s.id);
+
+  it("ask the player for the sound by id", () => {
+    const { sequill, played, music } = setup();
+    sequill.play("door creak");
+    sequill.playMusic("rain");
+    sequill.stopMusic();
+    expect(played).toEqual([door]);
+    expect(music).toEqual([rain, undefined]);
+  });
+
+  it("throw for a name the story doesn't have", () => {
+    const { sequill, played, music } = setup();
+    expect(() => sequill.play("thunder")).toThrow("No sound named “thunder”");
+    expect(() => sequill.playMusic("thunder")).toThrow("No sound named “thunder”");
+    expect([...played, ...music]).toEqual([]);
+  });
+
+  it("throw inside a function the story calls", () => {
+    const { sequill, script, played, music } = setup();
+    sequill.define("creak", () => sequill.play("door creak"));
+    sequill.define("start", () => sequill.playMusic("rain"));
+    sequill.define("hush", () => sequill.stopMusic());
+    expect(() => script.host.call("creak", [], {})).toThrow("play() can't run inside a function the story calls");
+    expect(() => script.host.call("start", [], {})).toThrow("playMusic() can't run inside a function the story calls");
+    expect(() => script.host.call("hush", [], {})).toThrow("stopMusic() can't run inside a function the story calls");
+    expect([...played, ...music]).toEqual([]);
   });
 });
 

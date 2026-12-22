@@ -489,6 +489,22 @@ describe("an exported story with sounds", () => {
     expect(reloaded.playing()).toEqual(["rain"]);
   });
 
+  it("plays what the script asks for, from the first render on", async () => {
+    const audio = installAudio();
+    const script = `sequill.on("render", ({ nodeId }) => {
+      if (nodeId === "a") sequill.play("door");
+      if (nodeId === "a") sequill.playMusic("rain");
+      else sequill.stopMusic();
+    });`;
+    const silent = { ...soundStory, nodes: [node("a", "Rain."), node("b", "Quiet.")], script };
+    const play = playExport(silent);
+    await decoded();
+    expect(audio.playing()).toEqual(["door", "rain"]);
+    play.type("in");
+    await decoded();
+    expect(audio.playing()).toEqual(["door"]);
+  });
+
   it("remembers the reader's mute, whether or not it remembers progress", async () => {
     const storage = memoryStorage();
     const audio = installAudio();

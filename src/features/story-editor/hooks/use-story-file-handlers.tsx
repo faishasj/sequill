@@ -54,7 +54,6 @@ export const useStoryFileHandlers = () => {
     (created: Story) => {
       const asked = useStore.getState().loadCount;
       return unlessDiscarding(() => {
-        // Another story opened, or this was already created, while autosave settled.
         if (useStore.getState().loadCount !== asked) return;
         loadStory(created, null);
         navigate("/edit/new", { replace: true });

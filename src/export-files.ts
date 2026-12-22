@@ -48,7 +48,6 @@ export const getExportFileName = (title: string, format: ExportFormat): string =
 
 export const getStoryFileName = (title: string): string => `${getSafeFileName(title)}.sequill`;
 
-/** The file name to suggest for a story about to be saved, from its JSON. */
 export const getSuggestedFileName = (storyJson: string): string => {
   let title: unknown;
   try {

@@ -29,7 +29,7 @@ Use a fresh test account or virtual machine so you can check the first launch. I
 
 ## Stories
 
-- [ ] New story: type a title, pick a theme, add a node, type into it, then File › Save to a new file, which is named after the title. The title bar shows the story's title, and the status bar the file's path
+- [ ] New story: type a title, pick a theme, add a node, type into it, then File › Save to a new file. The title bar shows the story's title, and the status bar the file's path
 - [ ] File › Open example › The Last Light (Inkwell) opens, asking first about the unsaved changes if there are any
 - [ ] The Run tab plays it: type a reply that matches by meaning rather than word for word (it uses the Small meaning model), and pick a choice
 - [ ] Story settings › Replies: switch the meaning model to Large, then Run again and type a reply. It matches with no "meaning model failed to load" error

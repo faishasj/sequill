@@ -234,7 +234,6 @@ export const floatScrollbars = (root: Document, delay = SCROLLBAR_HIDE_DELAY): (
     }
   };
 
-  // Menus and dialogs are children of the body: without this their thumbs outlive them, over the page.
   const closed = new MutationObserver(() => {
     for (const [element, pair] of [...bars]) {
       if (element.isConnected) continue;

@@ -9,7 +9,6 @@ const NO_ACTIONS: StoryViewActions = { submit: () => undefined, restart: () => u
 interface PagePreviewProps {
   srcDoc: string;
   getRun: () => StoryPreviewRun;
-  /** Replaces the page's title without reloading the frame. */
   title?: string;
 }
 

@@ -1,6 +1,6 @@
 # Releasing
 
-Pushing a version tag runs `.github/workflows/release.yml`. It makes a draft GitHub release for the tag, with notes generated from the pull requests merged since the last release, then builds the installers on each platform and uploads them to it:
+Pushing a version tag runs `.github/workflows/release.yml`. It makes a draft GitHub release for the tag, with notes from [`.github/release-notes.md`](../.github/release-notes.md). `scripts/release-notes.ts` fills in `{{version}}` and puts the pull requests merged since the last release in place of `{{changes}}`, leaving out those from `chore/` and `docs/` branches. The workflow then builds the installers on each platform and uploads them to it:
 
 | Platform | Installers |
 | --- | --- |
@@ -25,7 +25,7 @@ Publish the draft by hand to make it public. Installed copies on macOS and Windo
    The workflow fails at once if the tag doesn't match `package.json`'s version.
 4. When the workflow finishes, open the draft under Releases and check it:
    - every platform's installers are attached
-   - the notes say what changed for people who use Sequill, not just pull request titles
+   - **What's new** says what changed for people who use Sequill, not just pull request titles, and the rest of the notes are still true for this release
    - the [smoke test](smoke-test.md) passes on each platform, with the installers from the draft (all but its last section, which checks updates once the release is out)
 5. Publish the release. The website's download buttons link to GitHub Releases. Check that **Deploy web** passes and that write.sequill.app's About shows the new version (see [web hosting](web-hosting.md)). Then run the smoke test's update checks.
 

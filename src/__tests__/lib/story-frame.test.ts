@@ -193,6 +193,11 @@ describe("compileRunFrame", () => {
     expect(scripts(compileRunFrame("  "))).toHaveLength(1);
   });
 
+  it("leaves the page's margins and background to the browser, as in an export", () => {
+    const ownCss = [...compileRunFrame(undefined).matchAll(/<style>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join("");
+    expect(ownCss).not.toMatch(/margin|background|min-height/);
+  });
+
   it("embeds a player that talks to the window's parent", () => {
     loadFrameDocument();
     const parent = { postMessage: jest.fn() };

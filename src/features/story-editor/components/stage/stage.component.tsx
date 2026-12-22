@@ -6,41 +6,23 @@ import { ReactFlowProvider } from "@xyflow/react";
 import { ResizeHandle, StatusBar } from "@ui";
 import { selectLayout, selectSetLayout, useStore } from "@store";
 import { selectLoadCount, selectSelectedNodeId } from "@features/story-editor/store/selectors";
-import { doRedo, doUndo } from "@features/story-editor/store/actions";
 import { useStoryFileHandlers } from "../../hooks/use-story-file-handlers";
+import { useStoryUndo } from "../../hooks/use-story-undo";
 import { ActivityBar } from "../activity-bar/activity-bar.component";
 import { Sidebar } from "../sidebar/sidebar.component";
 import { GraphEditor } from "../graph-editor/graph-editor.component";
 import { BottomPanel } from "../bottom-panel/bottom-panel.component";
 import { Inspector } from "../inspector/inspector.component";
-import { PreviewDialog, RunProvider, useRun } from "../preview";
+import { PreviewDialog, RunProvider } from "../preview";
 import { TITLE_BAR_HEIGHT } from "../../../../window-chrome";
 import { EditorCommands } from "@features/commands/editor-commands";
 
-/** Binds the Edit menu's Undo / Redo. A CSS or script draft still being typed becomes an undo step first. */
+/** Binds the Edit menu's Undo / Redo. */
 const MenuUndoRedo = (): null => {
-  const { commitCss, commitScript } = useRun();
-  const undo = useStore(doUndo);
-  const redo = useStore(doRedo);
+  const { undo, redo } = useStoryUndo();
 
-  useEffect(
-    () =>
-      window.menuAPI.onUndo(() => {
-        commitCss();
-        commitScript();
-        undo();
-      }),
-    [commitCss, commitScript, undo],
-  );
-  useEffect(
-    () =>
-      window.menuAPI.onRedo(() => {
-        commitCss();
-        commitScript();
-        redo();
-      }),
-    [commitCss, commitScript, redo],
-  );
+  useEffect(() => window.menuAPI.onUndo(undo), [undo]);
+  useEffect(() => window.menuAPI.onRedo(redo), [redo]);
 
   return null;
 };

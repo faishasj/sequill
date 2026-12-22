@@ -1,4 +1,6 @@
 {
+  "noneName": "No theme",
+  "none": "Start with an unstyled story page and create your own appearance using custom CSS.",
   "inkwell": "White page with serif text and simple choices.",
   "phosphor": "Amber terminal with glowing text, scanlines and numbered choices.",
   "console": "Charcoal terminal with monospaced text and a green prompt.",

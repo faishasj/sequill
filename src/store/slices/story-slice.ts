@@ -26,7 +26,7 @@ export interface StorySlice {
 
   addNode: (node: Node) => void;
   deleteNode: (id: string) => void;
-  updateNode: (id: string, data: Partial<Node>, name?: string) => void;
+  updateNode: (id: string, data: Partial<Node>, name?: string, mergeKey?: unknown) => void;
 
   selectNode: (id: string) => void;
   setSelectedNodes: (ids: string[]) => void;
@@ -158,10 +158,11 @@ export const createStorySlice: StateCreator<
     });
   },
 
-  updateNode: (id, data, name = t("undo.updateNode")) => {
+  updateNode: (id, data, name = t("undo.updateNode"), mergeKey) => {
     const previousNode = get().story.nodes.find((n) => n.id === id);
     const command: Command = {
       name,
+      mergeKey,
       execute: () => {
         set((state) => ({
           story: {

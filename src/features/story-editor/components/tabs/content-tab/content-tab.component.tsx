@@ -15,21 +15,23 @@ import {
 } from "@models";
 import { useStore } from "@store";
 import { getActionVariables } from "@utils";
+import { useStoryUndo } from "../../../hooks/use-story-undo";
 
 export const ContentTab = () => {
   const { t } = useTranslation();
   const selectedNode = useStore(selectSelectedNode);
   const variables = useStore(selectVariables);
   const updateNode = useStore(doUpdateNode);
+  const { undo, redo } = useStoryUndo();
 
   const { id, data } = selectedNode;
 
   const updateNodeContent = useCallback(
-    (content: CustomElement[]) => {
+    (content: CustomElement[], mergeKey: unknown) => {
       if (JSON.stringify(content) === JSON.stringify(data.content?.children)) {
         return;
       }
-      updateNode(id, { data: { ...data, content: { children: content } } }, t("undo.editNodeContent"));
+      updateNode(id, { data: { ...data, content: { children: content } } }, t("undo.editNodeContent"), mergeKey);
     },
     [id, data, updateNode, t],
   );
@@ -63,6 +65,8 @@ export const ContentTab = () => {
         onChange={updateNodeContent}
         variables={insertableVariables}
         conditionVariables={conditionVariables}
+        onUndo={undo}
+        onRedo={redo}
       />
     </Box>
   );

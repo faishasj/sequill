@@ -1,8 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { Fragment, createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
-import imageExtensions from "image-extensions";
 import isHotkey from "is-hotkey";
-import isUrl from "is-url";
 import {
   Editable,
   withReact,
@@ -83,16 +81,17 @@ import {
   TagTarget,
   VARIABLE_CLASS,
   addBranch,
-  arrayBufferToString,
   escapeBranch,
   getBranchLabel,
   getProseResolver,
   getSelectionTags,
   getStoryTags,
   getTagHintRows,
+  getTextChangePoint,
   guardBranchStart,
   NodeLabels,
   insertConditional,
+  insertImage,
   isBranch,
   isLinkActive,
   removeBranch,
@@ -102,8 +101,11 @@ import {
   stepAcrossLinkEdge,
   toggleLink,
   variableDecorator,
+  UndoHandlers,
   withConditionals,
+  withImages,
   withLinks,
+  withUndoHandlers,
 } from "@utils";
 import { useStore } from "@store";
 import { selectNodeLabels, selectNodes, selectVariables } from "@features/story-editor/store";
@@ -136,12 +138,17 @@ const isValidPoint = (editor: Editor, point: Point): boolean => {
 
 export const TextEditor: React.FC<{
   initialValue: Descendant[];
-  onChange?: (value: Descendant[]) => void;
+  /** `mergeKey` is shared by the edits that the text's own history would undo together. */
+  onChange?: (value: Descendant[], mergeKey: unknown) => void;
   /** Offered by the toolbar's Variable menu; omit to hide it. */
   variables?: Variable[];
   /** Offered by conditional text's conditions; omit to hide the Condition button. */
   conditionVariables?: Variable[];
-}> = ({ initialValue, onChange, variables, conditionVariables }) => {
+  /** Replaces the text's own undo, so that undo continues past its edits. */
+  onUndo?: () => void;
+  /** Replaces the text's own redo. */
+  onRedo?: () => void;
+}> = ({ initialValue, onChange, variables, conditionVariables, onUndo, onRedo }) => {
   const { t } = useTranslation();
   const storyVariables = useStore(selectVariables);
   const nodeLabels = useStore(useShallow(selectNodeLabels));
@@ -154,8 +161,16 @@ export const TextEditor: React.FC<{
     (props: RenderLeafProps) => <Leaf {...props} />,
     [],
   );
+  const undoHandlers = useRef<UndoHandlers>({ onUndo, onRedo });
+  useLayoutEffect(() => {
+    undoHandlers.current = { onUndo, onRedo };
+  }, [onUndo, onRedo]);
   const editor = useMemo(
-    () => withConditionals(withLinks(withImages(withHistory(withReact(createEditor() as Editor))))),
+    () =>
+      withUndoHandlers(
+        withConditionals(withLinks(withImages(withHistory(withReact(createEditor() as Editor))))),
+        undoHandlers,
+      ),
     [],
   );
 
@@ -173,21 +188,26 @@ export const TextEditor: React.FC<{
   const syncing = useRef(false);
   const handleChange = useCallback(
     (value: Descendant[]) => {
-      if (!syncing.current) onChange?.(value);
+      if (!syncing.current) onChange?.(value, editor.history.undos[editor.history.undos.length - 1]);
     },
-    [onChange],
+    [editor, onChange],
   );
 
-  // On external content changes, keep a valid caret but discard the old history, tracked ranges and
-  // branch paths.
+  // On external content changes, such as undo, put a focused caret where the text changed, and discard
+  // the old history, tracked ranges and branch paths.
   useLayoutEffect(() => {
     if (initialValue === editor.children || JSON.stringify(initialValue) === JSON.stringify(editor.children)) return;
     const { selection } = editor;
+    const focused = ReactEditor.isFocused(editor as ReactEditor);
+    const change = focused ? getTextChangePoint(editor.children, initialValue) : null;
     editor.children = initialValue;
-    editor.selection =
-      selection && [selection.anchor, selection.focus].every((point) => isValidPoint(editor, point))
+    editor.selection = change
+      ? { anchor: change, focus: change }
+      : selection && [selection.anchor, selection.focus].every((point) => isValidPoint(editor, point))
         ? selection
-        : null;
+        : focused
+          ? Editor.range(editor, Editor.end(editor, []))
+          : null;
     editor.history = { undos: [], redos: [] };
     for (const ref of [...Editor.rangeRefs(editor), ...Editor.pathRefs(editor), ...Editor.pointRefs(editor)]) {
       ref.unref();
@@ -379,55 +399,6 @@ const TagHint: React.FC<{ children: React.ReactNode }> = ({ children }) => {
       </Box>
     </Tooltip>
   );
-};
-
-const withImages = (editor: CustomEditor) => {
-  const { insertData, isVoid } = editor;
-
-  editor.isVoid = (element: CustomElement) => {
-    return element.type === "image" ? true : isVoid(element);
-  };
-
-  editor.insertData = (data: DataTransfer) => {
-    const text = data.getData("text/plain");
-    const { files } = data;
-
-    if (files && files.length > 0) {
-      for (const file of files) {
-        const reader = new FileReader();
-        const [mime] = file.type.split("/");
-
-        if (mime === "image") {
-          reader.addEventListener("load", () => {
-            const url = arrayBufferToString(reader.result);
-            insertImage(editor, url);
-          });
-
-          reader.readAsDataURL(file);
-        }
-      }
-    } else if (isImageUrl(text)) {
-      insertImage(editor, text);
-    } else {
-      insertData(data);
-    }
-  };
-
-  return editor;
-};
-
-const insertImage = (editor: CustomEditor, url: string) => {
-  const text = { text: "" };
-  const image: CustomElement = { type: "image", url, children: [text] };
-  const paragraph: CustomElement = { type: "paragraph", children: [text] };
-  Transforms.insertNodes(editor, [image, paragraph]);
-};
-
-const isImageUrl = (url: string) => {
-  if (!url) return false;
-  if (!isUrl(url)) return false;
-  const ext = new URL(url).pathname.split(".").pop();
-  return imageExtensions.includes(ext);
 };
 
 const toggleBlock = (
@@ -644,22 +615,27 @@ const Image: React.FC<RenderElementProps> = ({
   children,
   element,
 }) => {
+  const { t } = useTranslation();
   const editor = useSlate();
-  const path = ReactEditor.findPath(editor as ReactEditor, element);
-
   const selected = useSelected();
   const focused = useFocused();
+  const active = selected && focused;
   return (
     <div {...attributes}>
-      <div contentEditable={false} style={{ position: "relative" }}>
+      <div contentEditable={false} className={active ? "sq-image sq-image--selected" : "sq-image"}>
         <img src={element.url} />
-        <div
-          className="deleteImage"
-          style={{ display: selected && focused ? "inline" : "none" }}
-          onClick={() => Transforms.removeNodes(editor, { at: path })}
-        >
-          <TrashIcon />
-        </div>
+        {active && (
+          // Focusing it would blur the editor and unmount it before the click; Delete and Backspace cover the keyboard.
+          <ButtonBase
+            className="sq-image-delete"
+            aria-label={t("textEditor.deleteImage")}
+            tabIndex={-1}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => Transforms.removeNodes(editor, { at: ReactEditor.findPath(editor as ReactEditor, element) })}
+          >
+            <TrashIcon sx={{ fontSize: "12px" }} />
+          </ButtonBase>
+        )}
       </div>
       {children}
     </div>

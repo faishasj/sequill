@@ -201,6 +201,18 @@ describe("theme CSS", () => {
     expect(themeCss).toBeUndefined();
   });
 
+  it.each([
+    ["HTML", true],
+    ["ZIP", false],
+  ])("%s export: No theme leaves out the theme stylesheet but keeps custom CSS", (_, embedCss) => {
+    const unstyled: Story = { ...minimalStory, theme: "none", customCss: "body { color: red; }" };
+    const { html, themeCss, css } = compile(unstyled, { embedJs: false, embedCss });
+    expect(html).not.toContain("theme-css");
+    expect(html).not.toContain("css/theme.css");
+    expect(themeCss).toBeUndefined();
+    expect(embedCss ? html : css).toContain("body { color: red; }");
+  });
+
   it("embedCss=false: theme.css link appears before style.css link", () => {
     const storyWithCss: Story = {
       ...minimalStory,

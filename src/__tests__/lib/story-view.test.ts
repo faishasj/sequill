@@ -47,6 +47,7 @@ const story = (...nodes: RunNode[]): RunStory => ({
   },
   meaningThreshold: 25,
   errorMessages: [],
+  sounds: [],
 });
 
 /** Mounts a view on a fresh page whose reader prefers reduced motion when `reduceMotion` is set. */

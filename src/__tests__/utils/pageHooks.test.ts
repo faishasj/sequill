@@ -31,6 +31,7 @@ const runStory: RunStory = {
   },
   meaningThreshold: 25,
   errorMessages: [],
+  sounds: [],
 };
 
 const stateIn = (inputMode: InputMode): RunState => ({

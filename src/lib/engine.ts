@@ -7,6 +7,7 @@ import {
   getListFormat,
   getMapFormat,
   getNumberFormat,
+  getSoundVolume,
   NodeButton,
   PathOptions,
   Story,
@@ -27,6 +28,7 @@ import { getProseResolver } from "../utils/highlightVariables";
 import { isBranch, isConditional } from "../utils/withConditionals";
 import { getPageVariables } from "../utils/pageHooks";
 import { getMeaningModelInfo } from "../meaning-models";
+import { isSoundData } from "../sound-files";
 
 // Compiled story
 
@@ -54,6 +56,13 @@ export interface RunNode {
   delay?: number;
 }
 
+export interface RunSound {
+  id: string;
+  name: string;
+  /** In percent. */
+  volume: number;
+}
+
 /** JSON-only compiled story, shared by Run and exports. */
 export interface RunStory {
   nodes: Record<string, RunNode>;
@@ -71,6 +80,8 @@ export interface RunStory {
   /** How similar in meaning, in percent, a reply must be to a `means` phrase (the story's, else its model's), unless a Text node's `pathOptions` says. */
   meaningThreshold: number;
   errorMessages: string[];
+  /** Without their data, which the page gets separately. */
+  sounds: RunSound[];
 }
 
 export const DEFAULT_ERROR_MESSAGES = ["Sorry, I didn't get that."];
@@ -198,6 +209,9 @@ export const buildRunStory = (story: Story): RunStory => {
     display: getRunDisplay(story),
     meaningThreshold: story.meaningThreshold ?? getMeaningModelInfo(story.meaningModel).threshold,
     errorMessages: story.errorMessages?.length ? story.errorMessages : DEFAULT_ERROR_MESSAGES,
+    sounds: (story.sounds ?? [])
+      .filter((sound) => isSoundData(sound.data))
+      .map((sound) => ({ id: sound.id, name: sound.name, volume: getSoundVolume(sound) })),
   };
 };
 
@@ -229,6 +243,10 @@ export interface RunState {
     then: Exclude<InputMode, "pending">;
     buttons: NodeButton[];
   };
+  /** The id of the sound playing as music. */
+  music?: string;
+  /** Ids of the one-off sounds this step played, each once. */
+  cues?: string[];
 }
 
 export type Engine = ReturnType<typeof createEngine>;
@@ -262,6 +280,7 @@ export const createEngine = (rt: ReturnType<typeof createRuntimeScope>) => {
       buttons: state.buttons,
       callStack: state.callStack.slice(),
       pending: state.pending,
+      music: state.music,
     };
   };
 
@@ -273,8 +292,17 @@ export const createEngine = (rt: ReturnType<typeof createRuntimeScope>) => {
     return result.replace(/\s+/g, " ").trim();
   };
 
+  const hasSound = (story: RunStory, id?: string) => story.sounds.some((sound) => sound.id === id);
+
   const runActions = (story: RunStory, groups: ActionGroup[] | undefined, s: RunState) => {
-    (groups || []).forEach((group) => rt.executeActionGroup(group, s.variables, story.bounds));
+    (groups || []).forEach((group) =>
+      rt.executeActionGroup(group, s.variables, story.bounds, (a) => {
+        if (a.action === "STOP_MUSIC") s.music = undefined;
+        else if (!hasSound(story, a.sound)) return;
+        else if (a.action === "PLAY_MUSIC") s.music = a.sound;
+        else if ((s.cues || []).indexOf(a.sound) < 0) s.cues = (s.cues || []).concat(a.sound);
+      }),
+    );
   };
 
   /** The distinct phrases of `node`'s `means` conditions on `response`, filled in, in path order. */
@@ -553,6 +581,12 @@ export const createEngine = (rt: ReturnType<typeof createRuntimeScope>) => {
     return variable && rt.assign(variable, value, story.bounds) ? s : null;
   };
 
+  const setMusic = (state: RunState, id?: string): RunState => {
+    const s = clone(state);
+    s.music = id;
+    return s;
+  };
+
   /**
    * Retain saved values of compatible variables (clamped); initialise the others. Return null if a
    * required node no longer exists.
@@ -568,6 +602,7 @@ export const createEngine = (rt: ReturnType<typeof createRuntimeScope>) => {
       buttons: saved.buttons,
       callStack: saved.callStack,
       pending: saved.pending,
+      music: hasSound(story, saved.music) ? saved.music : undefined,
     });
     Object.keys(s.variables).forEach((id) => {
       const variable = s.variables[id];
@@ -604,7 +639,7 @@ export const createEngine = (rt: ReturnType<typeof createRuntimeScope>) => {
     return [typed].concat(phrases);
   };
 
-  return { start, submit, advance, reveal, setVariable, choiceId, restore, transformResponse, meaningTexts };
+  return { start, submit, advance, reveal, setVariable, setMusic, choiceId, restore, transformResponse, meaningTexts };
 };
 
 export const engine = createEngine(createRuntimeScope());

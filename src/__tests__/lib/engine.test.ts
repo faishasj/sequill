@@ -1,4 +1,15 @@
-import { ACTION, COMPARATOR, CONNECTIVE, PATH_TYPE, Story, VARIABLE_TYPE } from "@models";
+import {
+  ACTION,
+  ActionGroup,
+  COMPARATOR,
+  CONNECTIVE,
+  newSoundAction,
+  Node,
+  Path,
+  PATH_TYPE,
+  Story,
+  VARIABLE_TYPE,
+} from "@models";
 import { buildRunStory, createEngine, engine, RunState } from "../../lib/engine";
 import { createRuntimeScope } from "../../lib/runtime";
 import { meaningEngine, scoredEngine, transformerEngine } from "../fixtures/meaning";
@@ -17,10 +28,14 @@ import {
   numberVariable,
   paragraph,
   path,
+  playMusic,
+  playSound,
   portalRef,
   responseIs,
   responseMeans,
   set,
+  sound,
+  stopMusic,
   story,
   textVariable,
 } from "../fixtures/storyBuilder";
@@ -1231,6 +1246,120 @@ describe("restoring a saved state", () => {
     expect(vars(restored, "lastNode")).toBe("a");
     expect(vars(restored, "nextNode")).toBe("b");
     expect(vars(restored, "response")).toBe("go");
+  });
+});
+
+describe("sound", () => {
+  const sounds = [sound("rain", { name: "Rainfall", volume: 60 }), sound("storm"), sound("creak")];
+  const run = (nodes: Node[], paths: Path[], extra: Partial<Story> = {}) =>
+    buildRunStory(story(nodes, paths, { sounds, ...extra }));
+
+  it("builds each sound's name and volume, without its data", () => {
+    expect(run([node("a", "A")], []).sounds).toEqual([
+      { id: "rain", name: "Rainfall", volume: 60 },
+      { id: "storm", name: "storm", volume: 100 },
+      { id: "creak", name: "creak", volume: 100 },
+    ]);
+  });
+
+  it("leaves out a sound whose data isn't a sound file's", () => {
+    const odd = [sound("rain", { data: "https://example.com/rain.mp3" })];
+    expect(buildRunStory(story([node("a", "A")], [], { sounds: odd })).sounds).toEqual([]);
+  });
+
+  it("carries music across nodes until another track or stop music", () => {
+    const s = run(
+      [
+        node("a", "A", { onEnter: playMusic("rain") }),
+        node("b", "B"),
+        node("c", "C", { onEnter: playMusic("storm") }),
+        node("d", "D", { onEnter: stopMusic() }),
+      ],
+      [path("a", "b"), path("b", "c"), path("c", "d")],
+    );
+    const heard = [engine.start(s)];
+    ["1", "2", "3"].forEach((reply) => heard.push(engine.submit(s, heard[heard.length - 1], reply)));
+    expect(heard.map((state) => state.music)).toEqual(["rain", "rain", "storm", undefined]);
+  });
+
+  it("plays each one-off sound once in the step that reaches it", () => {
+    const s = run(
+      [
+        node("a", "A", { onExit: playSound("creak") }),
+        node("m", "M", { pathType: PATH_TYPE.AUTO, onEnter: playSound("storm"), onExit: playSound("creak"), delay: 10 }),
+        node("b", "B", { onEnter: playSound("creak") }),
+      ],
+      [path("a", "m"), path("m", "b")],
+    );
+    const start = engine.start(s);
+    expect(start.cues).toBeUndefined();
+    const replied = engine.submit(s, start, "go");
+    expect(replied.cues).toEqual(["creak", "storm"]);
+    const revealed = engine.reveal(replied);
+    expect(revealed.cues).toBeUndefined();
+    expect(engine.advance(s, revealed).cues).toEqual(["creak"]);
+  });
+
+  it("plays nothing for a reply that matches no path", () => {
+    const s = run([node("a", "A", { onEnter: playSound("creak") }), node("b", "B")], [path("a", "b", [responseIs("go")])]);
+    const start = engine.start(s);
+    expect(start.cues).toEqual(["creak"]);
+    expect(engine.submit(s, start, "stay").cues).toBeUndefined();
+  });
+
+  it("runs sound actions in order with variable actions, when the conditions hold", () => {
+    const onEnter: ActionGroup[] = [
+      { actions: [{ variable: "n", action: ACTION.SET, value: 1 }] },
+      {
+        actions: [newSoundAction(ACTION.PLAY_MUSIC, "rain"), { variable: "n", action: ACTION.ADD, value: 1 }],
+        conditions: [{ variable: "n", comparator: COMPARATOR.EQUAL_TO, value: 1 }],
+      },
+      {
+        actions: [newSoundAction(ACTION.PLAY_MUSIC, "storm")],
+        conditions: [{ variable: "n", comparator: COMPARATOR.EQUAL_TO, value: 1 }],
+      },
+    ];
+    const state = engine.start(run([node("a", "A", { onEnter })], [], { variables: [numberVariable("n")] }));
+    expect(state.music).toBe("rain");
+    expect(state.variables["n"].value).toBe(2);
+  });
+
+  it("ignores a deleted sound and an unfinished action", () => {
+    const s = run(
+      [
+        node("a", "A", { onEnter: playMusic("rain") }),
+        node("b", "B", { onEnter: [...playMusic("gone"), ...playSound("gone"), ...playSound("")] }),
+      ],
+      [path("a", "b")],
+    );
+    const state = engine.submit(s, engine.start(s), "go");
+    expect(state.music).toBe("rain");
+    expect(state.cues).toBeUndefined();
+  });
+
+  it("sets and stops the music for a script, without replaying the step's sounds", () => {
+    const s = run([node("a", "A", { onEnter: playSound("creak") })], []);
+    const start = engine.start(s);
+    const playing = engine.setMusic(start, "rain");
+    expect(playing).toMatchObject({ music: "rain", currentNodeId: "a" });
+    expect(playing.cues).toBeUndefined();
+    expect(engine.setMusic(playing).music).toBeUndefined();
+    expect(start.music).toBeUndefined();
+  });
+
+  it("restores a save's music, unless its sound is gone", () => {
+    const nodes = [node("a", "A", { onEnter: [...playMusic("rain"), ...playSound("creak")] })];
+    const s = run(nodes, []);
+    const saved = JSON.parse(JSON.stringify(engine.start(s)));
+    expect(engine.restore(s, saved)).toMatchObject({ music: "rain" });
+    expect(engine.restore(s, saved).cues).toBeUndefined();
+    expect(engine.restore(run(nodes, [], { sounds: [] }), saved).music).toBeUndefined();
+  });
+
+  it("restores a save from before the story had sounds", () => {
+    const s = run([node("a", "A")], []);
+    const { music: _music, cues: _cues, ...saved } = JSON.parse(JSON.stringify(engine.start(s)));
+    expect(engine.restore(s, saved).music).toBeUndefined();
   });
 });
 

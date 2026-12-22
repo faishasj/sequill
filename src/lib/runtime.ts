@@ -31,6 +31,8 @@ export type RuntimeAction = {
   value: any;
   /** `RANDOM` on a Number: the inclusive upper end. */
   to?: any;
+  /** `PLAY_MUSIC` and `PLAY_SOUND`: the sound's id. */
+  sound?: string;
 };
 
 /** Display separators and empty text for Lists. */
@@ -695,9 +697,16 @@ export const createRuntimeScope = (host?: RuntimeHost) => {
     actionGroup: RuntimeActionGroup,
     variables: RuntimeVariableMap,
     bounds?: RuntimeBounds,
+    onSound?: (action: RuntimeAction) => void,
   ): void => {
     if (meets(actionGroup.conditions ?? [], variables)) {
-      actionGroup.actions.forEach((a: RuntimeAction) => doAction(a, variables, bounds));
+      actionGroup.actions.forEach((a: RuntimeAction) => {
+        if (a.action === "PLAY_MUSIC" || a.action === "PLAY_SOUND" || a.action === "STOP_MUSIC") {
+          if (onSound) onSound(a);
+        } else {
+          doAction(a, variables, bounds);
+        }
+      });
     }
   };
 

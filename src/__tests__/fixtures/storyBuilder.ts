@@ -9,7 +9,9 @@ import {
   Node,
   NodeData,
   Path,
+  newSoundAction,
   PATH_TYPE,
+  Sound,
   Story,
   Variable,
   VARIABLE_TYPE,
@@ -137,6 +139,21 @@ export const set = (variable: string, value: string | number): ActionGroup[] => 
 export const add = (variable: string, value: number): ActionGroup[] => [
   { actions: [{ variable, action: ACTION.ADD, value }] },
 ];
+
+export const sound = (id: string, data: Partial<Sound> = {}): Sound => ({
+  id,
+  name: id,
+  file: `${id}.mp3`,
+  data: `data:audio/mpeg;base64,${Buffer.from(id).toString("base64")}`,
+  duration: 1,
+  ...data,
+});
+
+export const playMusic = (id: string): ActionGroup[] => [{ actions: [newSoundAction(ACTION.PLAY_MUSIC, id)] }];
+
+export const playSound = (id: string): ActionGroup[] => [{ actions: [newSoundAction(ACTION.PLAY_SOUND, id)] }];
+
+export const stopMusic = (): ActionGroup[] => [{ actions: [newSoundAction(ACTION.STOP_MUSIC)] }];
 
 /** The first node is the start node. */
 export const story = (nodes: Node[], paths: Path[], extra: Partial<Story> = {}): Story => ({

@@ -27,9 +27,5 @@
     "unkeptBody": "Changes to “{title}” couldn't be saved or kept for later: {reason}. Restore them to save them another way, or discard them.",
     "discard": "Discard",
     "restore": "Restore"
-  },
-  "themePicker": {
-    "title": "New story · choose a theme",
-    "create": "Create story"
   }
 }

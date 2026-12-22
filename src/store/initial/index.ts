@@ -7,17 +7,23 @@ import {
   Story,
 } from "@models";
 
-export const newStory = (newNodes: NewNodeDefaults, newStories: NewStoryDefaults = DEFAULT_NEW_STORY): Story => {
+export const DEFAULT_STORY_TITLE = "Untitled";
+
+export const newStory = (
+  newNodes: NewNodeDefaults,
+  newStories: NewStoryDefaults = DEFAULT_NEW_STORY,
+  { title, theme = "inkwell" }: Pick<Partial<Story>, "title" | "theme"> = {},
+): Story => {
   const startNode = newDefaultNode(newNodes);
   return {
-    title: "Untitled",
+    title: title?.trim() || DEFAULT_STORY_TITLE,
     nodes: [startNode],
     paths: [],
     variables: [],
     portals: [],
     startNodeId: startNode.id,
     replaceNode: false,
-    theme: "inkwell",
+    theme,
     ...(newStories.meaningModel !== undefined && { meaningModel: newStories.meaningModel }),
     ...(newStories.meaningThreshold !== undefined && { meaningThreshold: newStories.meaningThreshold }),
     ...(newStories.typewriter && { typewriter: true }),

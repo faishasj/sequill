@@ -3,17 +3,17 @@ import { useEffect, useCallback, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { selectLocale, useStore } from "@store";
 import { Story } from "@models";
+import { NewStoryModal } from "@features/new-story/components";
 import { AlertDialog, AlertDialogProps } from "@ui";
 import { openStoryFile } from "@utils";
 import type { StoryFileRead } from "../../../story-files";
-import { newStory } from "../../../store/initial";
 import { exampleStories } from "../../../examples";
 import { storyFileWrites, useAutosave } from "./use-autosave";
 import { addStoryToRecent, keepOpenedStory } from "./keep-opened-story";
 
 /**
- * Render `discardDialog` for replacements with unsaved changes; flush autosave first. The main process
- * confirms close/reload.
+ * Render `dialogs`: the New story form, and the question before replacing unsaved changes. Flush
+ * autosave first. The main process confirms close/reload.
  */
 export const useStoryFileHandlers = () => {
   const navigate = useNavigate();
@@ -24,11 +24,12 @@ export const useStoryFileHandlers = () => {
   const story = useStore((state) => state.story);
   const filePath = useStore((state) => state.filePath);
   const locale = useStore(selectLocale);
-  const userData = useStore((state) => state.userData);
+  const loadCount = useStore((state) => state.loadCount);
 
   const setLayout = useStore((state) => state.setLayout);
 
   const [dialog, setDialog] = useState<AlertDialogProps | null>(null);
+  const [newStoryOpen, setNewStoryOpen] = useState(false);
   const { flush, settle, saveOnClose } = useAutosave();
 
   // Settle pending writes before asking to discard changes.
@@ -45,14 +46,21 @@ export const useStoryFileHandlers = () => {
     });
   }, [settle]);
 
+  const handleNew = useCallback(() => setNewStoryOpen(true), []);
 
-  const handleNew = useCallback(
-    () =>
-      unlessDiscarding(() => {
-        loadStory(newStory(userData.newNodes, userData.newStories), null);
+  useEffect(() => setNewStoryOpen(false), [loadCount]);
+
+  const handleCreate = useCallback(
+    (created: Story) => {
+      const asked = useStore.getState().loadCount;
+      return unlessDiscarding(() => {
+        // Another story opened, or this was already created, while autosave settled.
+        if (useStore.getState().loadCount !== asked) return;
+        loadStory(created, null);
         navigate("/edit/new", { replace: true });
-      }),
-    [unlessDiscarding, loadStory, navigate, userData.newNodes, userData.newStories],
+      });
+    },
+    [unlessDiscarding, loadStory, navigate],
   );
 
   const handleOpenExample = useCallback(
@@ -265,6 +273,11 @@ export const useStoryFileHandlers = () => {
     handleSave,
     handleSaveAs,
     handleDownload,
-    discardDialog: <AlertDialog open={!!dialog} dialog={dialog} onClose={() => setDialog(null)} />,
+    dialogs: (
+      <>
+        <NewStoryModal open={newStoryOpen} onCreate={handleCreate} onClose={() => setNewStoryOpen(false)} />
+        <AlertDialog open={!!dialog} dialog={dialog} onClose={() => setDialog(null)} />
+      </>
+    ),
   };
 };

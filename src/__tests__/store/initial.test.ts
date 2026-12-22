@@ -35,6 +35,16 @@ describe("newStory", () => {
     expect("errorMessages" in newStory(DEFAULT_NEW_NODE)).toBe(false);
   });
 
+  it("takes its title and theme from the New story dialog", () => {
+    const story = newStory(DEFAULT_NEW_NODE, DEFAULT_NEW_STORY, { title: "  Last Train to Harrow ", theme: "gloam" });
+    expect(story.title).toBe("Last Train to Harrow");
+    expect(story.theme).toBe("gloam");
+  });
+
+  it("is Untitled when the title is left blank", () => {
+    expect(newStory(DEFAULT_NEW_NODE, DEFAULT_NEW_STORY, { title: "  " }).title).toBe("Untitled");
+  });
+
   it("gives each new story its own start node", () => {
     expect(newStory(DEFAULT_NEW_NODE).startNodeId).not.toBe(newStory(DEFAULT_NEW_NODE).startNodeId);
   });

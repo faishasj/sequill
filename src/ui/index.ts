@@ -22,7 +22,7 @@ export * from "./variable-select/variable-select.component";
 export * from "./function-select";
 export * from "./status-bar/status-bar.component";
 export * from "./story-preview";
-export * from "./theme-picker/theme-picker.component";
+export * from "./theme-select/theme-select.component";
 export * from "./resize-handle/resize-handle.component";
 export * from "./wordmark/wordmark.component";
 export * from "./mnemonic-label/mnemonic-label.component";

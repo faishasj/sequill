@@ -1,7 +1,7 @@
 {
   "name": "sequill",
   "productName": "Sequill",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "An interactive fiction engine for the desktop. Write a text adventure, choice-based story or visual novel as a graph of nodes, play it as you go, then export it as a web page you can host anywhere.",
   "homepage": "https://sequill.app/",
   "repository": {

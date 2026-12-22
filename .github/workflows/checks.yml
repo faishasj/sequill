@@ -8,41 +8,74 @@ on:
 permissions:
   contents: read
 
+env:
+  # The tests and type check don't need Electron's binary.
+  ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+
 concurrency:
   group: checks-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  checks:
+  static:
+    name: Types, lint and web build
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    env:
-      # The tests and type check don't need Electron's binary.
-      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - &setup-node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
       # Node 22 comes with npm 10, which reads the lockfile differently: install the npm that wrote it.
-      - name: Install npm
+      - &install-npm
+        name: Install npm
         shell: bash
         run: npm install --global "$(node -p 'require("./package.json").packageManager')"
-      - run: npm ci
+      - &install-dependencies
+        name: Install dependencies
+        run: npm ci
       - name: Type check
         run: npx tsc --noEmit
       - name: Lint
         run: npm run lint
+      - name: Build the web version
+        run: npm run build:web
+
+  test:
+    name: Tests (${{ matrix.shard }}/${{ strategy.job-total }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - *checkout
+      - *setup-node
+      - *install-npm
+      - *install-dependencies
       - name: Test
-        run: npm test -- --coverage
+        run: npm test -- --coverage --shard=${{ matrix.shard }}/${{ strategy.job-total }}
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           files: coverage/lcov.info
           disable_search: true
           token: ${{ secrets.CODECOV_TOKEN }}
-      - name: Build the web version
-        run: npm run build:web
+
+  # The ruleset on main requires this job by name. It always runs, because GitHub counts a skipped required check as passed.
+  checks:
+    needs: [static, test]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check that every job passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: test "$RESULTS" = "success success"

@@ -32,7 +32,7 @@ import {
 import { SPLASH_MS } from "./splash";
 import { TITLE_BAR_HEIGHT } from "./window-chrome";
 import { describeReadError, describeWriteError, writeFileAtomic, writeFileAtomicSync } from "./file-io";
-import { ExportFiles, ExportFormat, getExportFileName, getZipEntries } from "./export-files";
+import { ExportFiles, ExportFormat, getExportFileName, getSuggestedFileName, getZipEntries } from "./export-files";
 import { MEANING_MODELS } from "./meaning-models";
 import { getDocsUrl, isDocsPage } from "./docs-links";
 import { APP_LINKS, isAppLink } from "./app-links";
@@ -719,10 +719,10 @@ const saveTo = async (filePath: unknown, storyJson: string): Promise<SaveResult>
   }
 };
 
-const askSavePath = async (): Promise<string | null> => {
+const askSavePath = async (storyJson: string): Promise<string | null> => {
   const result = await dialog.showSaveDialog({
     filters: storyFileFilters(),
-    defaultPath: dialogPath(`${t("files.untitledFile")}.sequill`),
+    defaultPath: dialogPath(getSuggestedFileName(storyJson)),
   });
   if (result.canceled || !result.filePath) return null;
   rememberDialogFolder(result.filePath);
@@ -732,13 +732,13 @@ const askSavePath = async (): Promise<string | null> => {
 handleIpc(
   "save-story",
   async (_event, storyJson: string, filePath?: unknown): Promise<SaveResult> => {
-    const target = filePath ?? (await askSavePath());
+    const target = filePath ?? (await askSavePath(storyJson));
     return target ? saveTo(target, storyJson) : null;
   },
 );
 
 handleIpc("save-story-as", async (_event, storyJson: string): Promise<SaveResult> => {
-  const target = await askSavePath();
+  const target = await askSavePath(storyJson);
   return target ? saveTo(target, storyJson) : null;
 });
 

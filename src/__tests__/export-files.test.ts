@@ -2,6 +2,7 @@ import {
   getCompileOptions,
   getExportFileName,
   getStoryFileName,
+  getSuggestedFileName,
   getZipEntries,
   isExportFormat,
 } from "../export-files";
@@ -61,5 +62,17 @@ describe("getStoryFileName", () => {
     expect(getStoryFileName("The Lighthouse")).toBe("The Lighthouse.sequill");
     expect(getStoryFileName("Act 1/2: Fog?")).toBe("Act 1-2- Fog-.sequill");
     expect(getStoryFileName("")).toBe("Untitled story.sequill");
+  });
+});
+
+describe("getSuggestedFileName", () => {
+  it("names a story being saved after its title", () => {
+    expect(getSuggestedFileName(JSON.stringify({ title: "Last Train to Harrow" }))).toBe("Last Train to Harrow.sequill");
+  });
+
+  it("falls back to the untitled name without a title it can read", () => {
+    for (const json of ["{}", "null", '{"title":3}', '{"title":" "}', "not JSON"]) {
+      expect(getSuggestedFileName(json)).toBe("Untitled story.sequill");
+    }
   });
 });

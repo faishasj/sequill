@@ -14,6 +14,9 @@ const config: Config = {
     "\\.(css|less|scss|sass)$": "<rootDir>/src/__tests__/__mocks__/styleMock.ts",
     "^pixelarticons/react/.*$": "<rootDir>/src/__tests__/__mocks__/pixelIconMock.tsx",
   },
+  coverageProvider: "v8",
+  collectCoverageFrom: ["src/**/*.{ts,tsx}", "!src/**/*.d.ts", "!src/__tests__/**"],
+  coverageReporters: ["text-summary", "html", "lcovonly"],
   testMatch: [
     "<rootDir>/src/__tests__/**/*.test.ts",
     "<rootDir>/src/__tests__/**/*.test.tsx",

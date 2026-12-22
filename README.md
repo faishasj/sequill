@@ -7,6 +7,7 @@
 
 [![MIT licence](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 [![Checks](https://github.com/faishasj/sequill/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/faishasj/sequill/actions/workflows/checks.yml)
+[![Coverage](https://codecov.io/gh/faishasj/sequill/graph/badge.svg)](https://codecov.io/gh/faishasj/sequill)
 [![Latest release](https://img.shields.io/github/v/release/faishasj/sequill?label=release)](https://github.com/faishasj/sequill/releases)
 
 Sequill is a free, open-source desktop application for creating interactive fiction, with a visual story editor and built-in natural language processing. Write text adventures, choice-based stories, chat fiction or visual novels as a graph of nodes and paths. Test your story as you write, then publish it as a standalone web page.
@@ -79,6 +80,7 @@ Sequill is built with Electron, TypeScript and React.
 | --- | --- |
 | `npm start` | Builds the app in development mode and opens it |
 | `npm test` | Runs the Jest tests |
+| `npm test -- --coverage` | Runs the tests and writes a coverage report to `coverage/index.html` |
 | `npm run lint` | Checks the code with ESLint |
 | `npx tsc --noEmit` | Checks TypeScript types |
 | `npm run package` | Creates the packaged app in `out` |

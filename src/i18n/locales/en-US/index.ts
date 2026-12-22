@@ -15,6 +15,7 @@ import labelsMessages from "./labels.json";
 import licensesMessages from "./licenses.json";
 import mainMenuMessages from "./mainMenu.json";
 import menuMessages from "./menu.json";
+import newStoryMessages from "./newStory.json";
 import nodesMessages from "./nodes.json";
 import pathsMessages from "./paths.json";
 import portalExtractionMessages from "./portalExtraction.json";
@@ -54,6 +55,7 @@ export const enUS = {
   licenses: licensesMessages,
   mainMenu: mainMenuMessages,
   menu: menuMessages,
+  newStory: newStoryMessages,
   nodes: nodesMessages,
   paths: pathsMessages,
   portalExtraction: portalExtractionMessages,

@@ -3,15 +3,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import type { WelcomeState } from "@features/story-editor";
 import { Welcome } from "../welcome/welcome.component";
-import { ThemePickerModal } from "../theme-picker-modal";
 import { RestoreDialog } from "../restore-dialog";
 import { CrashNotice } from "@features/crash/components";
+import { NewStoryModal } from "@features/new-story/components";
 import type { CrashNotice as Notice } from "../../../../crash-reports";
 import { TITLE_BAR_HEIGHT } from "../../../../window-chrome";
-import { selectSetLayout, selectUserData, useStore } from "@store";
+import { Story } from "@models";
+import { selectSetLayout, useStore } from "@store";
 import { openStoryFile, parseRecovery, Recovery } from "@utils";
 import type { StoryFileRead } from "../../../../story-files";
-import { newStory } from "../../../../store/initial";
 import { exampleStories } from "../../../../examples";
 import { addStoryToRecent, keepOpenedStory } from "@features/story-editor/hooks/keep-opened-story";
 import {
@@ -21,7 +21,6 @@ import {
 } from "@features/story-editor/hooks/use-autosave";
 
 export const MainMenu = () => {
-  const userData = useStore(selectUserData);
   const loadStory = useStore((state) => state.loadStory);
   const restoreStory = useStore((state) => state.restoreStory);
   const setLayout = useStore(selectSetLayout);
@@ -30,7 +29,7 @@ export const MainMenu = () => {
   const [error, setError] = useState<string | null>(
     () => (location.state as WelcomeState | null)?.openError ?? null,
   );
-  const [themePickerOpen, setThemePickerOpen] = useState(false);
+  const [newStoryOpen, setNewStoryOpen] = useState(false);
   const [recovery, setRecovery] = useState<Recovery | null>(null);
   const [unkeptReason, setUnkeptReason] = useState<string | null>(null);
   const [recoveryRead, setRecoveryRead] = useState(false);
@@ -68,16 +67,15 @@ export const MainMenu = () => {
 
   const handleNew = useCallback(() => {
     if (!readyRef.current) return;
-    setThemePickerOpen(true);
+    setNewStoryOpen(true);
   }, []);
 
-  const handleThemeConfirm = useCallback(
-    (themeId: string) => {
-      setThemePickerOpen(false);
-      loadStory({ ...newStory(userData.newNodes, userData.newStories), theme: themeId }, null);
+  const handleCreate = useCallback(
+    (story: Story) => {
+      loadStory(story, null);
       navigate("/edit/new", { replace: true });
     },
-    [loadStory, navigate, userData.newNodes, userData.newStories],
+    [loadStory, navigate],
   );
 
   const handleOpenExample = useCallback(
@@ -205,11 +203,7 @@ export const MainMenu = () => {
         onRestore={handleRestore}
         onDiscard={handleDiscardRecovery}
       />
-      <ThemePickerModal
-        open={themePickerOpen}
-        onConfirm={handleThemeConfirm}
-        onClose={() => setThemePickerOpen(false)}
-      />
+      <NewStoryModal open={newStoryOpen} onCreate={handleCreate} onClose={() => setNewStoryOpen(false)} />
       <Box
         sx={{
           height: "100vh",

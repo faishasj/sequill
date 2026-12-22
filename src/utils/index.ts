@@ -53,6 +53,7 @@ export * from "./getScriptProblems";
 export * from "./getScriptCompletions";
 export * from "./getHookCompletions";
 export * from "./floatScrollbars";
+export * from "./getGridIndex";
 export * from "./createAutosave";
 export * from "./createStoryFileWrites";
 export * from "./recovery";

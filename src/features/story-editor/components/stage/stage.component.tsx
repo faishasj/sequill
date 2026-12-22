@@ -29,7 +29,7 @@ const MenuUndoRedo = (): null => {
 
 export const Stage = () => {
   const { t } = useTranslation();
-  const { handleNew, handleOpen, handleSave, handleSaveAs, handleDownload, discardDialog } =
+  const { handleNew, handleOpen, handleSave, handleSaveAs, handleDownload, dialogs } =
     useStoryFileHandlers();
   const files = useMemo(
     () => ({ handleNew, handleOpen, handleSave, handleSaveAs, handleDownload }),
@@ -123,7 +123,7 @@ export const Stage = () => {
         <PreviewDialog />
         <MenuUndoRedo />
         <EditorCommands files={files} />
-        {discardDialog}
+        {dialogs}
       </RunProvider>
     </ReactFlowProvider>
   );

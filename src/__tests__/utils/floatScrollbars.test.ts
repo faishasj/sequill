@@ -82,6 +82,14 @@ describe("floatScrollbars", () => {
     jest.useRealTimers();
   });
 
+  it("takes a closed menu's thumb away with it", async () => {
+    scroll(pane, 100);
+    expect(thumbs()).toHaveLength(1);
+    pane.remove();
+    await Promise.resolve();
+    expect(thumbs()).toHaveLength(0);
+  });
+
   it("adds one hidden layer for every thumb", () => {
     expect(layer()?.getAttribute("aria-hidden")).toBe("true");
     expect(thumbs()).toHaveLength(0);

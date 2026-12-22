@@ -234,11 +234,26 @@ export const floatScrollbars = (root: Document, delay = SCROLLBAR_HIDE_DELAY): (
     }
   };
 
+  // Menus and dialogs are children of the body: without this their thumbs outlive them, over the page.
+  const closed = new MutationObserver(() => {
+    for (const [element, pair] of [...bars]) {
+      if (element.isConnected) continue;
+      for (const bar of [pair.x, pair.y]) {
+        if (!bar) continue;
+        if (hovered === bar) hovered = null;
+        if (dragging === bar) dragging = null;
+        remove(bar);
+      }
+    }
+  });
+  closed.observe(root.body, { childList: true });
+
   root.addEventListener("scroll", onScroll, { capture: true, passive: true });
   root.addEventListener("pointermove", onPointerMove, { passive: true });
   root.addEventListener("pointerout", onPointerOut, { passive: true });
   view?.addEventListener("resize", onResize);
   return () => {
+    closed.disconnect();
     root.removeEventListener("scroll", onScroll, { capture: true });
     root.removeEventListener("pointermove", onPointerMove);
     root.removeEventListener("pointerout", onPointerOut);

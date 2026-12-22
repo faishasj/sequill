@@ -9,12 +9,20 @@ const NO_ACTIONS: StoryViewActions = { submit: () => undefined, restart: () => u
 interface PagePreviewProps {
   srcDoc: string;
   getRun: () => StoryPreviewRun;
+  /** Replaces the page's title without reloading the frame. */
+  title?: string;
 }
 
+const setTitle = (doc: Document | null | undefined, title: string | undefined) => {
+  const element = doc?.getElementById("title");
+  if (element && title !== undefined) element.textContent = title;
+};
+
 /** Render without scripts in a sandboxed srcDoc frame, laid out at STORY_PREVIEW_SIZE and scaled to fit. */
-export const PagePreview: React.FC<PagePreviewProps> = ({ srcDoc, getRun }) => {
+export const PagePreview: React.FC<PagePreviewProps> = ({ srcDoc, getRun, title }) => {
   const [scale, setScale] = useState(0);
   const boxRef = useRef<HTMLDivElement>(null);
+  const frameRef = useRef<HTMLIFrameElement>(null);
 
   const onLoad = useCallback(
     (e: React.SyntheticEvent<HTMLIFrameElement>) => {
@@ -22,9 +30,12 @@ export const PagePreview: React.FC<PagePreviewProps> = ({ srcDoc, getRun }) => {
       if (!doc?.getElementById("output")) return;
       const { story, state } = getRun();
       createStoryView(doc, NO_ACTIONS).render(state, story, false);
+      setTitle(doc, title);
     },
-    [getRun],
+    [getRun, title],
   );
+
+  useEffect(() => setTitle(frameRef.current?.contentDocument, title), [title]);
 
   useEffect(() => {
     const box = boxRef.current;
@@ -47,6 +58,7 @@ export const PagePreview: React.FC<PagePreviewProps> = ({ srcDoc, getRun }) => {
       {scale > 0 && (
         <iframe
           key={srcDoc}
+          ref={frameRef}
           srcDoc={srcDoc}
           sandbox="allow-same-origin"
           tabIndex={-1}

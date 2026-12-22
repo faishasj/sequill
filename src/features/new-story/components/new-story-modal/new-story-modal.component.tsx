@@ -66,7 +66,6 @@ const NewStoryForm: React.FC<Omit<NewStoryModalProps, "open">> = ({ onCreate, on
   );
 };
 
-/** Asks for a new story's title and theme; the fields start blank each time it opens. */
 export const NewStoryModal: React.FC<NewStoryModalProps> = ({ open, onCreate, onClose }) => {
   const { t } = useTranslation();
   return (

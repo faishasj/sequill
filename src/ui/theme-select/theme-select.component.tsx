@@ -7,10 +7,8 @@ import { themes } from "../../themes";
 
 const COLUMNS = 2;
 
-/** Three rows and the top of a fourth, so it's clear that the list scrolls. */
 const MENU_HEIGHT = 502;
 
-/** `title` replaces the sample story's own. */
 export const ThemePreview: React.FC<{ themeId: string; title?: string }> = ({ themeId, title }) => {
   const known = themes.some((theme) => theme.id === themeId);
   const srcDoc = useMemo(() => (known ? getThemePreviewDocument(themeId) : ""), [known, themeId]);
@@ -34,7 +32,6 @@ const optionSx = {
   },
 } as const;
 
-/** Move between options as they're laid out; MUI's own arrow keys follow the list one by one. */
 const moveInGrid = (e: React.KeyboardEvent<HTMLElement>) => {
   const options = [...e.currentTarget.querySelectorAll<HTMLElement>('[role="option"]')];
   const index = options.indexOf(document.activeElement as HTMLElement);
@@ -53,7 +50,6 @@ interface ThemeSelectProps {
   previewTitle?: string;
 }
 
-/** A dropdown whose options are previews of each theme. */
 export const ThemeSelect: React.FC<ThemeSelectProps> = ({ value, onChange, labelId, previewTitle }) => (
   <OutlinedSelect
     value={value}
@@ -76,7 +72,6 @@ export const ThemeSelect: React.FC<ThemeSelectProps> = ({ value, onChange, label
       },
       MenuListProps: {
         onKeyDownCapture: moveInGrid,
-        // MUI replaces the right padding with a scrollbar gutter unless the list has a width.
         style: { width: "100%" },
         sx: {
           boxSizing: "border-box",

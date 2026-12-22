@@ -8,7 +8,6 @@ import { NewStoryModal } from "@features/new-story/components";
 import { renderWithTheme } from "../../helpers/renderWithTheme";
 
 beforeAll(() => {
-  // jsdom has no ResizeObserver; without a size the previews stay empty.
   global.ResizeObserver = class {
     observe = jest.fn();
     unobserve = jest.fn();

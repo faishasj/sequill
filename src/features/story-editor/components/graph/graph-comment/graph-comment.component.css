@@ -1,4 +1,3 @@
-/* The grip is the nodes' `.graphNode__resize` (graph-node.component.css). */
 .react-flow__node-GraphComment {
   border-radius: 0;
 }
@@ -76,6 +75,48 @@
 
 .graphComment__placeholder {
   color: var(--sq-text-muted);
+}
+
+/* Override xyflow's top-right handle; keep the hit area active even when its glyph is hidden. */
+.graphComment__resize.react-flow__resize-control.handle.top.right {
+  top: 0;
+  left: auto;
+  right: 0;
+  width: 22px;
+  height: 22px;
+  box-sizing: border-box;
+  padding-right: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--sq-text-muted);
+  transform: none;
+}
+
+/* Extends up and right, out past the corner. */
+.graphComment__resize.react-flow__resize-control.handle.top.right::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: max(100%, var(--hit-min));
+  height: max(100%, var(--hit-min));
+}
+
+.graphComment__resize svg {
+  visibility: hidden;
+}
+
+.react-flow__node:hover .graphComment__resize svg,
+.react-flow__node.selected .graphComment__resize svg {
+  visibility: visible;
+}
+
+.graphComment__resize.react-flow__resize-control.handle.top.right:hover {
+  color: var(--sq-accent-text);
 }
 
 /* Override xyflow's bottom-right handle placement; extend its hit area inward. */

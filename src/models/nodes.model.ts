@@ -111,7 +111,7 @@ export const DEFAULT_NEW_NODE: NewNodeDefaults = {
   ignorePunctuation: false,
 };
 
-/** Minimum resize-grip size and maximum initial node size. */
+/** Minimum resized size and maximum initial node size. */
 export const NEW_NODE_SIZE_LIMITS = {
   width: { min: 100, max: 800 },
   height: { min: 60, max: 600 },

@@ -46,20 +46,21 @@ import {
   selectVariables,
   doUpdateNode,
 } from "@features/story-editor/store";
-import { ChevronLeftIcon, ChevronRightIcon, NodeKindIcon, ResizeCornerIcon } from "@ui";
+import { ChevronLeftIcon, ChevronRightIcon, NodeKindIcon } from "@ui";
 import "./graph-node.component.css";
 
 /** Drawn outside the frame by a negative margin, so selecting a node never moves its contents. */
 const SELECTED_BORDER_WIDTH = 3;
 const SELECTED_RING = SELECTED_BORDER_WIDTH - NODE_BORDER_WIDTH;
 
-/** Corners come last so they sit over the ends of the sides; the grip covers the top right. */
+/** Corners come last so they sit over the ends of the sides. */
 const RESIZE_EDGES: ControlPosition[] = [
   "top",
   "right",
   "bottom",
   "left",
   "top-left",
+  "top-right",
   "bottom-left",
   "bottom-right",
 ];
@@ -494,18 +495,6 @@ export const GraphNode: React.FC<NodeProps<Node>> = ({
           onResizeEnd={onResizeEnd}
         />
       ))}
-      <NodeResizeControl
-        position="top-right"
-        className={`graphNode__resize${isFixedHeight ? " graphNode__resize--widthOnly" : ""}`}
-        minWidth={NEW_NODE_SIZE_LIMITS.width.min}
-        // xyflow 12.3 has no width-only corner control; equal bounds pin the height.
-        minHeight={isFixedHeight ? height : minHeight}
-        maxHeight={isFixedHeight ? height : undefined}
-        onResizeStart={onResizeStart}
-        onResizeEnd={onResizeEnd}
-      >
-        <ResizeCornerIcon sx={{ fontSize: 12 }} />
-      </NodeResizeControl>
     </>
   );
 };

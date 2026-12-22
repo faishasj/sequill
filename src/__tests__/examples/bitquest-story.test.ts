@@ -1,6 +1,7 @@
 /**
  * @jest-environment jsdom
  */
+import { PATH_TYPE } from "@models";
 import { bitquestStory } from "../../examples";
 import { RunState } from "../../lib/engine";
 import { playExport } from "../fixtures/playExport";
@@ -16,7 +17,7 @@ describe("Dungeon of DOOM.EXE", () => {
   it("rolls loot once, empties the chest on a revisit, and lets the goblin hit an armed hero", () => {
     // Rolls: gold 5–20, loot, goblin's swing (hit), armed damage, shuffle, taunt.
     const eng = scriptedEngine(bitquestStory, 0.5, 0.9, 0, 0.99, 0, 0.5);
-    const { state } = playWith(eng, bitquestStory, "take sword", "east", "take", "east", "north", "save", "enter");
+    const { state } = playWith(eng, bitquestStory, "sword", "east", "take", "east", "north", "save", "enter");
     const output = log(state).join("\n");
 
     expect(state.inputMode).toBe("ended");
@@ -35,9 +36,9 @@ describe("Dungeon of DOOM.EXE", () => {
     expect(visits(state, treasureRoom)).toBe(2);
   });
 
-  it("arms a hero who types the command in capitals", () => {
-    const { state } = playWith(scriptedEngine(bitquestStory), bitquestStory, "TAKE SWORD");
-    expect(value(state, "inventory")).toEqual(["sword"]);
+  it("asks for every reply as a choice", () => {
+    const typed = bitquestStory.nodes.filter((n) => n.data.pathType === PATH_TYPE.TEXT && !n.data.isEndNode);
+    expect(typed).toEqual([]);
   });
 
   it("never parries without the sword", () => {
@@ -93,7 +94,7 @@ describe("Dungeon of DOOM.EXE's script on the page", () => {
     expect(hud()).toBe("HP [##########] 10/10");
     expect(document.querySelectorAll("#hud button")).toHaveLength(0);
 
-    play.type("take sword");
+    play.click("TAKE SWORD");
     play.click("EAST");
     play.wait(1000);
     play.click("TAKE IT");
@@ -106,7 +107,7 @@ describe("Dungeon of DOOM.EXE's script on the page", () => {
     expect(hud()).toBe("HP [##########] 10/10");
     expect(document.body.dataset.varInventory).toBe("sword");
 
-    play.type("enter");
+    play.click("ENTER");
     const boss = play.output().at(-1);
     expect(boss).toContain("You stride in without a scratch.");
     expect(boss).toContain("[RANK: UNTOUCHABLE]");

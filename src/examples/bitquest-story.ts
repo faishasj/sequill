@@ -53,9 +53,14 @@ const nodes: Node[] = [
     width: 300,
     height: 424,
     data: {
-      pathType: PATH_TYPE.TEXT,
+      pathType: PATH_TYPE.BUTTON,
       anchor: "entrance",
-      pathOptions: { ignoreCapitalisation: true },
+      pathOptions: {
+        buttons: [
+          { id: "sword", label: "TAKE SWORD" },
+          { id: "proceed", label: "PROCEED" },
+        ],
+      },
       content: {
         children: [
           picture(DUNGEON_ENTRANCE),
@@ -64,7 +69,6 @@ const nodes: Node[] = [
           paragraph("|____________________________|", { bold: true }),
           paragraph("The village well is dry. The dungeon master stole its rain bell, and you have until dawn to bring it back."),
           paragraph("At the entrance, a rusty sword leans against a sign: ALL HEROES ENTER AT OWN RISK."),
-          paragraph("Type TAKE SWORD to arm yourself, or PROCEED to enter."),
         ],
       },
     },
@@ -395,15 +399,15 @@ const nodes: Node[] = [
     height: 324,
     data: {
       name: "Boss door",
-      pathType: PATH_TYPE.TEXT,
+      pathType: PATH_TYPE.BUTTON,
       anchor: "boss-door",
-      pathOptions: { ignoreCapitalisation: true },
+      pathOptions: { buttons: [{ id: "enter", label: "ENTER" }] },
       content: {
         children: [
           picture(DUNGEON_DOOR),
           paragraph("  *** IRON DOOR ***", { bold: true }),
           paragraph("Beyond a heavy iron door, you hear the stolen rain bell. Its keeper laughs: ONE MORE HERO?"),
-          paragraph("Catch your breath, then type ENTER."),
+          paragraph("You catch your breath."),
         ],
       },
     },
@@ -508,8 +512,8 @@ const nodes: Node[] = [
 
 const paths: Path[] = [
   // Main graph
+  { id: "71935099-883c-47f7-b566-e67812f3e3a8", source: "49b65588-e5a9-465e-8b39-68dd07af5526", target: "591643c9-290c-496d-8f34-fa43b7392f4a", data: { conditions: [{ variable: "response", comparator: COMPARATOR.EQUAL_TO, value: "sword" }] } },
   { id: "9949e10a-d19f-4b67-9d01-4bb4f6d18ecd", source: "49b65588-e5a9-465e-8b39-68dd07af5526", target: "64aeac43-624d-4132-ae63-591c8266999a", data: { conditions: [{ variable: "response", comparator: COMPARATOR.EQUAL_TO, value: "proceed" }] } },
-  { id: "71935099-883c-47f7-b566-e67812f3e3a8", source: "49b65588-e5a9-465e-8b39-68dd07af5526", target: "591643c9-290c-496d-8f34-fa43b7392f4a", data: { conditions: [{ variable: "response", comparator: COMPARATOR.EQUAL_TO, value: "take sword" }] } },
   { id: "2356bab2-0508-42bb-a2c0-02f8ded41a47", source: "591643c9-290c-496d-8f34-fa43b7392f4a", target: "64aeac43-624d-4132-ae63-591c8266999a", data: { conditions: [] } },
   { id: "ff1dd8f9-dccf-4466-aee9-db0c0913c89e", source: "64aeac43-624d-4132-ae63-591c8266999a", target: "8251b841-14dd-4160-add2-5f5751e441b5", data: { conditions: [armed()] } },
   { id: "0a71e3a2-33e4-4274-b24a-fd01ce9c2cbc", source: "64aeac43-624d-4132-ae63-591c8266999a", target: "9dbcbc8f-4e01-498e-8250-61ced2514daa", data: { conditions: [unarmed()] } },
@@ -579,9 +583,9 @@ const comments: StoryComment[] = [
     id: "1f70a55a-1223-4a75-9c8a-b9c1fffb9dc9",
     position: { x: 410, y: 0 },
     width: 360,
-    height: 150,
+    height: 115,
     color: COMMENT_COLOR.YELLOW,
-    text: "Text commands\nType TAKE SWORD or PROCEED (capitalisation doesn't matter). Other replies show an error.",
+    text: "Choices\nTAKE SWORD and PROCEED each have their own path. Taking the sword passes through Arm yourself on the way in; PROCEED goes straight to the fork.",
   },
   {
     id: "bd0669b6-7dad-4105-b192-16a95539a6d6",

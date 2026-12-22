@@ -13,7 +13,7 @@ describe("The Last Light", () => {
   it.each(["examine", "study the envelope", "look at the envelope"])(
     "examines the envelope on “%s” and is let into the study",
     (reply) => {
-      const { state, output } = play(reply, "A detective, here about the letter");
+      const { state, output } = play(reply, "pilot");
       expect(output).not.toContain("The wax seal cracks");
       expect(state.variables[suspicion].value).toBe(1);
       expect(output).toContain("The voice seems satisfied.");
@@ -23,7 +23,7 @@ describe("The Last Light", () => {
   it.each(["open", "break the seal", "read the letter", "rip it open"])(
     "opens the letter on “%s”, which raises suspicion and keeps the door shut",
     (reply) => {
-      const { state, output } = play(reply, "A detective, here about the letter");
+      const { state, output } = play(reply, "pilot");
       expect(output).toContain("The wax seal cracks");
       expect(state.variables[suspicion].value).toBe(2);
       expect(output).toContain("The study door does not open.");

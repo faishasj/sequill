@@ -13,7 +13,6 @@ import {
 
 const variables: Variable[] = [
   { id: "531683a5-c3c1-4592-a649-0ae79a382665", name: "accessLevel", type: VARIABLE_TYPE.NUMBER, initialValue: 0 },
-  { id: "f2e5bd90-b43c-48c0-b467-43eda83f6ff1", name: "alias", type: VARIABLE_TYPE.TEXT, initialValue: "" },
   { id: "7d62ab6c-b83f-4cf2-9fb7-0abdd39bf2a8", name: "archive", type: VARIABLE_TYPE.MAP, valueType: VARIABLE_TYPE.NUMBER, initialValue: {} },
   { id: "d053e798-e6e6-4fd9-b89a-9f412d372e79", name: "selection", type: VARIABLE_TYPE.TEXT, initialValue: "" },
 ];
@@ -26,21 +25,15 @@ const nodes: Node[] = [
     height: 150,
     data: {
       name: "Emergency login",
-      pathType: PATH_TYPE.TEXT,
+      pathType: PATH_TYPE.BUTTON,
       content: {
         children: [
           { type: "paragraph", children: [{ text: "NEXUS-7 // EMERGENCY RECOVERY", bold: true }] },
           { type: "paragraph", children: [{ text: "STATION MERIDIAN: ORBIT DECAY DETECTED" }] },
-          { type: "paragraph", children: [{ text: "The last relay can transmit one of two records from the evacuation. Both will burn with the station. Register an operator alias to assume control." }] },
+          { type: "paragraph", children: [{ text: "The last relay can transmit one of two records from the evacuation. Both will burn with the station. Assume control to begin recovery." }] },
         ],
       },
-      onExit: [
-        {
-          actions: [
-            { variable: "f2e5bd90-b43c-48c0-b467-43eda83f6ff1", action: ACTION.SET, value: "{{response}}" },
-          ],
-        },
-      ],
+      pathOptions: { buttons: [{ id: "assume", label: "ASSUME_CONTROL" }] },
     },
   },
   {
@@ -53,7 +46,7 @@ const nodes: Node[] = [
       pathType: PATH_TYPE.BUTTON,
       content: {
         children: [
-          { type: "paragraph", children: [{ text: "OPERATOR: {{alias}}  |  CLEARANCE: {{accessLevel}}", bold: true }] },
+          { type: "paragraph", children: [{ text: "CLEARANCE: {{accessLevel}}", bold: true }] },
           { type: "paragraph", children: [{ text: "ARCHIVE REGISTRY: {{archive}}" }] },
           {
             type: "conditional",
@@ -168,7 +161,7 @@ const nodes: Node[] = [
               { type: "branch", conditions: [], children: [{ type: "paragraph", children: [{ text: "TRANSMISSION ABORTED. Meridian falls below the horizon. Neither archive reaches the rescue relay." }] }] },
             ],
           },
-          { type: "paragraph", children: [{ text: "OPERATOR: {{alias}}  |  COMMANDS: {{turns}}" }] },
+          { type: "paragraph", children: [{ text: "COMMANDS: {{turns}}" }] },
           { type: "paragraph", children: [{ text: "SIGNAL LOST." }] },
         ],
       },
@@ -206,7 +199,7 @@ const nodes: Node[] = [
       portalMembership: "e821c036-7d78-47b0-93ab-2dffb7b0e652",
       content: {
         children: [
-          { type: "paragraph", children: [{ text: "RELAY: one packet accepted. No retries. {{alias}}, select what the rescue teams should receive." }] },
+          { type: "paragraph", children: [{ text: "RELAY: one packet accepted. No retries. Select what the rescue teams should receive." }] },
         ],
       },
       pathOptions: {
@@ -242,7 +235,7 @@ const nodes: Node[] = [
 
 const paths: Path[] = [
   // Main graph
-  { id: "6da9319b-3182-460a-b0fc-cae5170a106a", source: "3a64b38d-e6a2-4c27-9441-f8bec70e5d81", target: "59661178-c59a-404d-98de-3f35010bb7fe", data: { conditions: [] } },
+  { id: "6da9319b-3182-460a-b0fc-cae5170a106a", source: "3a64b38d-e6a2-4c27-9441-f8bec70e5d81", target: "59661178-c59a-404d-98de-3f35010bb7fe", data: { conditions: [{ variable: "response", comparator: COMPARATOR.EQUAL_TO, value: "assume" }] } },
   { id: "76342722-bbff-49c2-b4a8-d9e4ce547856", source: "59661178-c59a-404d-98de-3f35010bb7fe", target: "a0f20ee8-00a9-450f-8e9a-d8aaea71a946", data: { conditions: [{ variable: "response", comparator: COMPARATOR.EQUAL_TO, value: "scan" }] } },
   { id: "330b35cb-8fe2-406d-b389-b1a851ce57dc", source: "59661178-c59a-404d-98de-3f35010bb7fe", target: "99298bd1-b286-4a3f-a2dc-c62c208764b2", data: { conditions: [{ variable: "response", comparator: COMPARATOR.EQUAL_TO, value: "vault" }] } },
   { id: "5d3f5ee8-9220-455b-92c8-a4a130fab6e4", source: "a0f20ee8-00a9-450f-8e9a-d8aaea71a946", target: "59661178-c59a-404d-98de-3f35010bb7fe", data: { conditions: [] } },
@@ -264,7 +257,7 @@ const comments: StoryComment[] = [
     width: 340,
     height: 120,
     color: COMMENT_COLOR.YELLOW,
-    text: "Save the player's reply\nOn exit saves {{response}} (what the player typed) in alias. Use {{alias}} in later text to show their chosen name.",
+    text: "A single choice\nA Choice node with one choice waits for the player before moving on. Auto nodes, such as Read archive registry, move on by themselves.",
   },
   {
     id: "e0499f27-8798-4682-9830-2f7226c4ea1d",

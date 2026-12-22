@@ -77,13 +77,19 @@ const nodes: Node[] = [
     height: 150,
     data: {
       name: "Question at the door",
-      pathType: PATH_TYPE.TEXT,
+      pathType: PATH_TYPE.BUTTON,
       delay: 1500,
       content: {
         children: [
           { type: "paragraph", children: [{ text: "A voice speaks from behind the study door." }] },
           { type: "paragraph", children: [{ text: "“Who dares to read private correspondence?”", italic: true }] },
-          { type: "paragraph", children: [{ text: "You recognise the landlord, Mr. Bell. He sounds frightened, not angry. Tell him your name and why you are here." }] },
+          { type: "paragraph", children: [{ text: "You recognise the landlord, Mr. Bell. He sounds frightened, not angry." }] },
+        ],
+      },
+      pathOptions: {
+        buttons: [
+          { id: "pilot", label: "The harbour pilot hired me" },
+          { id: "mara", label: "I am looking for Mara" },
         ],
       },
       onExit: [
@@ -295,12 +301,8 @@ const paths: Path[] = [
     target: "4e580d91-ee3a-45c5-a598-3c4aa6db89a8",
     data: { conditions: [] },
   },
-  {
-    id: "3c7e5385-a8a2-4df1-8962-a018da72e1be",
-    source: "4e580d91-ee3a-45c5-a598-3c4aa6db89a8",
-    target: "fcbd2102-34e2-42fe-812e-f6dcdd4ec03d",
-    data: { conditions: [] },
-  },
+  { id: "3c7e5385-a8a2-4df1-8962-a018da72e1be", source: "4e580d91-ee3a-45c5-a598-3c4aa6db89a8", target: "fcbd2102-34e2-42fe-812e-f6dcdd4ec03d", data: { conditions: [{ variable: "response", comparator: COMPARATOR.EQUAL_TO, value: "pilot" }] } },
+  { id: "65f6172a-20de-4235-8a59-4e1e1e901580", source: "4e580d91-ee3a-45c5-a598-3c4aa6db89a8", target: "fcbd2102-34e2-42fe-812e-f6dcdd4ec03d", data: { conditions: [{ variable: "response", comparator: COMPARATOR.EQUAL_TO, value: "mara" }] } },
   {
     id: "d4030df7-21d6-429a-8042-84974d52d872",
     source: "fcbd2102-34e2-42fe-812e-f6dcdd4ec03d",

@@ -2,6 +2,7 @@
  * @jest-environment jsdom
  */
 import { ACTION, COMPARATOR, PATH_TYPE } from "@models";
+import { decoded, installAudio, uninstallAudio } from "../fixtures/audio";
 import { memoryStorage, playExport } from "../fixtures/playExport";
 import {
   add,
@@ -15,9 +16,12 @@ import {
   numberVariable,
   paragraph,
   path,
+  playMusic,
+  playSound,
   portalRef,
   responseIs,
   responseMeans,
+  sound,
   story,
   textVariable,
 } from "../fixtures/storyBuilder";
@@ -456,5 +460,48 @@ describe("an exported story", () => {
       play.type("Ada");
       expect(play.current()).toEqual(["Hi Ada. Age?"]);
     });
+  });
+});
+
+describe("an exported story with sounds", () => {
+  afterEach(uninstallAudio);
+
+  const soundStory = story(
+    [node("a", "Rain.", { onEnter: playMusic("rain") }), node("b", "Bang.", { onEnter: playSound("door") })],
+    [path("a", "b")],
+    { sounds: [sound("rain", { volume: 40 }), sound("door")] },
+  );
+
+  it("plays them, and carries the music on without repeating the last sound after a reload", async () => {
+    const storage = memoryStorage();
+    const audio = installAudio();
+    const play = playExport(soundStory, { storage });
+    await decoded();
+    expect(audio.playing()).toEqual(["rain"]);
+    expect(audio.played[0].volume()).toBe(0.4);
+    play.type("in");
+    await decoded();
+    expect(audio.playing()).toEqual(["rain", "door"]);
+
+    const reloaded = installAudio();
+    playExport(soundStory, { storage });
+    await decoded();
+    expect(reloaded.playing()).toEqual(["rain"]);
+  });
+
+  it("remembers the reader's mute, whether or not it remembers progress", async () => {
+    const storage = memoryStorage();
+    const audio = installAudio();
+    const forgetful = { ...soundStory, rememberProgress: false as const };
+    playExport(forgetful, { storage });
+    await decoded();
+    document.getElementById("sound").click();
+    expect(audio.master()).toBe(0);
+
+    const reloaded = installAudio();
+    playExport(forgetful, { storage });
+    await decoded();
+    expect(reloaded.master()).toBe(0);
+    expect(document.getElementById("sound").getAttribute("aria-pressed")).toBe("true");
   });
 });

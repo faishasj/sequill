@@ -104,6 +104,7 @@ const makeState = (
     newStories: {},
     newNodes: DEFAULT_NEW_NODE,
     exportFormat: "html",
+    runMuted: false,
   },
   setUserData: jest.fn(),
   layout: initialLayoutState,

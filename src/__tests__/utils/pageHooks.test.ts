@@ -52,7 +52,7 @@ const taggedText = (id: string, text: string, tags: string[]) =>
 
 describe("page contract", () => {
   beforeEach(() => {
-    document.body.innerHTML = getStoryBodyHtml("Title", "");
+    document.body.innerHTML = getStoryBodyHtml("Title", "", undefined, "Mute");
     window.scrollTo = jest.fn();
   });
 

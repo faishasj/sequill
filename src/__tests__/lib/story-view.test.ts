@@ -541,6 +541,14 @@ describe("createStoryView typewriter", () => {
     expect(onSkip).toHaveBeenCalledTimes(2);
   });
 
+  it("doesn't ask to skip when the sound button is clicked or pressed", () => {
+    const { onSkip } = mount();
+    document.getElementById("restart").insertAdjacentHTML("beforebegin", `<button id="sound"><svg></svg></button>`);
+    document.querySelector("#sound svg").dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    document.getElementById("sound").dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true }));
+    expect(onSkip).not.toHaveBeenCalled();
+  });
+
   it("stops asking to skip once destroyed", () => {
     const { view, onSkip } = mount();
     view.destroy();

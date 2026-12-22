@@ -22,6 +22,7 @@
   "language": "Language",
   "languageHint": "Screen readers and browsers read the story page in this language.",
   "restartButton": "Restart button",
+  "muteButton": "Mute button",
   "errorMessages": "Error messages",
   "errorMessagesHint": "One per line. A reply that matches no path shows one at random.",
   "editScript": "Edit script",

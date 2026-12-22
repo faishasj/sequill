@@ -33,6 +33,8 @@ body[data-state="ended"] #restart {
   margin-top: 20px;
 }
 
+#sound { display: flex; align-items: center; justify-content: center; padding: 0; border: none; background: transparent; cursor: pointer; }
+
 @keyframes sq-blink { 50% { opacity: 0; } }
 @keyframes sq-breathe { 50% { opacity: 0.25; } }
 `.trim();
@@ -179,6 +181,11 @@ a.link[href]:focus-visible { outline: 2px solid #1a1a1a; outline-offset: 2px; }
 
 #restart:hover { background: transparent; color: #1a1a1a; text-decoration-color: currentColor; }
 
+#sound { position: absolute; top: 5px; right: 0; width: 28px; height: 28px; border-radius: 2px; color: #6b6b6b; }
+#sound:hover { background: transparent; color: #1a1a1a; }
+body:not([data-state="ended"]) #sound + #restart { right: 40px; }
+#title:has(~ #sound) { padding-right: 136px; }
+
 a.link { color: #1a1a1a; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 a.link[href]:hover { background: #f5f5f5; }
 a.link:not([href]) { color: inherit; text-decoration: none; cursor: default; }
@@ -309,6 +316,12 @@ body::after {
 
 #restart:hover,
 #restart:focus-visible { background: #ffb000; color: #000000; text-shadow: none; outline: none; }
+
+#sound { position: absolute; top: 0; right: 0; width: 32px; height: 1.3em; color: #b97f00; }
+#sound:hover,
+#sound:focus-visible { background: #ffb000; color: #000000; outline: none; }
+body:not([data-state="ended"]) #sound + #restart { right: 40px; }
+#title:has(~ #sound) { padding-right: calc(7em + 40px); }
 
 #stage { display: flex; flex-direction: column; }
 #output { display: flex; flex-direction: column; }
@@ -487,6 +500,12 @@ html { scrollbar-color: #39404b #0a0c0f; }
 
 #restart:hover { background: #222831; }
 #restart:focus-visible { outline: 2px solid #8fc7ff; outline-offset: 2px; }
+
+#sound { position: absolute; top: 7px; right: 10px; width: 30px; height: 26px; border-radius: 6px; color: #b4bac4; }
+#sound:hover { background: #222831; }
+#sound:focus-visible { outline: 2px solid #8fc7ff; outline-offset: 2px; }
+body:not([data-state="ended"]) #sound + #restart { right: 48px; }
+#title:has(~ #sound) { padding-left: calc(7em + 38px); padding-right: calc(7em + 38px); }
 
 #stage { display: flex; flex-direction: column; padding: 20px 24px 24px; }
 #output { display: flex; flex-direction: column; }
@@ -690,6 +709,11 @@ html { scrollbar-color: ${t.scroll} ${t.page}; }
 
 #restart:hover { background: ${t.hover}; }
 
+#sound { position: fixed; top: 14px; right: var(--gutter); z-index: 11; width: 32px; height: 32px; border-radius: 16px; color: ${t.onBar}; }
+#sound:hover { background: ${t.hover}; }
+body:not([data-state="ended"]) #sound + #restart { right: calc(var(--gutter) + 40px); }
+#title:has(~ #sound) { padding-right: calc(7em + 40px); }
+
 #stage { flex: 1; display: flex; flex-direction: column; padding: 16px 16px 0; }
 
 #output { flex: 1; display: flex; flex-direction: column; gap: 6px; padding-bottom: 16px; }
@@ -781,7 +805,8 @@ body[data-state="choice"] #input { position: static; padding-top: 2px; padding-b
 #buttons button:hover,
 #buttons button:focus-visible { background: ${t.me}; color: ${t.onMe}; outline: none; }
 
-#restart:focus-visible { outline: 2px solid ${t.me}; outline-offset: 2px; }
+#restart:focus-visible,
+#sound:focus-visible { outline: 2px solid ${t.me}; outline-offset: 2px; }
 
 .caret { display: inline-block; width: 2px; height: 1.1em; margin-left: 1px; background: currentColor; vertical-align: text-bottom; }
 
@@ -816,7 +841,7 @@ body[data-state="ended"] #restart:focus-visible { background: ${t.me}; color: ${
 @media (max-width: 520px) {
   html, body { font-size: 16px; }
   #title { height: 52px; line-height: 52px; font-size: 16px; }
-  #restart { top: 10px; }
+  #restart, #sound { top: 10px; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -1010,6 +1035,9 @@ body[data-state="choice"] #input { position: fixed; top: 38%; left: 50%; width: 
   cursor: pointer;
 }
 #restart:hover, #restart:focus-visible { color: #ffffff; outline: none; text-decoration: underline; text-underline-offset: 4px; }
+#sound { position: fixed; left: 50%; bottom: 9px; z-index: 20; width: 28px; height: 28px; margin-left: 10px; color: #a9b4cf; }
+#sound:hover, #sound:focus-visible { background: #1d4f8c; color: #ffffff; outline: none; }
+body:not([data-state="ended"]) #sound + #restart { margin-left: 42px; }
 body[data-state="ended"] #title { display: none; }
 body[data-state="ended"] #restart { margin: 0; padding: 12px 40px; border: 1px solid #8fd0ff; background: #1d4f8c; color: #ffffff; font-size: 15px; }
 
@@ -1121,6 +1149,9 @@ body[data-state="choice"] #input { position: fixed; top: 40%; left: 50%; width: 
   cursor: pointer;
 }
 #restart:hover, #restart:focus-visible { color: #ffffff; outline: none; text-decoration: underline; text-underline-offset: 5px; }
+#sound { position: fixed; right: max(16px, calc(50% - 520px)); bottom: 13px; z-index: 20; width: 32px; height: 32px; border-radius: 50%; color: #f3dde7; }
+#sound:hover, #sound:focus-visible { background: #a0506f; color: #ffffff; outline: none; }
+body:not([data-state="ended"]) #sound + #restart { right: calc(max(16px, 50% - 520px) + 36px); }
 body[data-state="ended"] #restart { right: auto; padding: 12px 40px; background: rgba(255, 250, 252, 0.92); clip-path: polygon(14px 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 14px 100%, 0 50%); color: #3a2a35; text-shadow: none; }
 
 body[data-state="auto"] .node.current > :last-child::after,
@@ -1250,6 +1281,8 @@ a.link[href]:hover, a.link[href]:focus-visible { background: #3a3220; outline: n
 #restart::before { content: "\\21bb"; color: #ffffff; font-size: 18px; line-height: 32px; }
 #restart:hover, #restart:focus-visible { background: #f2c14e; outline: none; }
 #restart:hover::before, #restart:focus-visible::before { color: #15151b; }
+#sound { position: absolute; top: 44px; left: 18px; z-index: 20; width: 32px; height: 32px; border-radius: 50%; background: rgba(16, 18, 25, 0.72); color: #ffffff; }
+#sound:hover, #sound:focus-visible { background: #f2c14e; color: #15151b; outline: none; }
 body[data-state="ended"] #restart { position: absolute; width: auto; height: auto; padding: 14px 40px; border: 3px solid #3a3a46; border-radius: 18px; background: #f2c14e; color: #15151b; font: inherit; font-weight: 900; white-space: nowrap; box-shadow: 0 5px 0 #a8822a; }
 body[data-state="ended"] #restart::before { content: none; }
 
@@ -1261,6 +1294,7 @@ body[data-state="delay"] #output::after { content: "\\2022 \\2022 \\2022"; align
   #content::before, #content::after { content: none; }
   #title { top: 16px; }
   #restart { top: 12px; right: 14px; }
+  #sound { top: 12px; left: 14px; }
   #stage { padding-top: 56px; }
 }
 
@@ -1330,6 +1364,9 @@ a.link[href]:hover, a.link[href]:focus-visible { text-decoration-thickness: 2px;
   cursor: pointer;
 }
 #restart:hover, #restart:focus-visible { color: #ffffff; outline: none; }
+#sound { position: fixed; top: 0; right: 16px; z-index: 20; width: 32px; height: 11vh; color: #8f897c; }
+#sound:hover, #sound:focus-visible { color: #ffffff; outline: none; }
+body:not([data-state="ended"]) #sound + #restart { right: 56px; }
 body[data-state="ended"] #restart { height: auto; padding: 10px 28px; border: 1px solid #f5f2ea; color: #f5f2ea; font-size: 13px; }
 
 body[data-state="delay"] #output::after { content: "\\2014"; color: #8f897c; }
@@ -1496,7 +1533,13 @@ body:has(#output .previousResponse) #blurb { display: none; }
 }
 
 #restart:hover,
-#restart:focus-visible { background: ${t.onStrip}; color: ${t.strip}; outline: none; }
+#restart:focus-visible,
+#sound:hover,
+#sound:focus-visible { background: ${t.onStrip}; color: ${t.strip}; outline: none; }
+
+#sound { position: fixed; top: var(--head-top); right: calc(50% - var(--screen) / 2); z-index: 5; width: 32px; height: var(--strip-h); color: ${t.onStrip}; }
+body:not([data-state="ended"]) #sound + #restart { right: calc(50% - var(--screen) / 2 + 32px); }
+#title:has(~ #sound) { padding-right: calc(9em + 32px); }
 
 /*
  * The text area: everything under the strip, scrolling inside the screen. Its scrollbar sits

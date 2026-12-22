@@ -93,5 +93,6 @@
   "setMapFormat": "set map format",
   "setStoryLanguage": "set story language",
   "setRestartLabel": "set restart button",
+  "setMuteLabel": "set mute button",
   "updateErrorMessages": "update error messages"
 }

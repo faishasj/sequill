@@ -51,6 +51,8 @@ import { TextAlignLeft } from "pixelarticons/react/TextAlignLeft.js";
 import { TextAlignRight } from "pixelarticons/react/TextAlignRight.js";
 import { Trash } from "pixelarticons/react/Trash.js";
 import { Undo } from "pixelarticons/react/Undo.js";
+import { Volume3 } from "pixelarticons/react/Volume3.js";
+import { VolumeX } from "pixelarticons/react/VolumeX.js";
 import { Zap } from "pixelarticons/react/Zap.js";
 
 type PixelGlyph = (props: SVGProps<SVGSVGElement>) => JSX.Element;
@@ -131,6 +133,8 @@ export const AlignLeftIcon = pixelIcon(TextAlignLeft, "AlignLeftIcon");
 export const AlignRightIcon = pixelIcon(TextAlignRight, "AlignRightIcon");
 export const TrashIcon = pixelIcon(Trash, "TrashIcon");
 export const UndoIcon = pixelIcon(Undo, "UndoIcon");
+export const VolumeIcon = pixelIcon(Volume3, "VolumeIcon");
+export const VolumeMutedIcon = pixelIcon(VolumeX, "VolumeMutedIcon");
 export const ZapIcon = pixelIcon(Zap, "ZapIcon");
 
 // Drawn for Sequill: the free pixelarticons set has no equivalent.

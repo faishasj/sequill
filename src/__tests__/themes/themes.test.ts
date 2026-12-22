@@ -8,6 +8,8 @@ describe("built-in themes", () => {
     expect(css).toContain('body[data-state="delay"] #output::after');
     expect(css).toContain('body[data-state="ended"] #output');
     expect(css).toContain('body[data-state="ended"] #restart');
+    expect(css).toMatch(/\n#sound \{ position:/);
+    expect(css).toMatch(/#sound:focus-visible|\nbutton:focus-visible/);
     expect(css).toContain(".caret");
     expect(css).toContain(":focus-visible");
   });

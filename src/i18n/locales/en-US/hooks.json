@@ -21,6 +21,7 @@
     "title": "Story title",
     "blurb": "Story description",
     "restart": "Restart button",
+    "sound": "Mute button, in stories with sounds",
     "output": "Story output so far",
     "input": "Reply area for text and choices",
     "textrow": "Prompt and reply field",

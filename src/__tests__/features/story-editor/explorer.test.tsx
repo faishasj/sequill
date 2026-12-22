@@ -11,10 +11,8 @@ import { useStore } from "@store";
 import { node, portalRef } from "../../fixtures/storyBuilder";
 import { renderWithTheme } from "../../helpers/renderWithTheme";
 
-const LIST = { top: 0, bottom: 100 };
-
 const scrolledTo: string[] = [];
-const offScreen = new Set<string>();
+const rowTops = new Map<string, number>();
 
 beforeAll(() => {
   global.ResizeObserver = class {
@@ -29,8 +27,7 @@ beforeAll(() => {
   };
   jest.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
     const id = (this as HTMLElement).dataset.explorerItem;
-    const { top, bottom } = id && offScreen.has(id) ? { top: 200, bottom: 224 } : LIST;
-    return new DOMRect(0, top, 100, bottom - top);
+    return id ? new DOMRect(0, rowTops.get(id) ?? 0, 100, 24) : new DOMRect(0, 0, 100, 100);
   });
 });
 
@@ -38,7 +35,7 @@ const comment = { ...newComment({ x: 0, y: 0 }), id: "todo", text: "Todo" };
 
 beforeEach(() => {
   scrolledTo.length = 0;
-  offScreen.clear();
+  rowTops.clear();
   act(() =>
     useStore.getState().loadStory({
       ...useStore.getState().story,
@@ -66,12 +63,14 @@ const row = (name: string) => screen.getByRole("button", { name });
 
 const enterPortal = (id: string | null) => act(() => useStore.getState().setActivePortalId(id));
 
+const list = () => screen.getByRole("region", { name: "Portals" }).parentElement as HTMLElement;
+
 const nodeRow = "The Inn PORTAL";
 const portalRow = "The Inn";
 
 describe("following the selection", () => {
   it("scrolls to a node or comment selected elsewhere", () => {
-    offScreen.add("callsInn").add("todo");
+    rowTops.set("callsInn", 200).set("todo", 200);
     select(["callsInn"]);
     expect(scrolledTo).toEqual(["callsInn"]);
     select([], ["todo"]);
@@ -84,14 +83,14 @@ describe("following the selection", () => {
   });
 
   it("stays put when the row was clicked", async () => {
-    offScreen.add("start");
+    rowTops.set("start", 200);
     await userEvent.click(row("Start START"));
     expect(useStore.getState().selectedNodeIds).toEqual(["start"]);
     expect(scrolledTo).toEqual([]);
   });
 
   it("opens the collapsed portal and section holding the node", async () => {
-    offScreen.add("bar");
+    rowTops.set("bar", 200);
     await userEvent.click(row("Collapse The Inn"));
     await userEvent.click(row("▾ Portals 1"));
     act(() => {
@@ -110,55 +109,57 @@ describe("following the selection", () => {
 });
 
 describe("following the open portal", () => {
-  it("scrolls to a portal entered elsewhere, each time it's entered", () => {
-    offScreen.add("inn");
+  it("brings a portal entered elsewhere to the top, even when it's already on screen", () => {
+    rowTops.set("inn", 50);
     enterPortal("inn");
-    expect(scrolledTo).toEqual(["inn"]);
-    enterPortal(null);
-    enterPortal("inn");
-    expect(scrolledTo).toEqual(["inn", "inn"]);
+    expect(list().scrollTop).toBe(50);
   });
 
-  it("stays put when the portal is already on screen", () => {
+  it("brings it to the top again when it's entered again", () => {
+    rowTops.set("inn", 200);
     enterPortal("inn");
-    expect(scrolledTo).toEqual([]);
+    enterPortal(null);
+    list().scrollTop = 0;
+    enterPortal("inn");
+    expect(list().scrollTop).toBe(200);
   });
 
   it("opens a collapsed Portals section, leaving the portal itself collapsed", async () => {
-    offScreen.add("inn");
+    rowTops.set("inn", 200);
     await userEvent.click(row("Collapse The Inn"));
     await userEvent.click(row("▾ Portals 1"));
     enterPortal("inn");
-    expect(scrolledTo).toEqual(["inn"]);
+    expect(list().scrollTop).toBe(200);
     expect(row("Expand The Inn")).toBeInTheDocument();
   });
 
   it("stays put when the portal's row was clicked, then follows it again", async () => {
-    offScreen.add("inn");
+    rowTops.set("inn", 200);
     await userEvent.click(row(portalRow));
     expect(useStore.getState().activePortalId).toBe("inn");
-    expect(scrolledTo).toEqual([]);
+    expect(list().scrollTop).toBe(0);
     enterPortal(null);
     enterPortal("inn");
-    expect(scrolledTo).toEqual(["inn"]);
+    expect(list().scrollTop).toBe(200);
   });
 
   it("stays put when a node inside the portal was clicked", async () => {
-    offScreen.add("inn").add("bar");
+    rowTops.set("inn", 200).set("bar", 200);
     await userEvent.click(row("Bar"));
     expect(useStore.getState()).toMatchObject({ activePortalId: "inn", selectedNodeIds: ["bar"] });
     expect(scrolledTo).toEqual([]);
+    expect(list().scrollTop).toBe(0);
   });
 });
 
 describe("double-clicking a placed portal", () => {
   it("selects it on the first click, then enters it and scrolls to its row", async () => {
-    offScreen.add("inn");
+    rowTops.set("inn", 200);
     await userEvent.click(row(nodeRow));
     expect(useStore.getState()).toMatchObject({ activePortalId: null, selectedNodeIds: ["callsInn"] });
     await userEvent.dblClick(row(nodeRow));
     expect(useStore.getState()).toMatchObject({ activePortalId: "inn", selectedNodeIds: [] });
-    expect(scrolledTo).toEqual(["inn"]);
+    expect(list().scrollTop).toBe(200);
   });
 
   it("does nothing more for a portal that was deleted", async () => {

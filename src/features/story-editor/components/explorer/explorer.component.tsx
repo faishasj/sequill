@@ -54,11 +54,13 @@ const MIN_PANE = 80;
 
 const IS_MAC = isMacPlatform(navigator.platform);
 
-const scrollToItems = (list: HTMLElement | null, ids: string[]): boolean => {
-  if (!list) return false;
-  const items = Array.from(list.querySelectorAll<HTMLElement>("[data-explorer-item]")).filter(
-    (item) => ids.includes(item.dataset.explorerItem ?? ""),
+const findItems = (list: HTMLElement, ids: string[]) =>
+  Array.from(list.querySelectorAll<HTMLElement>("[data-explorer-item]")).filter((item) =>
+    ids.includes(item.dataset.explorerItem ?? ""),
   );
+
+const scrollIntoList = (list: HTMLElement, ids: string[]): boolean => {
+  const items = findItems(list, ids);
   const { top, bottom } = list.getBoundingClientRect();
   const isShown = (item: HTMLElement) => {
     const rect = item.getBoundingClientRect();
@@ -66,6 +68,13 @@ const scrollToItems = (list: HTMLElement | null, ids: string[]): boolean => {
   };
   if (!items.some(isShown)) items[0]?.scrollIntoView({ block: "nearest" });
   return items.length > 0;
+};
+
+const scrollToTop = (list: HTMLElement, id: string): boolean => {
+  const [item] = findItems(list, [id]);
+  if (!item) return false;
+  list.scrollTop += item.getBoundingClientRect().top - list.getBoundingClientRect().top;
+  return true;
 };
 
 export const Explorer: React.FC = () => {
@@ -95,7 +104,7 @@ export const Explorer: React.FC = () => {
     portalId: null,
   });
   const clickedPortalRef = useRef<string | null>(null);
-  const pendingScrollRef = useRef<string[] | null>(null);
+  const pendingScrollRef = useRef<(() => void) | null>(null);
   /** Shift-click anchor; invalidate when the selection changes elsewhere. */
   const anchorRef = useRef<{ id: string; nodes: string[]; comments: string[] } | null>(null);
 
@@ -287,12 +296,13 @@ export const Explorer: React.FC = () => {
   );
 
   useEffect(() => {
-    const ids = pendingScrollRef.current;
+    const scroll = pendingScrollRef.current;
     pendingScrollRef.current = null;
-    if (ids) scrollToItems(listRef.current, ids);
+    scroll?.();
   });
 
   useEffect(() => {
+    const list = listRef.current;
     const shown = shownRef.current;
     const clickedPortal = clickedPortalRef.current;
     const selected = [...selectedNodeIds, ...selectedCommentIds];
@@ -306,8 +316,10 @@ export const Explorer: React.FC = () => {
     const clickedHere = added.length
       ? anchor?.nodes === selectedNodeIds && anchor.comments === selectedCommentIds
       : entered === clickedPortal;
-    const targets = added.length ? added : entered ? [entered] : [];
-    if (!targets.length || clickedHere || scrollToItems(listRef.current, targets)) return;
+    if (!list || clickedHere || (!added.length && !entered)) return;
+    const scroll = () =>
+      entered && !added.length ? scrollToTop(list, entered) : scrollIntoList(list, added);
+    if (scroll()) return;
 
     const sections = !activePortalId
       ? ["main"]
@@ -315,7 +327,7 @@ export const Explorer: React.FC = () => {
         ? ["portals", activePortalId]
         : ["portals"];
     if (sections.every(isOpen)) return;
-    pendingScrollRef.current = targets;
+    pendingScrollRef.current = scroll;
     sections.forEach(open);
     // Only a new selection or portal scrolls: collapsing a section over it must keep it collapsed.
     // eslint-disable-next-line react-hooks/exhaustive-deps

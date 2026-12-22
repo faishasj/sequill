@@ -145,16 +145,19 @@ export const NodeRow: React.FC<{
   depth: 1 | 2;
   selected: boolean;
   onClick: (e: React.MouseEvent) => void;
+  onDoubleClick: () => void;
   onMenu: (position: ContextMenuPosition) => void;
-}> = ({ node, label, depth, selected, onClick, onMenu }) => {
+}> = ({ node, label, depth, selected, onClick, onDoubleClick, onMenu }) => {
   const theme = useTheme();
   const kind = getNodeKind(node);
   const kindColor = theme.palette.tokens[kind.tone];
 
   return (
     <ListItemButton
+      data-explorer-item={node.id}
       selected={selected}
       onClick={onClick}
+      onDoubleClick={onDoubleClick}
       {...rowMenuProps(onMenu)}
       sx={{ height: ROW_HEIGHT, pl: indent(depth), pr: "12px", gap: "8px" }}
     >
@@ -184,6 +187,7 @@ export const CommentRow: React.FC<{
 
   return (
     <ListItemButton
+      data-explorer-item={comment.id}
       selected={selected}
       onClick={onClick}
       {...rowMenuProps(onMenu)}

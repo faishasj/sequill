@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Box, Divider, Menu, MenuItem } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import { AppMenuItem, getAppMenu } from "../../app-menu";
@@ -9,8 +9,15 @@ import { ChevronRightIcon } from "../icons";
 const MAC = isMacPlatform(navigator.platform);
 const GROUPS = getAppMenu("web");
 const SUBMENU_KEY = "submenu";
+const SUBMENU_HOVER_MS = 200;
 
 type ActionItem = Extract<AppMenuItem, { type: "action" }>;
+
+interface Submenu {
+  anchor: HTMLElement;
+  items: AppMenuItem[];
+  byHover: boolean;
+}
 
 export interface AppMenuProps {
   anchorEl: HTMLElement | null;
@@ -20,12 +27,34 @@ export interface AppMenuProps {
 /** Use shared menu definitions; disable actions without listeners. */
 export const AppMenu: React.FC<AppMenuProps> = ({ anchorEl, onClose }) => {
   const { t } = useTranslation();
-  const [submenu, setSubmenu] = useState<{ anchor: HTMLElement; items: AppMenuItem[] } | null>(null);
+  const [submenu, setSubmenu] = useState<Submenu | null>(null);
+  const hoverTimer = useRef<ReturnType<typeof setTimeout>>();
+
+  const cancelHover = useCallback(() => clearTimeout(hoverTimer.current), []);
+
+  const showSubmenu = useCallback(
+    (next: Submenu | null) => {
+      cancelHover();
+      setSubmenu((current) => (current && current.items === next?.items ? current : next));
+    },
+    [cancelHover],
+  );
+
+  const showSubmenuOnHover = useCallback(
+    (next: Submenu | null) => {
+      cancelHover();
+      hoverTimer.current = setTimeout(() => {
+        next?.anchor.focus();
+        showSubmenu(next);
+      }, SUBMENU_HOVER_MS);
+    },
+    [cancelHover, showSubmenu],
+  );
 
   const closeAll = useCallback(() => {
-    setSubmenu(null);
+    showSubmenu(null);
     onClose();
-  }, [onClose]);
+  }, [showSubmenu, onClose]);
 
   const run = useCallback(
     (item: ActionItem) => {
@@ -52,13 +81,16 @@ export const AppMenu: React.FC<AppMenuProps> = ({ anchorEl, onClose }) => {
     return hasMenuListener(item.action as MenuAction);
   };
 
+  useEffect(() => cancelHover, [cancelHover]);
+
   const renderItems = (items: AppMenuItem[], key: string) =>
     items.map((item, index) => {
       const id = `${key}-${index}`;
       if (item.type === "separator") return <Divider key={id} />;
       if (item.type === "role") return null;
       if (item.type === "submenu") {
-        const open = (e: React.SyntheticEvent<HTMLElement>) => setSubmenu({ anchor: e.currentTarget, items: item.items });
+        const open = (e: React.SyntheticEvent<HTMLElement>) =>
+          showSubmenu({ anchor: e.currentTarget, items: item.items, byHover: false });
         return (
           <MenuItem
             key={id}
@@ -66,6 +98,12 @@ export const AppMenu: React.FC<AppMenuProps> = ({ anchorEl, onClose }) => {
             aria-expanded={submenu?.items === item.items}
             onClick={open}
             onKeyDown={(e) => e.key === "ArrowRight" && open(e)}
+            onMouseOver={(e) => {
+              e.stopPropagation();
+              if (submenu?.items === item.items) cancelHover();
+              else showSubmenuOnHover({ anchor: e.currentTarget, items: item.items, byHover: true });
+            }}
+            sx={{ "&[aria-expanded=true]": { backgroundColor: "tokens.hover" } }}
           >
             <Box sx={{ flex: 1 }}>{t(item.label)}</Box>
             <ChevronRightIcon sx={{ fontSize: "12px", ml: "24px" }} />
@@ -96,6 +134,7 @@ export const AppMenu: React.FC<AppMenuProps> = ({ anchorEl, onClose }) => {
         anchorEl={anchorEl}
         open={!!anchorEl}
         onClose={closeAll}
+        MenuListProps={{ onMouseOver: () => showSubmenuOnHover(null), onMouseLeave: cancelHover }}
         anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
         transformOrigin={{ vertical: "top", horizontal: "left" }}
       >
@@ -104,8 +143,13 @@ export const AppMenu: React.FC<AppMenuProps> = ({ anchorEl, onClose }) => {
       <Menu
         anchorEl={submenu?.anchor}
         open={!!submenu}
-        onClose={() => setSubmenu(null)}
-        onKeyDown={(e) => e.key === "ArrowLeft" && setSubmenu(null)}
+        onClose={() => showSubmenu(null)}
+        onKeyDown={(e) => e.key === "ArrowLeft" && showSubmenu(null)}
+        disableAutoFocusItem={submenu?.byHover}
+        hideBackdrop
+        // The modal covers the page, so it must let the pointer reach the menu behind it.
+        sx={{ pointerEvents: "none" }}
+        slotProps={{ paper: { onMouseEnter: cancelHover, sx: { pointerEvents: "auto" } } }}
         anchorOrigin={{ vertical: "top", horizontal: "right" }}
         transformOrigin={{ vertical: "top", horizontal: "left" }}
       >

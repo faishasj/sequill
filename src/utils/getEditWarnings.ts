@@ -1,6 +1,6 @@
 import { NodeData, Path, PATH_TYPE, Story } from "@models";
 import { getContentLinks, getPathsSelecting } from "./getNodeChoices";
-import { getVariableUses } from "./getStoryProblems";
+import { getSoundUses, getVariableUses } from "./getStoryProblems";
 import { t } from "@i18n";
 
 /** Changing Choice to another path type deletes buttons; Auto disables links. Their paths remain. */
@@ -42,4 +42,9 @@ export const getChoiceDeletionWarning = (choiceId: string, outgoing: Path[]): st
 export const getVariableDeletionWarning = (story: Story, variableId: string): string | null => {
   const nodes = getVariableUses(story).get(variableId)?.size ?? 0;
   return nodes ? t("warnings.variableStillUsed", { count: nodes }) : null;
+};
+
+export const getSoundDeletionWarning = (story: Story, soundId: string): string | null => {
+  const nodes = getSoundUses(story).get(soundId)?.size ?? 0;
+  return nodes ? t("warnings.soundStillUsed", { count: nodes }) : null;
 };

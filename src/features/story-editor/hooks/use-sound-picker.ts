@@ -1,0 +1,22 @@
+import { useCallback } from "react";
+import { t } from "@i18n";
+import { Sound } from "@models";
+import { selectSetLayout, useStore } from "@store";
+import { getSoundDuration } from "@utils";
+
+export type PickedSound = Pick<Sound, "file" | "data" | "duration">;
+
+/** Picks a sound file; null when none is picked, or it can't be played, which it reports. */
+export const useSoundPicker = (): (() => Promise<PickedSound | null>) => {
+  const setLayout = useStore(selectSetLayout);
+  return useCallback(async () => {
+    const picked = await window.menuAPI.selectSoundFile();
+    if (!picked) return null;
+    const duration = await getSoundDuration(picked.data);
+    if (duration === null) {
+      setLayout({ errorMessage: t("sounds.cantPlay", { file: picked.name }) });
+      return null;
+    }
+    return { file: picked.name, data: picked.data, duration };
+  }, [setLayout]);
+};

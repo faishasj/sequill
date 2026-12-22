@@ -11,5 +11,7 @@
   "choicePathsBreak_one": "The path that uses this choice will stop working.",
   "choicePathsBreak_other": "The {count} paths that use this choice will stop working.",
   "variableStillUsed_one": "{count} node still uses it. Those references will stop working.",
-  "variableStillUsed_other": "{count} nodes still use it. Those references will stop working."
+  "variableStillUsed_other": "{count} nodes still use it. Those references will stop working.",
+  "soundStillUsed_one": "{count} node still plays it. Those actions will stop working.",
+  "soundStillUsed_other": "{count} nodes still play it. Those actions will stop working."
 }

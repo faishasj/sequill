@@ -3,9 +3,10 @@ import {
   getChoiceDeletionWarning,
   getPathlessWarning,
   getPathTypeWarning,
+  getSoundDeletionWarning,
   getVariableDeletionWarning,
 } from "@utils";
-import { link, linkNode, node, numberVariable, path, responseIs, story } from "../fixtures/storyBuilder";
+import { link, linkNode, node, numberVariable, path, playMusic, playSound, responseIs, sound, story } from "../fixtures/storyBuilder";
 
 const choiceNode = (labels: string[]) =>
   node("a", "Pick one", {
@@ -113,5 +114,18 @@ describe("getVariableDeletionWarning", () => {
   it("needs no confirmation for an unused variable", () => {
     const s = story([node("a", "Hi")], [], { variables: [numberVariable("score")] });
     expect(getVariableDeletionWarning(s, "score")).toBeNull();
+  });
+});
+
+describe("getSoundDeletionWarning", () => {
+  const s = story(
+    [node("a", "Hi", { onEnter: playMusic("rain") }), node("b", "Bye", { onExit: playSound("rain") }), node("c", "End")],
+    [path("a", "b"), path("b", "c")],
+    { sounds: [sound("rain"), sound("door")] },
+  );
+
+  it("counts the nodes playing the sound, and is null for an unused one", () => {
+    expect(getSoundDeletionWarning(s, "rain")).toBe("2 nodes still play it. Those actions will stop working.");
+    expect(getSoundDeletionWarning(s, "door")).toBeNull();
   });
 });

@@ -7,6 +7,7 @@ import {
   getStoryFileName,
   getZipEntries,
 } from "../export-files";
+import { SOUND_EXTENSIONS, toSoundFile } from "../sound-files";
 import { isLanguageSetting, resolveLocale } from "../i18n/locale";
 import { MEANING_MODELS } from "../meaning-models";
 import { isThirdPartyLicenses, LICENSES_FILE } from "../third-party-licenses";
@@ -421,6 +422,12 @@ export const createWebMenuAPI = (): MenuAPI => {
         "image/jpeg,image/png,image/gif,image/webp,image/svg+xml",
       );
       return file ? readAsDataUrl(file) : null;
+    },
+    selectSoundFile: async () => {
+      const file = await pickFile(SOUND_EXTENSIONS.map((extension) => `.${extension}`).join(","));
+      if (!file) return null;
+      const url = await readAsDataUrl(file);
+      return toSoundFile(file.name, url.slice(url.indexOf(",") + 1)) ?? { name: file.name, data: "" };
     },
 
     exportStory: async (files, title, format) => {

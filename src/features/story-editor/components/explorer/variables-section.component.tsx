@@ -170,7 +170,7 @@ export const VariablesSection: React.FC<{
         </RowAction>
       </SectionHeader>
       {sectionOpen && (
-        <List dense disablePadding sx={{ flex: 1, minHeight: 0, overflowY: "auto", pb: "8px" }}>
+        <List dense disablePadding sx={{ pb: "8px" }}>
           <Box sx={{ height: ROW_HEIGHT, display: "flex", alignItems: "center", pl: "10px", gap: "8px", color: "text.secondary" }}>
             <GroupToggle
               open={builtInOpen}

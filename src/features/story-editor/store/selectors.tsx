@@ -125,10 +125,11 @@ export const selectProblemGroups = createSelector(
     selectStartNodeId,
     selectCustomCss,
     selectScript,
+    selectSounds,
     selectLocale,
   ],
-  (nodes, paths, variables, portals, startNodeId, customCss, script) =>
-    getStoryProblems({ nodes, paths, variables, portals, startNodeId, customCss, script }),
+  (nodes, paths, variables, portals, startNodeId, customCss, script, sounds) =>
+    getStoryProblems({ nodes, paths, variables, portals, startNodeId, customCss, script, sounds }),
 );
 
 export const selectProblemCounts = createSelector([selectProblemGroups], countProblems);

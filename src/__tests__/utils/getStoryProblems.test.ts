@@ -23,11 +23,15 @@ import {
   numberVariable,
   paragraph,
   path,
+  playMusic,
+  playSound,
   portalRef,
   prose,
   responseIs,
   responseMeans,
   set,
+  sound,
+  stopMusic,
   story,
   textVariable,
 } from "../fixtures/storyBuilder";
@@ -764,6 +768,55 @@ describe("getStoryProblems", () => {
         script,
       });
       expect(problemsOf(s, "variable:hp")).toEqual(["Never used"]);
+    });
+  });
+
+  describe("sounds", () => {
+    const megabytes = (count: number) => `data:audio/wav;base64,${"A".repeat((count * 4_000_000) / 3)}`;
+
+    it("finds nothing wrong with sounds a node plays, or with stopping the music", () => {
+      const s = story(
+        [node("a", "Hi", { onEnter: playMusic("rain"), onExit: playSound("door") }), { ...end("z"), data: { ...end("z").data, onEnter: stopMusic() } }],
+        [path("a", "z")],
+        { sounds: [sound("rain"), sound("door")] },
+      );
+      expect(getStoryProblems(s)).toEqual([]);
+    });
+
+    it("reports actions with no sound or a deleted one, instead of the variable they don't have", () => {
+      const s = story([node("a", "Hi", { onEnter: playMusic(undefined), onExit: playSound("gone") }), end("z")], [path("a", "z")]);
+      expect(problemsOf(s, "node:a")).toEqual(["On exit action uses a deleted sound", "On enter action has no sound"]);
+    });
+
+    it("warns about a one-off sound on entering the start node only", () => {
+      const s = story(
+        [node("a", "Hi", { onEnter: playSound("door") }), node("b", "In", { onEnter: playSound("door") }), end("z")],
+        [path("a", "b"), path("b", "z")],
+        { sounds: [sound("door")] },
+      );
+      expect(problemsOf(s, "node:a")).toEqual([
+        "On enter sound may not play: browsers hold sounds until the reader first clicks or types",
+      ]);
+      expect(problemsOf(s, "node:b")).toEqual([]);
+    });
+
+    it("reports sounds nothing plays, counting names the script writes", () => {
+      const s = story([node("a", "Hi"), end("z")], [path("a", "z")], {
+        sounds: [sound("rain"), sound("door")],
+        script: "sequill.on('render', () => sequill.play('door'));",
+      });
+      expect(getStoryProblems(s)).toEqual([
+        { key: "sound:rain", subject: { kind: "sound", soundId: "rain" }, problems: [{ severity: "warning", message: "Never used" }] },
+      ]);
+    });
+
+    it("warns about large files and a large total", () => {
+      const nodes = [node("a", "Hi", { onEnter: playMusic("rain") }), end("z")];
+      const large = story(nodes, [path("a", "z")], { sounds: [sound("rain", { data: megabytes(6) })] });
+      expect(problemsOf(large, "sound:rain")).toEqual(["Large file (6 MB): slows down saving"]);
+      expect(problemsOf(large, "story")).toEqual([]);
+      const many = { ...large, sounds: [1, 2, 3, 4, 5].map((n) => sound(`s${n}`, { data: megabytes(4.5) })) };
+      expect(problemsOf(many, "story")).toEqual(["Sounds total 23 MB: slows down saving"]);
     });
   });
 

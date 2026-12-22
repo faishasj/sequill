@@ -33,6 +33,7 @@ import { SPLASH_MS } from "./splash";
 import { TITLE_BAR_HEIGHT } from "./window-chrome";
 import { describeReadError, describeWriteError, writeFileAtomic, writeFileAtomicSync } from "./file-io";
 import { ExportFiles, ExportFormat, getExportFileName, getSuggestedFileName, getZipEntries } from "./export-files";
+import { SOUND_EXTENSIONS, SoundFile, toSoundFile } from "./sound-files";
 import { MEANING_MODELS } from "./meaning-models";
 import { getDocsUrl, isDocsPage } from "./docs-links";
 import { APP_LINKS, isAppLink } from "./app-links";
@@ -834,6 +835,24 @@ handleIpc("select-image-file", async () => {
     return `data:${mimeMap[ext] ?? "image/png"};base64,${buffer.toString("base64")}`;
   } catch (error) {
     console.error("Error selecting image file:", error);
+    return null;
+  }
+});
+
+handleIpc("select-sound-file", async (): Promise<SoundFile | null> => {
+  try {
+    const result = await dialog.showOpenDialog({
+      properties: ["openFile"],
+      defaultPath: dialogPath(),
+      filters: [{ name: t("files.soundFiles"), extensions: SOUND_EXTENSIONS }],
+    });
+    if (result.canceled || !result.filePaths.length) return null;
+    const filePath = result.filePaths[0];
+    rememberDialogFolder(filePath);
+    const buffer = await fs.promises.readFile(filePath);
+    return toSoundFile(path.basename(filePath), buffer.toString("base64"));
+  } catch (error) {
+    console.error("Error selecting sound file:", error);
     return null;
   }
 });

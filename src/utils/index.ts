@@ -23,6 +23,7 @@ export * from "./getCanvasDeletion";
 export * from "./getVariableLabel";
 export * from "./getActionVariables";
 export * from "./variableDraft";
+export * from "./sounds";
 export * from "./moveItem";
 export * from "./getPortalOptions";
 export * from "./arrangeNodes";

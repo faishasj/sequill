@@ -47,6 +47,7 @@ import {
 } from "./explorer-rows.component";
 import { PortalEntry, PortalsSection } from "./portals-section.component";
 import { RenameTagDialog } from "./rename-tag-dialog.component";
+import { SoundsSection } from "./sounds-section.component";
 import { VariablesSection } from "./variables-section.component";
 
 const MIN_PANE = 80;
@@ -98,7 +99,7 @@ export const Explorer: React.FC = () => {
       return next;
     });
   }, []);
-  const resizeVariables = useCallback(
+  const resizeDefinitions = useCallback(
     (height: number) => {
       if (bodyHeight > 0) setLayout({ variablesFraction: height / bodyHeight });
     },
@@ -255,7 +256,7 @@ export const Explorer: React.FC = () => {
     return () => observer.disconnect();
   }, []);
 
-  const variablesOpen = isOpen("variables");
+  const paneOpen = isOpen("variables") || isOpen("sounds");
   const mainOpen = isOpen("main");
 
   return (
@@ -393,30 +394,42 @@ export const Explorer: React.FC = () => {
             onCommentMenu={onCommentMenu}
           />
         </Box>
-        {variablesOpen && (
+        {paneOpen && (
           <ResizeHandle
             orientation="horizontal"
-            label={t("explorer.resizeVariables")}
+            label={t("explorer.resizeDefinitions")}
             size={variablesFraction * bodyHeight}
-            onResize={resizeVariables}
+            onResize={resizeDefinitions}
             min={MIN_PANE}
             max={Math.max(MIN_PANE, bodyHeight - MIN_PANE)}
             invert
           />
         )}
         <Box
-          component="section"
-          aria-label={t("explorer.variables")}
           sx={{
-            flex: variablesOpen ? `0 0 ${variablesFraction * 100}%` : "0 0 auto",
+            flex: paneOpen ? `0 0 ${variablesFraction * 100}%` : "0 0 auto",
             minHeight: 0,
-            display: "flex",
-            flexDirection: "column",
-            borderTop: variablesOpen ? 0 : "1px solid",
+            overflowY: "auto",
+            borderTop: paneOpen ? 0 : "1px solid",
             borderColor: "divider",
+            "& > section > :first-of-type": {
+              position: "sticky",
+              top: 0,
+              zIndex: 1,
+              backgroundColor: "background.paper",
+            },
           }}
         >
-          <VariablesSection isOpen={isOpen} toggle={toggle} open={open} />
+          <Box component="section" aria-label={t("explorer.variables")}>
+            <VariablesSection isOpen={isOpen} toggle={toggle} open={open} />
+          </Box>
+          <Box
+            component="section"
+            aria-label={t("sounds.sounds")}
+            sx={{ borderTop: "1px solid", borderColor: "divider" }}
+          >
+            <SoundsSection isOpen={isOpen} toggle={toggle} open={open} />
+          </Box>
         </Box>
       </Box>
       {menu}

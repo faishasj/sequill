@@ -53,7 +53,9 @@ export const PortalsSection: React.FC<{
   isOpen: (key: string) => boolean;
   toggle: (key: string) => void;
   open: (key: string) => void;
+  onPortalClick: (portalId: string) => void;
   onNodeClick: (e: React.MouseEvent, node: Node) => void;
+  onNodeDoubleClick: (node: Node) => void;
   onNodeMenu: (node: Node, position: ContextMenuPosition) => void;
   onCommentClick: (e: React.MouseEvent, comment: StoryComment) => void;
   onCommentMenu: (comment: StoryComment, position: ContextMenuPosition) => void;
@@ -64,7 +66,9 @@ export const PortalsSection: React.FC<{
   isOpen,
   toggle,
   open,
+  onPortalClick,
   onNodeClick,
+  onNodeDoubleClick,
   onNodeMenu,
   onCommentClick,
   onCommentMenu,
@@ -169,7 +173,8 @@ export const PortalsSection: React.FC<{
                           label={t(expanded ? "explorer.collapse" : "explorer.expand", { name: portal.name })}
                         />
                         <ListItemButton
-                          onClick={() => setActivePortalId(portal.id)}
+                          data-explorer-item={portal.id}
+                          onClick={() => onPortalClick(portal.id)}
                           aria-current={active ? "location" : undefined}
                           sx={{
                             flex: 1,
@@ -212,6 +217,7 @@ export const PortalsSection: React.FC<{
                             depth={2}
                             selected={selectedNodeIds.includes(node.id)}
                             onClick={(e) => onNodeClick(e, node)}
+                            onDoubleClick={() => onNodeDoubleClick(node)}
                             onMenu={(position) => onNodeMenu(node, position)}
                           />
                         ))}

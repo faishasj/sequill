@@ -32,13 +32,14 @@ import {
 } from "@features/story-editor/store/selectors";
 import {
   doRenameTag,
+  doSetActivePortalId,
   doSetSelection,
   doToggleCommentSelection,
   doToggleNodeSelection,
 } from "@features/story-editor/store/actions";
 import { useCommentMenu } from "../../hooks/use-comment-menu";
 import { useNodeMenu } from "../../hooks/use-node-menu";
-import { useRevealComment, useRevealNode } from "../../hooks/use-reveal-node";
+import { useEnterPortal, useRevealComment, useRevealNode } from "../../hooks/use-reveal-node";
 import {
   CommentRow,
   EmptyRow,
@@ -53,6 +54,29 @@ const MIN_PANE = 80;
 
 const IS_MAC = isMacPlatform(navigator.platform);
 
+const findItems = (list: HTMLElement, ids: string[]) =>
+  Array.from(list.querySelectorAll<HTMLElement>("[data-explorer-item]")).filter((item) =>
+    ids.includes(item.dataset.explorerItem ?? ""),
+  );
+
+const scrollIntoList = (list: HTMLElement, ids: string[]): boolean => {
+  const items = findItems(list, ids);
+  const { top, bottom } = list.getBoundingClientRect();
+  const isShown = (item: HTMLElement) => {
+    const rect = item.getBoundingClientRect();
+    return rect.top >= top && rect.bottom <= bottom;
+  };
+  if (!items.some(isShown)) items[0]?.scrollIntoView({ block: "nearest" });
+  return items.length > 0;
+};
+
+const scrollToTop = (list: HTMLElement, id: string): boolean => {
+  const [item] = findItems(list, [id]);
+  if (!item) return false;
+  list.scrollTop += item.getBoundingClientRect().top - list.getBoundingClientRect().top;
+  return true;
+};
+
 export const Explorer: React.FC = () => {
   const { t } = useTranslation();
   const groups = useStore(selectExplorerGroups);
@@ -66,12 +90,21 @@ export const Explorer: React.FC = () => {
   const toggleNodeSelection = useStore(doToggleNodeSelection);
   const toggleCommentSelection = useStore(doToggleCommentSelection);
   const renameTag = useStore(doRenameTag);
+  const setActivePortalId = useStore(doSetActivePortalId);
+  const enterPortal = useEnterPortal();
   const revealNode = useRevealNode();
   const revealComment = useRevealComment();
   const { selectForMenu, getSelectionMenu, getNodeMenu, confirmDialog } = useNodeMenu();
   const { selectCommentForMenu, getCommentMenu } = useCommentMenu();
   const { open: openMenu, element: menu } = useRowMenu();
   const bodyRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const shownRef = useRef<{ selected: string[]; portalId: string | null }>({
+    selected: [],
+    portalId: null,
+  });
+  const clickedPortalRef = useRef<string | null>(null);
+  const pendingScrollRef = useRef<(() => void) | null>(null);
   /** Shift-click anchor; invalidate when the selection changes elsewhere. */
   const anchorRef = useRef<{ id: string; nodes: string[]; comments: string[] } | null>(null);
 
@@ -198,6 +231,21 @@ export const Explorer: React.FC = () => {
     [onRowClick, toggleNodeSelection, revealNode],
   );
 
+  const onNodeDoubleClick = useCallback(
+    ({ data: { isPortalRef, portalId } }: Node) => {
+      if (isPortalRef && portalId && portals.some((p) => p.id === portalId)) enterPortal(portalId);
+    },
+    [portals, enterPortal],
+  );
+
+  const onPortalClick = useCallback(
+    (portalId: string) => {
+      clickedPortalRef.current = portalId;
+      setActivePortalId(portalId);
+    },
+    [setActivePortalId],
+  );
+
   const onCommentClick = useCallback(
     (e: React.MouseEvent, comment: StoryComment) =>
       onRowClick(e, comment.id, comment.portalMembership, toggleCommentSelection, () =>
@@ -246,6 +294,44 @@ export const Explorer: React.FC = () => {
     },
     [selectCommentForMenu, getSelectionMenu, getCommentMenu, openMenu, revealComment, t],
   );
+
+  useEffect(() => {
+    const scroll = pendingScrollRef.current;
+    pendingScrollRef.current = null;
+    scroll?.();
+  });
+
+  useEffect(() => {
+    const list = listRef.current;
+    const shown = shownRef.current;
+    const clickedPortal = clickedPortalRef.current;
+    const selected = [...selectedNodeIds, ...selectedCommentIds];
+    shownRef.current = { selected, portalId: activePortalId };
+    clickedPortalRef.current = null;
+
+    const added = selected.filter((id) => !shown.selected.includes(id));
+    const entered =
+      activePortalId && activePortalId !== shown.portalId ? activePortalId : null;
+    const anchor = anchorRef.current;
+    const clickedHere = added.length
+      ? anchor?.nodes === selectedNodeIds && anchor.comments === selectedCommentIds
+      : entered === clickedPortal;
+    if (!list || clickedHere || (!added.length && !entered)) return;
+    const scroll = () =>
+      entered && !added.length ? scrollToTop(list, entered) : scrollIntoList(list, added);
+    if (scroll()) return;
+
+    const sections = !activePortalId
+      ? ["main"]
+      : added.length
+        ? ["portals", activePortalId]
+        : ["portals"];
+    if (sections.every(isOpen)) return;
+    pendingScrollRef.current = scroll;
+    sections.forEach(open);
+    // Only a new selection or portal scrolls: collapsing a section over it must keep it collapsed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedNodeIds, selectedCommentIds, activePortalId]);
 
   useEffect(() => {
     const body = bodyRef.current;
@@ -348,7 +434,7 @@ export const Explorer: React.FC = () => {
         )}
       </Box>
       <Box ref={bodyRef} sx={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
-        <Box sx={{ flex: 1, minHeight: `${MIN_PANE}px`, overflowY: "auto", pb: "8px" }}>
+        <Box ref={listRef} sx={{ flex: 1, minHeight: `${MIN_PANE}px`, overflowY: "auto", pb: "8px" }}>
           <Box component="section" aria-label={t("explorer.mainGraph")}>
             <SectionHeader title={t("explorer.mainGraph")} open={mainOpen} onToggle={() => toggle("main")} />
             {mainOpen && (
@@ -361,6 +447,7 @@ export const Explorer: React.FC = () => {
                     depth={1}
                     selected={selectedNodeIds.includes(node.id)}
                     onClick={(e) => onNodeClick(e, node)}
+                    onDoubleClick={() => onNodeDoubleClick(node)}
                     onMenu={(position) => onNodeMenu(node, position)}
                   />
                 ))}
@@ -387,7 +474,9 @@ export const Explorer: React.FC = () => {
             isOpen={isOpen}
             toggle={toggle}
             open={open}
+            onPortalClick={onPortalClick}
             onNodeClick={onNodeClick}
+            onNodeDoubleClick={onNodeDoubleClick}
             onNodeMenu={onNodeMenu}
             onCommentClick={onCommentClick}
             onCommentMenu={onCommentMenu}

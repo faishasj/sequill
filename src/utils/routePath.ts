@@ -1,4 +1,4 @@
-import { NodeButton, NodeData, Path, PATH_TYPE } from "@models";
+import { Node, NodeButton, NodeData, Path, PATH_TYPE } from "@models";
 import { getContentLinks, getNodeChoices } from "./getNodeChoices";
 import { isContentless, isPathless } from "./nodeRoles";
 
@@ -30,6 +30,29 @@ export const getFixedNodeHeight = (data: NodeData): number | undefined =>
 /** Full frame height; a node's stored `height` covers the title strip and body, and the footer adds to it. */
 export const getNodeFrameHeight = (height: number, rowCount: number) =>
   Math.max(height, getNodeMinHeight(0)) + getNodeFooterHeight(rowCount);
+
+interface NodeFrame {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export const getNodeResizeUpdate = (
+  data: NodeData,
+  rowCount: number,
+  from: NodeFrame,
+  to: NodeFrame,
+): Pick<Node, "position" | "width" | "height"> | null => {
+  if (from.width === to.width && from.height === to.height) return null;
+  return {
+    position: { x: to.x, y: to.y },
+    width: to.width,
+    ...(getFixedNodeHeight(data) === undefined && {
+      height: to.height - getNodeFooterHeight(rowCount),
+    }),
+  };
+};
 
 /** Unwired choice/link rows above paths. */
 export const getUnwiredButtons = (

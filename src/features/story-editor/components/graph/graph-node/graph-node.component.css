@@ -16,6 +16,7 @@
    GraphEditor sets --canvas-zoom. */
 .react-flow {
   --hit-min: max(24px, calc(24px / var(--canvas-zoom, 1)));
+  --resize-outset: max(6px, calc(6px / var(--canvas-zoom, 1)));
 }
 
 /* Hover/selection handle for a new path. */
@@ -35,6 +36,7 @@
   white-space: nowrap;
   cursor: crosshair;
   visibility: hidden;
+  z-index: 1;
 }
 
 /* Extends downward only, clear of the last row's port. */
@@ -69,56 +71,71 @@
   background: var(--sq-edge-selected);
 }
 
-/* Override xyflow's top-right handle; keep the hit area active even when its glyph is hidden. */
-.graphNode__resize.react-flow__resize-control.handle.top.right {
-  top: 0;
-  left: auto;
-  right: 0;
-  width: 22px;
-  height: 22px;
-  box-sizing: border-box;
-  padding-right: 3px;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
+/* Ports and the new-path tab sit above these strips (z-index 1), so starting a path always wins. */
+.graphNode__resizeEdge.react-flow__resize-control.handle {
+  --strip: calc(var(--resize-outset) + 4px);
+  width: auto;
+  height: auto;
   border: 0;
   border-radius: 0;
   background: transparent;
-  color: var(--sq-text-muted);
   transform: none;
 }
 
-/* Extends up and right, out past the corner, so it doesn't take over the title strip. */
-.graphNode__resize.react-flow__resize-control.handle.top.right::before {
+.graphNode__resizeEdge.react-flow__resize-control.handle.top {
+  inset: calc(-1 * var(--resize-outset)) 0 auto;
+  height: var(--strip);
+}
+
+.graphNode__resizeEdge.react-flow__resize-control.handle.bottom {
+  inset: auto 0 calc(-1 * var(--resize-outset));
+  height: var(--strip);
+}
+
+.graphNode__resizeEdge.react-flow__resize-control.handle.left {
+  inset: 0 auto 0 calc(-1 * var(--resize-outset));
+  width: var(--strip);
+}
+
+.graphNode__resizeEdge.react-flow__resize-control.handle.right {
+  inset: 0 calc(-1 * var(--resize-outset)) 0 auto;
+  width: var(--strip);
+}
+
+.graphNode__resizeEdge.react-flow__resize-control.handle.top.left {
+  inset: calc(-1 * var(--resize-outset)) auto auto calc(-1 * var(--resize-outset));
+  width: calc(var(--resize-outset) + 8px);
+  height: calc(var(--resize-outset) + 8px);
+}
+
+.graphNode__resizeEdge.react-flow__resize-control.handle.top.right {
+  inset: calc(-1 * var(--resize-outset)) calc(-1 * var(--resize-outset)) auto auto;
+  width: calc(var(--resize-outset) + 8px);
+  height: calc(var(--resize-outset) + 8px);
+}
+
+.graphNode__resizeEdge.react-flow__resize-control.handle.bottom.left {
+  inset: auto auto calc(-1 * var(--resize-outset)) calc(-1 * var(--resize-outset));
+  width: calc(var(--resize-outset) + 8px);
+  height: calc(var(--resize-outset) + 8px);
+}
+
+/* Stops at the bottom border, clear of the new-path tab and its port. */
+.graphNode__resizeEdge.react-flow__resize-control.handle.bottom.right {
+  inset: auto calc(-1 * var(--resize-outset)) 0 auto;
+  width: calc(var(--resize-outset) + 8px);
+  height: 8px;
+}
+
+/* Holds the resize cursor when the pointer outruns the frame, such as at its minimum size. */
+.graphNode__resizeEdge.react-flow__resize-control:active {
+  z-index: 3;
+}
+
+.graphNode__resizeEdge.react-flow__resize-control:active::after {
   content: "";
   position: absolute;
-  left: 0;
-  bottom: 0;
-  width: max(100%, var(--hit-min));
-  height: max(100%, var(--hit-min));
-}
-
-.graphNode__resize--widthOnly.react-flow__resize-control.handle.top.right {
-  cursor: ew-resize;
-}
-
-.graphNode__resize svg {
-  visibility: hidden;
-}
-
-.react-flow__node:hover .graphNode__resize svg,
-.react-flow__node.selected .graphNode__resize svg {
-  visibility: visible;
-}
-
-/* Clears the grip's glyph (12px + 3px inset) while it shows; out-ranks the strip's sx padding. */
-.react-flow__node:hover .graphNode__title,
-.react-flow__node.selected .graphNode__title {
-  padding-right: 18px;
-}
-
-.graphNode__resize.react-flow__resize-control.handle.top.right:hover {
-  color: var(--sq-accent-text);
+  inset: calc(-100vmax / var(--canvas-zoom, 1));
 }
 
 .graphNode__row {
@@ -155,6 +172,7 @@
   transform: translateY(-50%);
   background: var(--sq-panel);
   cursor: crosshair;
+  z-index: 1;
 }
 
 /* One row tall so neighbouring ports never compete; widens with zoom-out. */

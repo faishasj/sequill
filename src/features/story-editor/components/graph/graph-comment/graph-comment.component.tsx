@@ -141,7 +141,7 @@ export const GraphComment: React.FC<NodeProps<CommentNode>> = ({
         <>
           <NodeResizeControl
             position="top-right"
-            className="graphNode__resize"
+            className="graphComment__resize"
             minWidth={MIN_COMMENT_SIZE.width}
             minHeight={MIN_COMMENT_SIZE.height}
             onResizeEnd={onResizeEnd}

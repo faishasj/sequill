@@ -1,17 +1,19 @@
 import { Trans, useTranslation } from "react-i18next";
 import { messageRecord } from "@i18n";
 import {
+  ControlPosition,
   Handle,
   NodeResizeControl,
   Position,
   NodeProps,
+  ResizeParams,
   useConnection,
   useStore as useFlowStore,
   useUpdateNodeInternals,
 } from "@xyflow/react";
 import { Box, IconButton, Typography, useTheme } from "@mui/material";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { CustomElement, Node, Path, PATH_TYPE } from "@models";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CustomElement, NEW_NODE_SIZE_LIMITS, Node, Path, PATH_TYPE } from "@models";
 import {
   ActionRow,
   buttonHandleId,
@@ -20,9 +22,9 @@ import {
   getActionRows,
   PathLabelPart,
   getFixedNodeHeight,
-  getNodeFooterHeight,
   getNodeKind,
   getNodeMinHeight,
+  getNodeResizeUpdate,
   getPathChances,
   getPathLabel,
   getUnwiredButtons,
@@ -44,12 +46,25 @@ import {
   selectVariables,
   doUpdateNode,
 } from "@features/story-editor/store";
-import { ChevronLeftIcon, ChevronRightIcon, NodeKindIcon, ResizeCornerIcon } from "@ui";
+import { ChevronLeftIcon, ChevronRightIcon, NodeKindIcon } from "@ui";
 import "./graph-node.component.css";
 
 /** Drawn outside the frame by a negative margin, so selecting a node never moves its contents. */
 const SELECTED_BORDER_WIDTH = 3;
 const SELECTED_RING = SELECTED_BORDER_WIDTH - NODE_BORDER_WIDTH;
+
+/** Corners come last so they sit over the ends of the sides. */
+const RESIZE_EDGES: ControlPosition[] = [
+  "top",
+  "right",
+  "bottom",
+  "left",
+  "top-left",
+  "top-right",
+  "bottom-left",
+  "bottom-right",
+];
+const WIDTH_RESIZE_EDGES: ControlPosition[] = ["left", "right"];
 
 const PATH_TYPE_TAG: Partial<Record<PATH_TYPE, string>> = messageRecord({
   [PATH_TYPE.TEXT]: "nodes.kinds.TEXT",
@@ -148,25 +163,20 @@ export const GraphNode: React.FC<NodeProps<Node>> = ({
   const portRowCount = unwiredButtons.length + outgoing.length;
   const rowCount = actionRows.length + portRowCount;
   const isFixedHeight = getFixedNodeHeight(data) !== undefined;
+  const minHeight = Math.max(NEW_NODE_SIZE_LIMITS.height.min, getNodeMinHeight(rowCount));
+
+  const resizeStartRef = useRef<ResizeParams | null>(null);
+  const onResizeStart = useCallback((_: unknown, params: ResizeParams) => {
+    resizeStartRef.current = params;
+  }, []);
 
   const onResizeEnd = useCallback(
-    (
-      _: unknown,
-      params: { x: number; y: number; width: number; height: number },
-    ) => {
-      updateNode(
-        id,
-        {
-          position: { x: params.x, y: params.y },
-          width: params.width,
-          ...(!isFixedHeight && {
-            height: params.height - getNodeFooterHeight(rowCount),
-          }),
-        },
-        translate("undo.resizeNode"),
-      );
+    (_: unknown, params: ResizeParams) => {
+      const start = resizeStartRef.current;
+      const update = start && getNodeResizeUpdate(data, rowCount, start, params);
+      if (update) updateNode(id, update, translate("undo.resizeNode"));
     },
-    [id, isFixedHeight, rowCount, updateNode, translate],
+    [id, data, rowCount, updateNode, translate],
   );
 
   const portBorder = (color: string) => `1px solid ${color}`;
@@ -473,17 +483,18 @@ export const GraphNode: React.FC<NodeProps<Node>> = ({
           </Handle>
         )}
       </Box>
-      <NodeResizeControl
-        position="top-right"
-        className={`graphNode__resize${isFixedHeight ? " graphNode__resize--widthOnly" : ""}`}
-        minWidth={100}
-        // xyflow 12.3 has no width-only corner control; equal bounds pin the height.
-        minHeight={isFixedHeight ? height : Math.max(60, getNodeMinHeight(rowCount))}
-        maxHeight={isFixedHeight ? height : undefined}
-        onResizeEnd={onResizeEnd}
-      >
-        <ResizeCornerIcon sx={{ fontSize: 12 }} />
-      </NodeResizeControl>
+      {(isFixedHeight ? WIDTH_RESIZE_EDGES : RESIZE_EDGES).map((position) => (
+        <NodeResizeControl
+          key={position}
+          position={position}
+          className="graphNode__resizeEdge"
+          // xyflow applies both bounds whichever side is dragged, so a side passes only its own.
+          minWidth={position === "top" || position === "bottom" ? 0 : NEW_NODE_SIZE_LIMITS.width.min}
+          minHeight={position === "left" || position === "right" ? 0 : minHeight}
+          onResizeStart={onResizeStart}
+          onResizeEnd={onResizeEnd}
+        />
+      ))}
     </>
   );
 };

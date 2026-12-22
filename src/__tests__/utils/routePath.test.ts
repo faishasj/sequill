@@ -17,6 +17,7 @@ import {
   getFixedNodeHeight,
   getNodeFrameHeight,
   getNodeMinHeight,
+  getNodeResizeUpdate,
   getNodeRowCount,
   getPortOffsetY,
   getEntrySide,
@@ -75,6 +76,34 @@ describe("getFixedNodeHeight", () => {
   it("is undefined for a node whose body resizes", () => {
     expect(getFixedNodeHeight(newNode().data)).toBeUndefined();
     expect(getFixedNodeHeight(buttonNode("a"))).toBeUndefined();
+  });
+});
+
+describe("getNodeResizeUpdate", () => {
+  const from = { x: 100, y: 50, width: 200, height: 150 };
+
+  it("is null when the size hasn't changed", () => {
+    expect(getNodeResizeUpdate(newNode().data, 0, from, { ...from })).toBeNull();
+  });
+
+  it("moves the node when its top or left edge moves", () => {
+    const to = { x: 80, y: 30, width: 240, height: 170 };
+    expect(getNodeResizeUpdate(newNode().data, 0, from, to)).toEqual({
+      position: { x: 80, y: 30 },
+      width: 240,
+      height: 170,
+    });
+  });
+
+  it("stores the height without the footer, so a width-only resize keeps it", () => {
+    const frame = { ...from, height: getNodeFrameHeight(150, 2) };
+    const update = getNodeResizeUpdate(newNode().data, 2, frame, { ...frame, width: 260 });
+    expect(update).toMatchObject({ width: 260, height: 150 });
+  });
+
+  it.each([newForkNode(), newPortalRefNode("p")])("leaves a fixed height out", ({ data }) => {
+    const update = getNodeResizeUpdate(data, 1, from, { ...from, width: 260 });
+    expect(update).toEqual({ position: { x: 100, y: 50 }, width: 260 });
   });
 });
 

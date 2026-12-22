@@ -94,6 +94,14 @@ describe("TextValueField", () => {
     await user.click(field());
     expect(screen.queryByRole("textbox", { name: "Text value" })).not.toBeInTheDocument();
   });
+
+  it("shows the text cursor unless disabled", () => {
+    const { unmount } = renderWithTheme(<TextValueField value="" onChange={jest.fn()} />);
+    expect(field()).toHaveStyle({ cursor: "text" });
+    unmount();
+    renderWithTheme(<TextValueField value="" disabled onChange={jest.fn()} />);
+    expect(field()).toHaveStyle({ cursor: "default" });
+  });
 });
 
 describe("ValueSelect — multiline", () => {

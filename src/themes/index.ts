@@ -161,6 +161,8 @@ button:hover { background: #f5f5f5; }
 button:focus-visible,
 a.link[href]:focus-visible { outline: 2px solid #1a1a1a; outline-offset: 2px; }
 
+#buttons button:focus-visible { background: #e4e4e4; outline: none; }
+
 #restart {
   position: absolute;
   top: 8px;
@@ -777,9 +779,8 @@ body[data-state="choice"] #input { position: static; padding-top: 2px; padding-b
 }
 
 #buttons button:hover,
-#buttons button:focus-visible { background: ${t.me}; color: ${t.onMe}; }
+#buttons button:focus-visible { background: ${t.me}; color: ${t.onMe}; outline: none; }
 
-#buttons button:focus-visible,
 #restart:focus-visible { outline: 2px solid ${t.me}; outline-offset: 2px; }
 
 .caret { display: inline-block; width: 2px; height: 1.1em; margin-left: 1px; background: currentColor; vertical-align: text-bottom; }

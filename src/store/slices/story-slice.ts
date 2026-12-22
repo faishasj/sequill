@@ -1,7 +1,7 @@
 import { t } from "@i18n";
 import { StateCreator } from "zustand";
 import { Command, HistorySlice } from "./history-slice";
-import { Story, StoryComment, Node, Variable, Path, Portal } from "@models";
+import { Story, StoryComment, Node, Variable, Path, Portal, Sound } from "@models";
 import { initialStory } from "../initial";
 import { moveItem, normalizeStory, renameCssHook, renameTag, renameVariableReferences } from "@utils";
 
@@ -72,12 +72,25 @@ export interface StorySlice {
   deleteVariable: (id: string) => void;
   updateVariable: (id: string, data: Partial<Variable>, name?: string) => void;
   reorderVariables: (from: number, to: number) => void;
+
+  addSound: (sound: Sound) => void;
+  /** Actions that play it stay. */
+  deleteSound: (id: string) => void;
+  updateSound: (id: string, data: Partial<Sound>, name?: string) => void;
+  reorderSounds: (from: number, to: number) => void;
 }
 
 /** Omit empty comments so adding then deleting one restores the original serialized story. */
 const withComments = (story: Story, comments: StoryComment[]): Story => {
   const next = { ...story, comments };
   if (comments.length === 0) delete next.comments;
+  return next;
+};
+
+/** Omit an empty list so adding then deleting a sound restores the original serialized story. */
+const withSounds = (story: Story, sounds: Sound[] | undefined): Story => {
+  const next = { ...story, sounds };
+  if (!sounds?.length) delete next.sounds;
   return next;
 };
 
@@ -705,6 +718,55 @@ export const createStorySlice: StateCreator<
         set((state) => ({
           story: { ...state.story, variables: previousVariables },
         })),
+    });
+  },
+
+  addSound: (sound) => {
+    let previous: Sound[] | undefined;
+    get().executeCommand({
+      name: t("undo.addSound"),
+      execute: () =>
+        set((state) => {
+          previous = state.story.sounds;
+          return { story: withSounds(state.story, [...(previous ?? []), sound]) };
+        }),
+      undo: () => set((state) => ({ story: withSounds(state.story, previous) })),
+    });
+  },
+
+  deleteSound: (id) => {
+    let previous: Sound[] | undefined;
+    get().executeCommand({
+      name: t("undo.deleteSound"),
+      execute: () =>
+        set((state) => {
+          previous = state.story.sounds;
+          return { story: withSounds(state.story, previous?.filter((s) => s.id !== id)) };
+        }),
+      undo: () => set((state) => ({ story: withSounds(state.story, previous) })),
+    });
+  },
+
+  updateSound: (id, data, name = t("undo.updateSound")) => {
+    let previous: Sound[] | undefined;
+    get().executeCommand({
+      name,
+      execute: () =>
+        set((state) => {
+          previous = state.story.sounds;
+          return { story: withSounds(state.story, previous?.map((s) => (s.id === id ? { ...s, ...data } : s))) };
+        }),
+      undo: () => set((state) => ({ story: withSounds(state.story, previous) })),
+    });
+  },
+
+  reorderSounds: (from, to) => {
+    const previous = get().story.sounds;
+    const sounds = moveItem(previous ?? [], from, to);
+    get().executeCommand({
+      name: t("undo.reorderSounds"),
+      execute: () => set((state) => ({ story: withSounds(state.story, sounds) })),
+      undo: () => set((state) => ({ story: withSounds(state.story, previous) })),
     });
   },
 });

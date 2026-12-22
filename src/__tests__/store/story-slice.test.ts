@@ -14,6 +14,7 @@ import {
   newPath,
   createVariable,
   Portal,
+  Sound,
   PATH_TYPE,
   VARIABLE_TYPE,
   ACTION,
@@ -740,6 +741,50 @@ describe("variables", () => {
       store.getState().redo();
       expect(ids()).toEqual([original[2], original[0], original[1]]);
     });
+  });
+});
+
+describe("sounds", () => {
+  const rain: Sound = { id: "rain", name: "Rainfall", file: "rain.mp3", data: "data:audio/mpeg;base64,AAAA", duration: 168 };
+  const creak: Sound = { ...rain, id: "creak", name: "Door creak" };
+
+  it("adds sounds in order", () => {
+    const store = makeStore();
+    store.getState().addSound(rain);
+    store.getState().addSound(creak);
+    expect(store.getState().story.sounds).toEqual([rain, creak]);
+  });
+
+  it("leaves no sounds field once the last one is undone or deleted", () => {
+    const store = makeStore();
+    store.getState().addSound(rain);
+    store.getState().undo();
+    expect(store.getState().story).not.toHaveProperty("sounds");
+    store.getState().redo();
+    store.getState().deleteSound(rain.id);
+    expect(store.getState().story).not.toHaveProperty("sounds");
+    store.getState().undo();
+    expect(store.getState().story.sounds).toEqual([rain]);
+  });
+
+  it("updates one sound, undoably", () => {
+    const store = makeStore();
+    store.getState().addSound(rain);
+    store.getState().addSound(creak);
+    store.getState().updateSound(rain.id, { volume: 60 });
+    expect(store.getState().story.sounds).toEqual([{ ...rain, volume: 60 }, creak]);
+    store.getState().undo();
+    expect(store.getState().story.sounds).toEqual([rain, creak]);
+  });
+
+  it("reorders sounds, undoably", () => {
+    const store = makeStore();
+    store.getState().addSound(rain);
+    store.getState().addSound(creak);
+    store.getState().reorderSounds(0, 1);
+    expect(store.getState().story.sounds).toEqual([creak, rain]);
+    store.getState().undo();
+    expect(store.getState().story.sounds).toEqual([rain, creak]);
   });
 });
 

@@ -11,6 +11,7 @@
   "deleteNamed": "Delete sound {name}",
   "playNamed": "Play {name}",
   "stopNamed": "Stop {name}",
+  "stopRow": "stop",
   "deleteTitle": "Delete sound {name}?",
   "newSound": "New sound",
   "name": "Sound name",

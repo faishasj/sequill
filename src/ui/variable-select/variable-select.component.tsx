@@ -1,8 +1,9 @@
-import { Box, MenuItem, Typography, useTheme } from "@mui/material";
+import { Box, Divider, ListSubheader, MenuItem, SvgIconProps, Typography, useTheme } from "@mui/material";
 import { useTranslation } from "react-i18next";
-import { LinkResponseVariable, Variable } from "@models";
+import { ACTION, ACTION_LABEL, LinkResponseVariable, SoundActions, Variable } from "@models";
 import { getVariableLabel } from "@utils";
 import { VariableMenuItem } from "../variable-menu-item/variable-menu-item.component";
+import { MusicIcon, StopIcon, VolumeIcon } from "../icons";
 import { VariableIcon } from "../variable-icon/variable-icon.component";
 import { OutlinedSelect, SelectCaret } from "../outlined-select/outlined-select.component";
 
@@ -10,7 +11,35 @@ import { OutlinedSelect, SelectCaret } from "../outlined-select/outlined-select.
 const FUNCTION_ROW = " function";
 const LINK_ROW = " link";
 
-/** Optional Function and link choices convert the condition instead of selecting a variable. */
+const isSoundRow = (picked: string): picked is ACTION => SoundActions.includes(picked as ACTION);
+
+const SOUND_ACTION_ICON: Partial<Record<ACTION, React.FC<SvgIconProps>>> = {
+  [ACTION.PLAY_MUSIC]: MusicIcon,
+  [ACTION.PLAY_SOUND]: VolumeIcon,
+  [ACTION.STOP_MUSIC]: StopIcon,
+};
+
+const SoundActionIcon: React.FC<{ action: ACTION }> = ({ action }) => {
+  const Icon = SOUND_ACTION_ICON[action];
+  return <Icon sx={{ fontSize: "12px", mx: "2px", color: "tokens.cyan" }} />;
+};
+
+const subheaderSx = {
+  backgroundColor: "transparent",
+  color: "text.secondary",
+  fontSize: "11px",
+  fontWeight: 600,
+  letterSpacing: "0.08em",
+  lineHeight: "24px",
+  px: "12px",
+  position: "static",
+  textTransform: "uppercase",
+} as const;
+
+/**
+ * Optional Function, link and sound action choices convert the condition or action instead of selecting
+ * a variable.
+ */
 export const VariableSelect: React.FC<{
   variables: Variable[];
   value: string;
@@ -19,7 +48,19 @@ export const VariableSelect: React.FC<{
   isFunction?: boolean;
   onPickLink?: () => void;
   isLink?: boolean;
-}> = ({ variables, value, onChange, onPickFunction, isFunction, onPickLink, isLink }) => {
+  onPickSoundAction?: (action: ACTION) => void;
+  soundAction?: ACTION;
+}> = ({
+  variables,
+  value,
+  onChange,
+  onPickFunction,
+  isFunction,
+  onPickLink,
+  isLink,
+  onPickSoundAction,
+  soundAction,
+}) => {
   const { t } = useTranslation();
   const theme = useTheme();
   const linkAfter = variables.findIndex((v) => v.id === LinkResponseVariable.id);
@@ -27,14 +68,15 @@ export const VariableSelect: React.FC<{
   return (
     <OutlinedSelect
       displayEmpty
-      value={isFunction ? FUNCTION_ROW : isLink ? LINK_ROW : value || ""}
+      value={isFunction ? FUNCTION_ROW : isLink ? LINK_ROW : soundAction ?? (value || "")}
       onChange={(e) => {
         const picked = e.target.value as string;
         if (picked === FUNCTION_ROW) onPickFunction?.();
         else if (picked === LINK_ROW) onPickLink?.();
+        else if (onPickSoundAction && isSoundRow(picked)) onPickSoundAction(picked);
         else onChange(picked);
       }}
-      error={!isFunction && !isLink && !variables.find((v) => v.id === value)}
+      error={!isFunction && !isLink && !soundAction && !variables.find((v) => v.id === value)}
       renderValue={(selected) => {
         if (selected === FUNCTION_ROW)
           return (
@@ -42,6 +84,18 @@ export const VariableSelect: React.FC<{
               <Typography variant="body2" noWrap component="span" sx={{ fontSize: "inherit" }}>
                 {t("ui.functionRow")}
               </Typography>
+              <SelectCaret />
+            </>
+          );
+        if (soundAction)
+          return (
+            <>
+              <Box component="span" sx={{ display: "flex", alignItems: "center", gap: "6px", minWidth: 0 }}>
+                <SoundActionIcon action={soundAction} />
+                <Typography variant="body2" noWrap component="span" sx={{ fontSize: "inherit" }}>
+                  {ACTION_LABEL[soundAction]}
+                </Typography>
+              </Box>
               <SelectCaret />
             </>
           );
@@ -77,6 +131,25 @@ export const VariableSelect: React.FC<{
           {t("ui.variable")}
         </Typography>
       </MenuItem>
+      {onPickSoundAction && [
+        <ListSubheader key="sounds" sx={subheaderSx}>
+          {t("sounds.sounds")}
+        </ListSubheader>,
+        ...SoundActions.map((action) => (
+          <MenuItem key={action} value={action} sx={{ justifyContent: "space-between", gap: "16px" }}>
+            {ACTION_LABEL[action]}
+            <SoundActionIcon action={action} />
+          </MenuItem>
+        )),
+        ...(variables.length
+          ? [
+              <Divider key="divider" />,
+              <ListSubheader key="variables" sx={subheaderSx}>
+                {t("explorer.variables")}
+              </ListSubheader>,
+            ]
+          : []),
+      ]}
       {variables.flatMap((v, i) => [
         <VariableMenuItem key={v.id} value={v.id} variable={v} />,
         ...(onPickLink && i === Math.max(linkAfter, 0)

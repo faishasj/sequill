@@ -1,11 +1,12 @@
 import { useTranslation } from "react-i18next";
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { Box, List, ListItemButton, Typography } from "@mui/material";
 import { DEFAULT_SOUND_VOLUME, getSoundVolume, Sound } from "@models";
 import { useStore } from "@store";
 import {
   AlertDialog,
   AlertDialogProps,
+  LoadingBar,
   MusicIcon,
   PencilIcon,
   PlayIcon,
@@ -31,6 +32,7 @@ import {
   EmptyRow,
   HOVER_ROW_SX,
   indent,
+  ROW_HEIGHT,
   RowAction,
   RowActions,
   SectionHeader,
@@ -38,6 +40,8 @@ import {
   SortableList,
 } from "./explorer-rows.component";
 import { SoundEditor } from "./sound-editor.component";
+
+const NEW_SOUND = "new";
 
 export const SoundsSection: React.FC<{
   isOpen: (key: string) => boolean;
@@ -51,7 +55,7 @@ export const SoundsSection: React.FC<{
   const updateSound = useStore(doUpdateSound);
   const deleteSound = useStore(doDeleteSound);
   const reorderSounds = useStore(doReorderSounds);
-  const pickSound = useSoundPicker();
+  const { pick: pickSound, reading } = useSoundPicker<string>();
   const preview = useSoundPreview();
 
   const [draft, setDraft] = useState<SoundDraft | null>(null);
@@ -71,8 +75,13 @@ export const SoundsSection: React.FC<{
     [stop],
   );
 
+  const adding = reading?.target === NEW_SOUND ? reading.file : null;
+  useEffect(() => {
+    if (adding !== null) open("sounds");
+  }, [adding, open]);
+
   const startNew = useCallback(async () => {
-    const picked = await pickSound();
+    const picked = await pickSound(NEW_SOUND);
     if (!picked) return;
     open("sounds");
     const name = getNewSoundName(picked.file, useStore.getState().story.sounds ?? []);
@@ -81,7 +90,7 @@ export const SoundsSection: React.FC<{
 
   const replace = useCallback(async () => {
     const id = draft?.id;
-    const picked = await pickSound();
+    const picked = await pickSound(id);
     if (!picked) return;
     stop();
     setDraft((current) => (current?.id === id ? { ...current, ...picked } : current));
@@ -145,6 +154,7 @@ export const SoundsSection: React.FC<{
       draft={draft}
       isNew={isNew}
       error={error}
+      reading={reading?.target === draft.id ? reading.file : null}
       playing={playingId === draft.id}
       onChange={change}
       onPlay={() => togglePlay(draft)}
@@ -172,6 +182,26 @@ export const SoundsSection: React.FC<{
       </SectionHeader>
       {sectionOpen && (
         <List dense disablePadding sx={{ flex: 1, minHeight: 0, overflowY: "auto", pb: "8px" }}>
+          {adding !== null && (
+            <Box
+              role="status"
+              sx={{
+                height: ROW_HEIGHT,
+                display: "flex",
+                alignItems: "center",
+                gap: "8px",
+                pl: indent(1),
+                pr: "12px",
+                backgroundColor: "tokens.raised",
+              }}
+            >
+              <MusicIcon sx={{ fontSize: "12px", color: "tokens.cyan" }} />
+              <Typography noWrap variant="body2" sx={{ flex: 1, minWidth: 0, fontSize: "12px" }}>
+                {t("sounds.adding", { file: adding })}
+              </Typography>
+              <LoadingBar size="small" />
+            </Box>
+          )}
           {isNew && editor}
           <SortableList id="sounds" onMove={reorderSounds}>
             {sounds.map((sound, index) => {
@@ -240,7 +270,7 @@ export const SoundsSection: React.FC<{
               );
             })}
           </SortableList>
-          {sounds.length === 0 && !isNew && <EmptyRow depth={1}>{t("sounds.none")}</EmptyRow>}
+          {sounds.length === 0 && !isNew && adding === null && <EmptyRow depth={1}>{t("sounds.none")}</EmptyRow>}
         </List>
       )}
       <AlertDialog open={!!dialog} dialog={dialog} onClose={() => setDialog(null)} />

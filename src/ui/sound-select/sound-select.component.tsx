@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import React from "react";
 import { Divider, MenuItem, Typography } from "@mui/material";
 import { Sound } from "@models";
+import { LoadingBar } from "../loading-bar/loading-bar.component";
 import { OutlinedSelect, SelectCaret } from "../outlined-select/outlined-select.component";
 
 /** The menu values of the All music and Add sound rows; sound ids never take them. */
@@ -13,12 +14,13 @@ export const SoundSelect: React.FC<{
   value: string;
   onChange: (id: string) => void;
   onAdd?: () => void;
+  adding?: string;
   onPickAll?: () => void;
   isAll?: boolean;
-}> = ({ sounds, value, onChange, onAdd, onPickAll, isAll }) => {
+}> = ({ sounds, value, onChange, onAdd, adding, onPickAll, isAll }) => {
   const { t } = useTranslation();
   const selected = sounds.find((s) => s.id === value);
-  const label = isAll ? t("sounds.allMusic") : selected?.name;
+  const label = adding !== undefined ? t("sounds.adding", { file: adding }) : isAll ? t("sounds.allMusic") : selected?.name;
 
   return (
     <OutlinedSelect
@@ -38,10 +40,11 @@ export const SoundSelect: React.FC<{
             variant="body2"
             noWrap
             component="span"
-            sx={{ fontSize: "inherit", color: label ? "inherit" : "text.disabled" }}
+            sx={{ mr: adding !== undefined ? "8px" : 0, fontSize: "inherit", color: label ? "inherit" : "text.disabled" }}
           >
             {label ?? t("sounds.sound")}
           </Typography>
+          {adding !== undefined && <LoadingBar size="small" sx={{ ml: "auto" }} />}
           <SelectCaret />
         </>
       )}

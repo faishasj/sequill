@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 import React, { useCallback, useEffect, useRef } from "react";
 import { Box, Button, IconButton, Slider, TextField, Tooltip, Typography } from "@mui/material";
 import { LARGE_SOUND_BYTES } from "@models";
-import { Hint, Keycap, PlayIcon, SeverityIcon, StopIcon } from "@ui";
+import { Hint, Keycap, LoadingBar, PlayIcon, SeverityIcon, StopIcon } from "@ui";
 import { formatDuration, formatFileSize, getMp3Bytes, SoundDraft } from "@utils";
 import { getSoundBytes } from "../../../../sound-files";
 
@@ -10,13 +10,14 @@ export const SoundEditor: React.FC<{
   draft: SoundDraft;
   isNew: boolean;
   error: string | null;
+  reading: string | null;
   playing: boolean;
   onChange: (draft: SoundDraft) => void;
   onPlay: () => void;
   onReplace: () => void;
   onSave: () => void;
   onCancel: () => void;
-}> = ({ draft, isNew, error, playing, onChange, onPlay, onReplace, onSave, onCancel }) => {
+}> = ({ draft, isNew, error, reading, playing, onChange, onPlay, onReplace, onSave, onCancel }) => {
   const { t } = useTranslation();
   const bytes = getSoundBytes(draft.data);
   const mp3Bytes = getMp3Bytes(draft.duration);
@@ -29,10 +30,10 @@ export const SoundEditor: React.FC<{
         onCancel();
       } else if (e.key === "Enter" && (e.target as HTMLElement).tagName === "INPUT") {
         e.preventDefault();
-        onSave();
+        if (reading === null) onSave();
       }
     },
-    [onCancel, onSave],
+    [onCancel, onSave, reading],
   );
 
   useEffect(() => {
@@ -136,16 +137,25 @@ export const SoundEditor: React.FC<{
           </IconButton>
         </Tooltip>
       </Box>
-      <Box sx={{ display: "flex", alignItems: "center", gap: "8px" }}>
+      <Box sx={{ minHeight: "32px", display: "flex", alignItems: "center", gap: "8px" }}>
         <Box sx={{ flex: 1, minWidth: 0, fontSize: "11px", lineHeight: 1.45, color: "text.secondary" }}>
-          <Typography noWrap title={draft.file} sx={{ font: "inherit" }}>
-            {draft.file}
+          <Typography
+            noWrap
+            title={reading ?? draft.file}
+            role={reading !== null ? "status" : undefined}
+            sx={{ font: "inherit" }}
+          >
+            {reading !== null ? t("sounds.reading", { file: reading }) : draft.file}
           </Typography>
-          {formatDuration(draft.duration)} · {formatFileSize(bytes)}
+          {reading === null && `${formatDuration(draft.duration)} · ${formatFileSize(bytes)}`}
         </Box>
-        <Button variant="text" color="inherit" onClick={onReplace}>
-          {t("sounds.replace")}
-        </Button>
+        {reading !== null ? (
+          <LoadingBar size="small" />
+        ) : (
+          <Button variant="text" color="inherit" onClick={onReplace}>
+            {t("sounds.replace")}
+          </Button>
+        )}
       </Box>
       {bytes > LARGE_SOUND_BYTES && (
         <Box sx={{ display: "flex", gap: "6px" }}>
@@ -162,7 +172,7 @@ export const SoundEditor: React.FC<{
           <Keycap tone="inherit">esc</Keycap>
           {t("ui.cancel")}
         </Button>
-        <Button variant="contained" disableElevation onClick={onSave} aria-keyshortcuts="Enter">
+        <Button variant="contained" disableElevation disabled={reading !== null} onClick={onSave} aria-keyshortcuts="Enter">
           <Keycap tone="inherit">↵</Keycap>
           {isNew ? t("sounds.addButton") : t("explorer.editor.save")}
         </Button>

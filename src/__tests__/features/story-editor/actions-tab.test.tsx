@@ -134,6 +134,20 @@ describe("adding a sound from an action", () => {
   const addSound = () => choose(screen.getByRole("combobox", { name: "Sound" }), "Add sound…");
   const soundNames = () => useStore.getState().story.sounds.map((s) => s.name);
 
+  it("names a large file while it's read", async () => {
+    let finish: () => void;
+    selectSoundFile.mockImplementationOnce((onPicked) => {
+      onPicked("gong.wav", 5_000_000);
+      return new Promise((resolve) => (finish = () => resolve(picked)));
+    });
+    setup({ onEnter: playMusic("rain") });
+    await addSound();
+    expect(screen.getByRole("combobox", { name: "Sound" })).toHaveTextContent("Adding gong.wav…");
+    await act(async () => finish());
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "Sound" })).toHaveTextContent("gong"));
+    expect(screen.getByRole("combobox", { name: "Sound" })).not.toHaveTextContent("Adding");
+  });
+
   const addSoundLater = async () => {
     let finish: (file: typeof picked) => void;
     selectSoundFile.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));

@@ -224,7 +224,7 @@ const ActionCard: React.FC<{
   const addSound = useStore(doAddSound);
   const beginBatch = useStore(doBeginBatch);
   const commitBatch = useStore(doCommitBatch);
-  const pickSound = useSoundPicker();
+  const { pick: pickSound, reading } = useSoundPicker<Action>();
   const conditions = group.conditions ?? [];
 
   const updateAction = useCallback(
@@ -248,7 +248,7 @@ const ActionCard: React.FC<{
 
   const addSoundTo = useCallback(
     async (i: number, action: Action) => {
-      const picked = await pickSound();
+      const picked = await pickSound(action);
       if (!picked) return;
       const id = crypto.randomUUID();
       beginBatch(t("undo.addSound"));
@@ -338,6 +338,7 @@ const ActionCard: React.FC<{
                     onAdd={
                       a.action === ACTION.PLAY_MUSIC || a.action === ACTION.PLAY_SOUND ? () => addSoundTo(i, a) : undefined
                     }
+                    adding={reading?.target === a ? reading.file : undefined}
                     onPickAll={
                       a.action === ACTION.STOP_MUSIC ? () => updateAction(i, { sound: undefined }) : undefined
                     }

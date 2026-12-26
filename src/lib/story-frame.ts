@@ -1,5 +1,5 @@
 import type { RunState, RunStory } from "./engine";
-import type { assemblePlayer, PlayerParts, StateCause } from "./story-view";
+import type { assemblePlayer, getPageBackground, PlayerParts, StateCause } from "./story-view";
 import type { MeaningModel } from "./meaning";
 
 /** What the editor tells the Run frame; `meaning` hands it the meaning model's bytes. */
@@ -36,6 +36,7 @@ export type FrameReport =
   | { type: "ready" }
   | { type: "state"; state: RunState; cause: StateCause }
   | { type: "error"; message: string }
+  | { type: "background"; color: string }
   | { type: "restart" }
   | { type: "muted"; muted: boolean }
   | { type: "key"; key: FrameKey };
@@ -63,6 +64,7 @@ export const runStoryFrame = (
   assemble: typeof assemblePlayer,
   doc: Document,
   port: FramePort,
+  getBackground: typeof getPageBackground,
 ) => {
   const win = doc.defaultView as Window;
   const report = (message: string) => port.post({ type: "error", message });
@@ -120,6 +122,7 @@ export const runStoryFrame = (
         doc.documentElement.lang = command.page.lang;
         if (command.page.dir === "rtl") doc.documentElement.dir = "rtl";
         else doc.documentElement.removeAttribute("dir");
+        port.post({ type: "background", color: getBackground(doc) });
         break;
       case "focus":
         player.setFocus(command.allowed);

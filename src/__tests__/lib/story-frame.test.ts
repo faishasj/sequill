@@ -3,7 +3,7 @@
  */
 import { buildRunStory, createEngine, engine } from "../../lib/engine";
 import { FrameCommand, FramePort, FrameReport, runStoryFrame } from "../../lib/story-frame";
-import { assemblePlayer, createPlayer, createStoryView } from "../../lib/story-view";
+import { assemblePlayer, createPlayer, createStoryView, getPageBackground } from "../../lib/story-view";
 import { createRuntimeScope } from "../../lib/runtime";
 import { createScriptHost } from "../../lib/script-host";
 import { createPictureStore } from "../../lib/picture-store";
@@ -48,7 +48,7 @@ const setup = () => {
   const reports: FrameReport[] = [];
   let listener: (command: FrameCommand) => void;
   const port: FramePort = { post: (r) => reports.push(r), listen: (fn) => (listener = fn) };
-  runStoryFrame(parts, assemblePlayer, document, port);
+  runStoryFrame(parts, assemblePlayer, document, port, getPageBackground);
   return {
     reports,
     send: (command: FrameCommand) => listener(command),
@@ -222,9 +222,10 @@ describe("runStoryFrame", () => {
       const button = document.getElementById("sound");
       expect(button.getAttribute("aria-label")).toBe("Muet");
       expect(button.getAttribute("aria-pressed")).toBe("true");
-      expect(reports).toEqual([]);
+      const muted = () => reports.filter((r) => r.type === "muted");
+      expect(muted()).toEqual([]);
       button.click();
-      expect(reports).toEqual([{ type: "muted", muted: false }]);
+      expect(muted()).toEqual([{ type: "muted", muted: false }]);
     });
   });
 
@@ -282,6 +283,40 @@ describe("runStoryFrame", () => {
     const { reports } = setup();
     window.dispatchEvent(new ErrorEvent("error", { message: "ReferenceError: x is not defined" }));
     expect(reports).toEqual([{ type: "error", message: "ReferenceError: x is not defined" }]);
+  });
+});
+
+describe("the page's background", () => {
+  const style = (themeCss: string, customCss = ""): FrameCommand => ({
+    type: "style",
+    themeCss,
+    customCss,
+    title: "",
+    blurb: "",
+    page: { lang: "en", dir: "ltr", restart: "Restart", mute: null },
+  });
+  const reported = (themeCss: string, customCss?: string) => {
+    const { reports, send } = setup();
+    send(style(themeCss, customCss));
+    return reports;
+  };
+
+  it.each([
+    ["html", "html { background-color: rgb(1, 2, 3); } body { background-color: rgb(4, 5, 6); }", "", "rgb(1, 2, 3)"],
+    ["body when html has none", "body { background-color: rgb(4, 5, 6); }", "", "rgb(4, 5, 6)"],
+    ["the custom CSS", "body { background-color: rgb(4, 5, 6); }", "body { background-color: rgb(7, 8, 9); }", "rgb(7, 8, 9)"],
+    ["the browser's white without one", "", "", "#ffffff"],
+    ["the browser's white when custom CSS clears it", "body { background-color: rgb(4, 5, 6); }", "body { background-color: transparent; }", "#ffffff"],
+  ])("is reported from %s", (_from, themeCss, customCss, color) => {
+    expect(reported(themeCss, customCss)).toEqual([{ type: "background", color }]);
+  });
+
+  it("comes with the page hidden until the first style", () => {
+    const { send } = setup();
+    const container = document.getElementById("container");
+    expect(container).not.toBeVisible();
+    send(style(""));
+    expect(container).toBeVisible();
   });
 });
 

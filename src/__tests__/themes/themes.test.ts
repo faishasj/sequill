@@ -1,4 +1,4 @@
-import { DEFAULT_THEME_ID, getThemeCss, NO_THEME_ID, themes } from "../../themes";
+import { DEFAULT_THEME_ID, getThemeBackground, getThemeCss, NO_THEME_ID, themes } from "../../themes";
 
 const styledThemes = themes.filter((theme) => theme.id !== NO_THEME_ID);
 
@@ -25,6 +25,15 @@ describe("built-in themes", () => {
 
   it.each(styledThemes.map((t) => [t.id]))("%s sets body's background", (id) => {
     expect(getThemeCss(id)).toMatch(/(^|\n)(html, )?body \{[^}]*\bbackground(-color)?:/);
+  });
+
+  it.each(styledThemes.map((t) => [t.id]))("%s loads on its page's background colour", (id) => {
+    const rule = getThemeCss(id).match(/\nhtml(?:, body)? \{[^}]*\bbackground: (#[0-9a-f]{6})\b/);
+    expect(rule?.[1]).toBe(getThemeBackground(id));
+  });
+
+  it.each([[NO_THEME_ID], ["missing"]])("%s loads on the browser's white", (id) => {
+    expect(getThemeBackground(id)).toBe("#ffffff");
   });
 
   it.each(themes.map((t) => [t.id]))("%s loads nothing from the network", (id) => {

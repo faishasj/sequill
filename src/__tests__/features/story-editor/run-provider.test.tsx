@@ -135,6 +135,38 @@ describe("a run in progress", () => {
   });
 });
 
+describe("the frame's background", () => {
+  it("is the theme's until the page reports its own", () => {
+    open({ theme: "phosphor" });
+    const { frame, load, report } = renderRun();
+    expect(frame()).toHaveStyle({ backgroundColor: "#000000" });
+    load();
+    report({ type: "background", color: "rgb(1, 2, 3)" });
+    expect(frame()).toHaveStyle({ backgroundColor: "rgb(1, 2, 3)" });
+  });
+
+  it("stays through a restart, and follows the theme", () => {
+    open({ theme: "phosphor", customCss: "body { background: rgb(1, 2, 3); }" });
+    const { frame, load, report } = renderRun();
+    load();
+    report({ type: "background", color: "rgb(1, 2, 3)" });
+    const before = frame();
+    report({ type: "restart" });
+    expect(frame()).not.toBe(before);
+    expect(frame()).toHaveStyle({ backgroundColor: "rgb(1, 2, 3)" });
+    update({ theme: "afterhours" });
+    expect(frame()).toHaveStyle({ backgroundColor: "#111318" });
+  });
+
+  it("can't load a URL that a script reports", () => {
+    open({ theme: "phosphor" });
+    const { frame, load, report } = renderRun();
+    load();
+    report({ type: "background", color: "url(https://example.com/x.png)" });
+    expect(frame().getAttribute("style")).not.toContain("url(");
+  });
+});
+
 describe("the meaning model", () => {
   const reads: Record<string, (bytes: Uint8Array | null) => void> = {};
   const finishReading = (id: string, bytes: Uint8Array | null) => act(async () => reads[id]?.(bytes));

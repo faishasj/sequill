@@ -19,6 +19,8 @@ export interface Theme {
   name: string;
   description: string;
   css: string;
+  /** The page's background colour, shown while the page loads. */
+  background: string;
   /** Enables a picture in the sample story used for theme previews. */
   picture?: true;
 }
@@ -266,7 +268,7 @@ html {
   scrollbar-color: #b97f00 #000000;
 }
 
-/* Put the vignette on html to avoid exposing the Run frame's white background. */
+/* Put the vignette on html to avoid exposing the browser's white background. */
 body {
   margin: 0;
   min-height: 100vh;
@@ -1200,7 +1202,7 @@ const pocketCss = `
   font-display: block;
 }
 
-${sceneCss("radial-gradient(ellipse at 50% 30%, #2a2a33, #0b0b0f 70%)")}
+${sceneCss("#0b0b0f radial-gradient(ellipse at 50% 30%, #2a2a33, #0b0b0f 70%)")}
 
 body { color: #f2f2f5; font-family: "Nunito", system-ui, sans-serif; font-weight: 700; font-size: 17px; line-height: 1.5; }
 
@@ -1756,6 +1758,7 @@ export const themes: Theme[] = [
       return t("themes.inkwell");
     },
     css: withBase(inkwellCss),
+    background: "#ffffff",
   },
   {
     id: "phosphor",
@@ -1764,6 +1767,7 @@ export const themes: Theme[] = [
       return t("themes.phosphor");
     },
     css: withBase(phosphorCss, ["VT323"]),
+    background: "#000000",
   },
   {
     id: "console",
@@ -1772,6 +1776,7 @@ export const themes: Theme[] = [
       return t("themes.console");
     },
     css: withBase(consoleCss, ["IBM Plex Mono"]),
+    background: "#0a0c0f",
   },
   {
     id: "chatter",
@@ -1780,6 +1785,7 @@ export const themes: Theme[] = [
       return t("themes.chatter");
     },
     css: withBase(chatterCss),
+    background: "#f4f5f7",
   },
   {
     id: "afterhours",
@@ -1788,6 +1794,7 @@ export const themes: Theme[] = [
       return t("themes.afterhours");
     },
     css: withBase(afterhoursCss),
+    background: "#111318",
   },
   {
     id: "spotlight",
@@ -1796,6 +1803,7 @@ export const themes: Theme[] = [
       return t("themes.spotlight");
     },
     css: withBase(spotlightCss, ["Noto Sans"]),
+    background: "#0c0d16",
     picture: true,
   },
   {
@@ -1805,6 +1813,7 @@ export const themes: Theme[] = [
       return t("themes.rosewater");
     },
     css: withBase(rosewaterCss, ["Shippori Mincho"]),
+    background: "#1d1420",
     picture: true,
   },
   {
@@ -1814,6 +1823,7 @@ export const themes: Theme[] = [
       return t("themes.pocket");
     },
     css: withBase(pocketCss, ["Nunito"]),
+    background: "#0b0b0f",
     picture: true,
   },
   {
@@ -1823,6 +1833,7 @@ export const themes: Theme[] = [
       return t("themes.letterbox");
     },
     css: withBase(letterboxCss),
+    background: "#000000",
     picture: true,
   },
   {
@@ -1832,6 +1843,7 @@ export const themes: Theme[] = [
       return t("themes.bitquest");
     },
     css: withBase(bitquestCss, ["Press Start 2P"]),
+    background: "#000000",
     picture: true,
   },
   {
@@ -1841,6 +1853,7 @@ export const themes: Theme[] = [
       return t("themes.gloam");
     },
     css: withBase(gloamCss, ["Pixelify Sans"]),
+    background: "#000000",
     picture: true,
   },
   {
@@ -1852,6 +1865,7 @@ export const themes: Theme[] = [
       return t("themes.none");
     },
     css: "",
+    background: "#ffffff",
   },
 ];
 
@@ -1860,3 +1874,6 @@ export const DEFAULT_THEME_ID = "inkwell";
 export function getThemeCss(themeId?: string): string {
   return themes.find((t) => t.id === (themeId ?? DEFAULT_THEME_ID))?.css ?? "";
 }
+
+export const getThemeBackground = (themeId = DEFAULT_THEME_ID): string =>
+  themes.find((t) => t.id === themeId)?.background ?? "#ffffff";

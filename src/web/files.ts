@@ -22,6 +22,28 @@ export const readAsText = (file: Blob): Promise<string> => read(file, "text");
 
 export const readAsDataUrl = (file: Blob): Promise<string> => read(file, "dataUrl");
 
+export const readBytes = async (
+  response: Response,
+  onProgress?: (bytesRead: number) => void,
+): Promise<Uint8Array> => {
+  if (!onProgress || !response.body) return new Uint8Array(await response.arrayBuffer());
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let bytesRead = 0;
+  for (let next = await reader.read(); !next.done; next = await reader.read()) {
+    chunks.push(next.value);
+    bytesRead += next.value.length;
+    onProgress(bytesRead);
+  }
+  const bytes = new Uint8Array(bytesRead);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return bytes;
+};
+
 export const downloadFile = (fileName: string, data: Blob | string, type: string): void => {
   const blob = typeof data === "string" ? new Blob([data], { type }) : data;
   const url = URL.createObjectURL(blob);

@@ -2,7 +2,10 @@ import type { RunState, RunStory } from "./engine";
 import type { assemblePlayer, PlayerParts, StateCause } from "./story-view";
 import type { MeaningModel } from "./meaning";
 
-/** What the editor tells the Run frame; `meaning` hands it the meaning model's bytes. */
+/**
+ * What the editor tells the Run frame; `meaning` hands it the meaning model's bytes, and `meaningLoading`
+ * holds replies that need them.
+ */
 export type FrameCommand =
   | { type: "start"; story: RunStory; nodeId?: string }
   | { type: "resume"; story: RunStory; state: RunState }
@@ -10,6 +13,7 @@ export type FrameCommand =
   | { type: "style"; themeCss: string; customCss: string; title: string; blurb: string; page: FramePage }
   | { type: "focus"; allowed: boolean }
   | { type: "meaning"; model: Uint8Array }
+  | { type: "meaningLoading"; loading: boolean }
   | { type: "sounds"; sounds: Record<string, string> }
   | { type: "mute"; muted: boolean };
 
@@ -67,6 +71,8 @@ export const runStoryFrame = (
   const win = doc.defaultView as Window;
   const report = (message: string) => port.post({ type: "error", message });
   let meaning: MeaningModel | null = null;
+  let meaningLoading = false;
+  let waiting: (() => void)[] = [];
   const player = assemble(
     parts,
     doc,
@@ -76,6 +82,10 @@ export const runStoryFrame = (
     () => port.post({ type: "restart" }),
     () => meaning,
     (muted) => port.post({ type: "muted", muted }),
+    (done) => {
+      if (meaningLoading) waiting.push(done);
+      else done();
+    },
   );
 
   win.addEventListener("error", (e: ErrorEvent) => report(e.message));
@@ -131,6 +141,14 @@ export const runStoryFrame = (
           report("Can't load the meaning model: " + (e instanceof Error ? e.message : String(e)));
         }
         break;
+      case "meaningLoading": {
+        meaningLoading = command.loading;
+        if (meaningLoading) break;
+        const held = waiting;
+        waiting = [];
+        held.forEach((done) => done());
+        break;
+      }
       case "sounds":
         player.sound.load(command.sounds);
         break;

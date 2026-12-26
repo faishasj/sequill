@@ -3,10 +3,11 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Box, TextField, Typography } from "@mui/material";
 import { Path, PathOptions } from "@models";
 import { useStore } from "@store";
-import { FieldRow, Hint, PercentField } from "@ui";
+import { FieldRow, Hint, PercentField, useLoadingDelay } from "@ui";
 import { getMeaningPhrases, getMeaningTest, loadMeaningModel } from "@utils";
 import { MeaningModel } from "../../../../../lib/meaning";
 import { getMeaningModelInfo } from "../../../../../meaning-models";
+import { MeaningModelProgress } from "../../meaning-model-progress";
 import { inputSx } from "../inspector-card/inspector-card.component";
 
 const TEST_REPLY_PAUSE = 250;
@@ -30,6 +31,7 @@ export const MeaningRows: React.FC<{
   useEffect(() => {
     if (!shown) return;
     let current = true;
+    setModel(null);
     loadMeaningModel(modelId).then((loaded) => {
       if (current) setModel(loaded ? loaded.model : "failed");
     });
@@ -37,6 +39,8 @@ export const MeaningRows: React.FC<{
       current = false;
     };
   }, [shown, modelId]);
+
+  const showLoading = useLoadingDelay(shown && model === null) && !!reply.trim();
 
   // Debounce scoring; transformer embeddings take time.
   const [scored, setScored] = useState<{ phrases: string[]; scores: number[] } | null>(null);
@@ -88,6 +92,8 @@ export const MeaningRows: React.FC<{
             <Hint id="node-test-reply-hint" error>
               {t("inspector.paths.meaningModelMissing")}
             </Hint>
+          ) : showLoading ? (
+            <MeaningModelProgress modelId={modelId} />
           ) : rows.length ? (
             <Box id="node-test-reply-hint" role="list" sx={{ display: "flex", flexDirection: "column" }}>
               {rows.map((row) => (

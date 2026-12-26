@@ -51,6 +51,7 @@ export interface RunSession {
   restart: () => void;
   stepBack: () => void;
   jumpTo: (nodeId: string) => void;
+  meaningLoading: boolean;
   hasSounds: boolean;
   muted: boolean;
   setMuted: (muted: boolean) => void;
@@ -139,6 +140,7 @@ export const RunProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [frameKey, setFrameKey] = useState(0);
   const [scriptErrors, setScriptErrors] = useState<string[]>([]);
   const [meaning, setMeaning] = useState<{ id: string; bytes: Uint8Array } | null>(null);
+  const [meaningFailed, setMeaningFailed] = useState(false);
 
   const frameRef = useRef<Window | null>(null);
   const sentMeaningRef = useRef<{ frame: Window; model: Uint8Array } | null>(null);
@@ -164,8 +166,20 @@ export const RunProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
   const meaningId = usesMeaning(story) ? getMeaningModelInfo(story.meaningModel).id : null;
   const meaningModel = meaning && meaning.id === meaningId ? meaning.bytes : null;
+  const meaningLoading = !!meaningId && !meaningModel && !meaningFailed;
   const needsMeaningToStart = usesMeaningBeforeReply(story);
-  const snapshot = { state, runStory, style, meaningId, meaningModel, needsMeaningToStart, srcdoc, soundData, muted };
+  const snapshot = {
+    state,
+    runStory,
+    style,
+    meaningId,
+    meaningModel,
+    meaningLoading,
+    needsMeaningToStart,
+    srcdoc,
+    soundData,
+    muted,
+  };
   const latest = useRef(snapshot);
   latest.current = snapshot;
 
@@ -231,6 +245,7 @@ export const RunProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           send({ type: "focus", allowed: focusAllowed() });
           sentMeaningRef.current = null;
           if (latest.current.meaningModel) sendMeaning(latest.current.meaningModel);
+          if (latest.current.meaningLoading) send({ type: "meaningLoading", loading: true });
           send({ type: "sounds", sounds: latest.current.soundData });
           send({ type: "mute", muted: latest.current.muted });
           const begin = () => {
@@ -295,8 +310,11 @@ export const RunProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     if (!meaningId || meaningModel) return;
     let current = true;
+    setMeaningFailed(false);
     loadMeaningModel(meaningId).then((loaded) => {
-      if (current && loaded) setMeaning({ id: meaningId, bytes: loaded.bytes });
+      if (!current) return;
+      if (loaded) setMeaning({ id: meaningId, bytes: loaded.bytes });
+      else setMeaningFailed(true);
     });
     return () => {
       current = false;
@@ -305,6 +323,7 @@ export const RunProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     if (meaningModel) sendMeaning(meaningModel);
   }, [meaningModel, sendMeaning]);
+  useEffect(() => send({ type: "meaningLoading", loading: meaningLoading }), [meaningLoading, send]);
   useEffect(() => send({ type: "style", ...style }), [style, send]);
   useEffect(() => send({ type: "sounds", sounds: soundData }), [soundData, send]);
   useEffect(() => send({ type: "mute", muted }), [muted, send]);
@@ -345,6 +364,7 @@ export const RunProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       restart,
       stepBack,
       jumpTo,
+      meaningLoading,
       hasSounds,
       muted,
       setMuted,
@@ -366,6 +386,7 @@ export const RunProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       restart,
       stepBack,
       jumpTo,
+      meaningLoading,
       hasSounds,
       muted,
       setMuted,

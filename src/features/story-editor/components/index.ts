@@ -2,6 +2,7 @@ export * from "./activity-bar/activity-bar.component";
 export * from "./bottom-panel/bottom-panel.component";
 export * from "./explorer/explorer.component";
 export * from "./inspector/inspector.component";
+export * from "./meaning-model-progress";
 export * from "./opening-story";
 export * from "./panel-header/panel-header.component";
 export * from "./sidebar/sidebar.component";

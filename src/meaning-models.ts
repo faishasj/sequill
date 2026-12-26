@@ -1,9 +1,10 @@
 /** Models that match text by meaning. Shared by the renderer and the main process (no renderer-only imports). */
 
-/** Bundled model file, export licence notice and default similarity threshold (percent). */
+/** Bundled model file, its size in bytes, export licence notice and default similarity threshold (percent). */
 export interface MeaningModelInfo {
   id: string;
   file: string;
+  size: number;
   notice: string;
   threshold: number;
 }
@@ -213,8 +214,8 @@ its weights changed to 8-bit integers and its file format changed.
    END OF TERMS AND CONDITIONS`;
 
 export const MEANING_MODELS: MeaningModelInfo[] = [
-  { id: "potion-base-8M", file: "potion-base-8M.bin", notice: POTION_NOTICE, threshold: 25 },
-  { id: "mdbr-leaf-mt", file: "mdbr-leaf-mt.bin", notice: LEAF_NOTICE, threshold: 65 },
+  { id: "potion-base-8M", file: "potion-base-8M.bin", size: 7_896_981, notice: POTION_NOTICE, threshold: 25 },
+  { id: "mdbr-leaf-mt", file: "mdbr-leaf-mt.bin", size: 24_091_057, notice: LEAF_NOTICE, threshold: 65 },
 ];
 
 export const getMeaningModelInfo = (id?: string): MeaningModelInfo =>

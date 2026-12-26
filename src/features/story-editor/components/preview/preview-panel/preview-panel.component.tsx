@@ -12,11 +12,12 @@ import {
 import { RunPane, selectLayout, selectSetLayout, useStore } from "@store";
 import { selectStory, selectVariables } from "@features/story-editor/store/selectors";
 import { doUpdateStory } from "@features/story-editor/store/actions";
-import { ResizeHandle } from "@ui";
+import { Hint, ResizeHandle, useLoadingDelay } from "@ui";
 import { PreviewOutput } from "../preview-output";
 import { VariableInspector } from "../variable-inspector";
 import { PreviewCssEditor } from "../preview-css-editor";
 import { ScriptPane } from "../script-pane";
+import { MeaningModelProgress } from "../../meaning-model-progress";
 import { useRun } from "../run-provider/run-provider.component";
 
 const PANE_LABEL: Record<RunPane, string> = messageRecord({
@@ -33,6 +34,7 @@ export const PreviewPanel: React.FC = () => {
   const { runPane, runPaneWidth } = useStore(selectLayout);
   const setLayout = useStore(selectSetLayout);
   const run = useRun();
+  const showMeaningLoading = useLoadingDelay(run.meaningLoading);
 
   const setRunPaneWidth = useCallback(
     (width: number) => setLayout({ runPaneWidth: width }),
@@ -62,7 +64,30 @@ export const PreviewPanel: React.FC = () => {
 
   return (
     <Box sx={{ display: "flex", height: "100%", minHeight: 0, overflow: "hidden" }}>
-      <PreviewOutput />
+      <Box sx={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
+        {showMeaningLoading && (
+          <Box
+            sx={{
+              minHeight: "26px",
+              flexShrink: 0,
+              display: "flex",
+              flexWrap: "wrap",
+              alignItems: "center",
+              justifyContent: "space-between",
+              columnGap: "16px",
+              px: "12px",
+              py: "3px",
+              borderBottom: "1px solid",
+              borderColor: "divider",
+              "& > *": { whiteSpace: "nowrap" },
+            }}
+          >
+            <MeaningModelProgress modelId={story.meaningModel} inline />
+            <Hint>{run.state ? t("run.repliesWait") : t("run.startWaits")}</Hint>
+          </Box>
+        )}
+        <PreviewOutput />
+      </Box>
       {runPane && (
         <>
           <ResizeHandle

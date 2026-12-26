@@ -14,6 +14,7 @@ import { COLOR_TOKENS } from "../../color-mode";
 import { initialUserData, normalizeUserData } from "../../store/slices/user-data-slice";
 
 jest.mock("../../web/files", () => ({
+  ...jest.requireActual("../../web/files"),
   pickFile: jest.fn(),
   readAsText: jest.fn(),
   readAsDataUrl: jest.fn(),
@@ -622,6 +623,17 @@ describe("readMeaningModel", () => {
     globalThis.fetch = fetch;
     expect(await api.readMeaningModel("potion-base-8M")).toEqual(bytes);
     expect(fetch.mock.calls[0][0]).toMatch(/^\/models\/.+\.bin$/);
+  });
+
+  it("reports how much has been read", async () => {
+    const chunks = [new Uint8Array([1, 2]), new Uint8Array([3])];
+    const read = async () => (chunks.length ? { done: false, value: chunks.shift() } : { done: true });
+    globalThis.fetch = jest.fn().mockResolvedValue({ ok: true, body: { getReader: () => ({ read }) } });
+    const progress: number[] = [];
+    expect(await api.readMeaningModel("potion-base-8M", (bytes) => progress.push(bytes))).toEqual(
+      new Uint8Array([1, 2, 3]),
+    );
+    expect(progress).toEqual([2, 3]);
   });
 
   it("reads null for an unknown model or a failed fetch", async () => {

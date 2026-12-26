@@ -89,8 +89,11 @@ declare global {
       /** Shows the file in Finder (or the system's file manager); false when it no longer exists. */
       revealFile: (filePath: string) => Promise<boolean>;
       openDocs: (page: DocsPage) => void;
-      /** The meaning model `id` names (`MEANING_MODELS`), or null when this build doesn't have it. */
-      readMeaningModel: (id: string) => Promise<Uint8Array | null>;
+      /**
+       * The meaning model `id` names (`MEANING_MODELS`), or null when this build doesn't have it. The web
+       * reports the bytes read so far.
+       */
+      readMeaningModel: (id: string, onProgress?: (bytesRead: number) => void) => Promise<Uint8Array | null>;
       /** The third-party software the app ships, with its licences; empty when the build has no list. */
       readThirdPartyLicenses: () => Promise<ThirdPartyLicense[]>;
       /** Opens Chromium's licences (LICENSES.chromium.html) in the browser; false when it's missing. */

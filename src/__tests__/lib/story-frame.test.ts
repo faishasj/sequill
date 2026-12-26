@@ -83,6 +83,26 @@ describe("runStoryFrame", () => {
       expect(output()).toEqual(["Where?", "head north", "North."]);
     });
 
+    it("holds a reply until the model has loaded", () => {
+      const { send, output } = setup();
+      send({ type: "meaningLoading", loading: true });
+      send({ type: "start", story: meaningStory });
+      reply("head north");
+      expect(output()).toEqual(["Where?"]);
+      send({ type: "meaning", model: readMeaningModel() });
+      send({ type: "meaningLoading", loading: false });
+      expect(output()).toEqual(["Where?", "head north", "North."]);
+    });
+
+    it("sends a held reply without the model when that can't be loaded", () => {
+      const { send, output } = setup();
+      send({ type: "meaningLoading", loading: true });
+      send({ type: "start", story: meaningStory });
+      reply("go north");
+      send({ type: "meaningLoading", loading: false });
+      expect(output()).toEqual(["Where?", "go north", "North."]);
+    });
+
     it("matches like = without the model, and reports one that won't load", () => {
       const { send, output, reports } = setup();
       send({ type: "meaning", model: new Uint8Array([1, 2, 3]) });

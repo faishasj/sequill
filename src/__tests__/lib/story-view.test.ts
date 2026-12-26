@@ -1062,6 +1062,29 @@ describe("createPlayer warming texts for meaning", () => {
     expect(causes).toEqual(["start", "start"]);
     expect(player.state().currentNodeId).toBe("d");
   });
+
+  it("takes other replies once the run moves on from one still warming", () => {
+    const { player, calls } = setup();
+    player.start(meaningStory);
+    player.submit("go north");
+    player.start(meaningStory, "d");
+    player.start(meaningStory);
+    player.submit("open the door");
+    calls[1].done();
+    expect(player.state().currentNodeId).toBe("a");
+    calls[calls.length - 1].done();
+    expect(player.state().currentNodeId).toBe("d");
+  });
+
+  it("keeps a reply in its field, locked, while it warms", () => {
+    const { player, calls } = setup();
+    const text = document.getElementById("text") as HTMLInputElement;
+    player.start(meaningStory);
+    player.submit("go north");
+    expect(text).toMatchObject({ value: "go north", readOnly: true });
+    calls[1].done();
+    expect(text).toMatchObject({ value: "", readOnly: false });
+  });
 });
 
 describe("createPlayer typewriter", () => {

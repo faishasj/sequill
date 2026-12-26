@@ -214,4 +214,18 @@ describe("the meaning model", () => {
     await finishReading("mdbr-leaf-mt", readMeaningModel());
     expect(types()).toEqual(["start", "meaning"]);
   });
+
+  it("has the frame hold replies until it's loaded or can't be", async () => {
+    open({ nodes, paths: [path("fork", "happy"), path("happy", "else", [responseMeans("go")])], startNodeId: "fork" });
+    const { load, commands, sent } = run();
+    load();
+    expect(sent("meaningLoading")).toEqual([{ type: "meaningLoading", loading: true }]);
+    await finishReading("potion-base-8M", null);
+    expect(commands.pop()).toEqual({ type: "meaningLoading", loading: false });
+
+    act(() => useStore.getState().setMeaningModel("mdbr-leaf-mt"));
+    expect(commands.pop()).toEqual({ type: "meaningLoading", loading: true });
+    await finishReading("mdbr-leaf-mt", readMeaningModel());
+    expect(commands.slice(-2).map(({ type }) => type)).toEqual(["meaning", "meaningLoading"]);
+  });
 });

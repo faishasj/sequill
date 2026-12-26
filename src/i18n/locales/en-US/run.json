@@ -36,5 +36,7 @@
   "story": "Story",
   "builtIn": "Built-in",
   "theme": "Theme",
+  "repliesWait": "Replies wait until it's ready.",
+  "startWaits": "The story starts when it's ready.",
   "noStartNode": "Mark a node as start to run the story."
 }

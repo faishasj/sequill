@@ -28,7 +28,7 @@ import {
   mergeUserData,
   reconcileRecentFiles,
 } from "./user-data";
-import { downloadFile, pickFile, readAsDataUrl, readAsText } from "./files";
+import { downloadFile, pickFile, readAsDataUrl, readAsText, readBytes } from "./files";
 import { USER_DATA_KEY, applyPageColorMode, readUserDataJson } from "./page-appearance";
 import { t } from "@i18n";
 import { parseStoryFile } from "../utils/storyFiles";
@@ -462,11 +462,11 @@ export const createWebMenuAPI = (): MenuAPI => {
     },
     revealFile: async () => false,
 
-    readMeaningModel: async (id) => {
+    readMeaningModel: async (id, onProgress) => {
       const model = MEANING_MODELS.find((m) => m.id === id);
       if (!model) return null;
       const response = await fetch(`/models/${model.file}`);
-      return response.ok ? new Uint8Array(await response.arrayBuffer()) : null;
+      return response.ok ? readBytes(response, onProgress) : null;
     },
     readThirdPartyLicenses: async () => {
       try {

@@ -1398,7 +1398,10 @@ interface PixelAdventure {
   endRule: string;
 }
 
-/** Latest picture above the current step; only the text area scrolls. */
+/**
+ * Latest picture above the current step; only the text area scrolls. Chained sibling searches inside
+ * `:has()` make each step of a long run slower than the last.
+ */
 const pixelAdventureCss = (t: PixelAdventure) => `
 @font-face {
   font-family: "${t.font}";
@@ -1525,24 +1528,23 @@ body:has(#output .previousResponse) #blurb { display: none; }
 
 #output { display: flex; flex-direction: column; }
 
-/* Hide earlier steps without removing their pictures. */
+/* Hide earlier steps without removing the latest picture. A reply that got an error starts no step. */
 #output { position: relative; }
+#output > * { margin: 0 0 1em; }
 
-.node,
-.previousResponse { position: absolute; top: 0; left: 0; right: 0; height: 0; margin: 0; overflow: hidden; visibility: hidden; }
-
-#output:has(.node.current):not(:has(.previousResponse ~ .node.current)) > *,
-.previousResponse:has(~ .node.current):not(:has(~ .previousResponse ~ .node.current)),
-.previousResponse:has(~ .node.current):not(:has(~ .previousResponse ~ .node.current)) ~ *,
-#output:not(:has(.current)):not(:has(.previousResponse)) > *,
-#output:not(:has(.current)) > .previousResponse:not(:has(~ .previousResponse)),
-#output:not(:has(.current)) > .previousResponse:not(:has(~ .previousResponse)) ~ * {
-  position: relative;
-  height: auto;
-  margin: 0 0 1em;
-  overflow: visible;
-  visibility: visible;
+#output > :has(~ .previousResponse + :not(.errorMessage)),
+#output > :has(~ .previousResponse:last-child) {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 0;
+  margin: 0;
+  overflow: hidden;
+  visibility: hidden;
 }
+
+.node:has(~ .node img) img { display: none; }
 
 .node p { margin: 0 0 0.5em; }
 .node p:last-child { margin-bottom: 0; }

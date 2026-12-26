@@ -69,6 +69,10 @@ describe("built-in themes", () => {
     expect(getThemeCss(id)).toContain(rule);
   });
 
+  it.each([["bitquest"], ["gloam"]])("%s finds the latest step without chained sibling searches", (id) => {
+    expect(getThemeCss(id)).not.toMatch(/:has\([^)]*~[^)]*~/);
+  });
+
   it("leaves #stage::before to Spotlight stories' own CSS", () => {
     expect(getThemeCss("spotlight")).not.toContain("#stage::before");
   });

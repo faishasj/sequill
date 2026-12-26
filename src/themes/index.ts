@@ -1527,7 +1527,7 @@ body:has(#output .previousResponse) #blurb { display: none; }
 
 /* Hide earlier steps without removing their pictures. */
 #output { position: relative; }
-#output > * { margin: 0 0 1em; }
+#output > * { position: relative; margin: 0 0 1em; }
 
 #output > :has(~ .previousResponse + :not(.errorMessage)),
 #output > :has(~ .previousResponse:last-child) {

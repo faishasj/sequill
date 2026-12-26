@@ -49,7 +49,6 @@ export const SoundEditor: React.FC<{
         display: "flex",
         flexDirection: "column",
         gap: "4px",
-        scrollMarginTop: "26px",
         p: "4px 8px 6px 24px",
         backgroundColor: "tokens.raised",
         borderTop: "1px solid",
@@ -64,7 +63,6 @@ export const SoundEditor: React.FC<{
         size="small"
         value={draft.name}
         onChange={(e) => onChange({ ...draft, name: e.target.value })}
-        onFocus={(e) => e.target.select()}
         error={!!error}
         inputProps={{ "aria-label": t("sounds.name"), spellCheck: false }}
       />

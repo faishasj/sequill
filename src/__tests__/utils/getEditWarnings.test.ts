@@ -128,4 +128,12 @@ describe("getSoundDeletionWarning", () => {
     expect(getSoundDeletionWarning(s, "rain")).toBe("2 nodes still play it. Those actions will stop working.");
     expect(getSoundDeletionWarning(s, "door")).toBeNull();
   });
+
+  it("counts a script that names the sound", () => {
+    const script = 'sequill.play("door"); sequill.playMusic("rain");';
+    expect(getSoundDeletionWarning({ ...s, script }, "door")).toBe("The script still plays it. Those calls will stop working.");
+    expect(getSoundDeletionWarning({ ...s, script }, "rain")).toBe(
+      "2 nodes still play it. Those actions will stop working. The script still plays it. Those calls will stop working.",
+    );
+  });
 });

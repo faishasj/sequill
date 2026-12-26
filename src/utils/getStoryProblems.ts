@@ -193,7 +193,7 @@ const severityOrder = (p: Problem) => (p.severity === "error" ? 0 : 1);
 export type NodeUses = Map<string, Set<string>>;
 
 /** Whether the script writes the sound's name as a string, as `sequill.play` takes it. */
-const namesSound = (script: string | undefined, name: string): boolean =>
+export const namesSound = (script: string | undefined, name: string): boolean =>
   ['"', "'", "`"].some((quote) => script?.includes(quote + name + quote));
 
 const analyseStory = ({

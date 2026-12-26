@@ -39,8 +39,4 @@ describe.each([["bitquest"], ["gloam"]])("%s", (id) => {
   it("positions entries, so custom CSS can anchor to them", () => {
     expect(css).toContain("#output > * { position: relative;");
   });
-
-  it("draws pictures from only the 20 latest nodes that have one", () => {
-    expect(css).toContain(".node:nth-last-child(n + 21 of .node:has(img)) img { display: none; }");
-  });
 });

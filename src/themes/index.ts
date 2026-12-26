@@ -936,7 +936,7 @@ body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
 .node p, .previousResponse p { margin: 0; }
 .node p + p { margin-top: 0.5em; }
 
-/* A node's picture fills the screen behind the scene until a later picture covers it. */
+/* A node's picture fills the screen behind the scene until another node's pictures replace it. */
 .node img {
   position: fixed;
   top: 0;
@@ -948,6 +948,8 @@ body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
   object-fit: cover;
   visibility: visible;
 }
+
+.node:nth-last-child(n + 2 of .node:has(img)) img { visibility: hidden; }
 
 a.link { cursor: pointer; }
 a.link:not([href]) { color: inherit; text-decoration: none; cursor: default; }
@@ -1053,9 +1055,11 @@ body[data-state="delay"] #output::after { content: none; }
 @media (prefers-reduced-motion: no-preference) {
   #buttons button, #restart { transition: background 0.15s, color 0.15s, border-color 0.15s; }
   .node.current { animation: scene-fade 0.3s ease-out; }
+  .node:nth-last-child(2 of .node:has(img)) img { animation: scene-hold 0.3s; }
 }
 
 @keyframes scene-fade { from { opacity: 0; } }
+@keyframes scene-hold { from, to { visibility: visible; } }
 `.trim();
 
 const rosewaterCss = `
@@ -1170,11 +1174,13 @@ body[data-state="delay"] #output::after { content: "\\2740"; display: inline-blo
 @media (prefers-reduced-motion: no-preference) {
   #buttons button, #restart { transition: background 0.2s, color 0.2s; }
   .node.current { animation: scene-fade 0.4s ease-out; }
+  .node:nth-last-child(2 of .node:has(img)) img { animation: scene-hold 0.4s; }
   body[data-state="auto"] .node.current > :last-child::after,
   body[data-state="delay"] #output::after { animation: scene-turn 3s linear infinite; }
 }
 
 @keyframes scene-fade { from { opacity: 0; } }
+@keyframes scene-hold { from, to { visibility: visible; } }
 @keyframes scene-turn { to { transform: rotate(360deg); } }
 `.trim();
 
@@ -1303,6 +1309,7 @@ body[data-state="delay"] #output::after { content: "\\2022 \\2022 \\2022"; align
 
 @media (prefers-reduced-motion: no-preference) {
   .node.current, .previousResponse { animation: scene-rise 0.25s ease-out; }
+  .node:nth-last-child(2 of .node:has(img)) img { animation: scene-hold 0.25s; }
   #buttons button { animation: scene-rise 0.3s ease-out backwards; transition: background 0.12s, transform 0.12s, box-shadow 0.12s; }
   #buttons button:nth-child(2) { animation-delay: 0.06s; }
   #buttons button:nth-child(3) { animation-delay: 0.12s; }
@@ -1311,6 +1318,7 @@ body[data-state="delay"] #output::after { content: "\\2022 \\2022 \\2022"; align
 }
 
 @keyframes scene-rise { from { opacity: 0; transform: translateY(10px); } }
+@keyframes scene-hold { from, to { visibility: visible; } }
 `.trim();
 
 const letterboxCss = `
@@ -1382,6 +1390,7 @@ body[data-state="delay"] #output::after { content: "\\2014"; color: #8f897c; }
 
 @media (prefers-reduced-motion: no-preference) {
   .node.current { animation: scene-fade 0.6s ease-out; }
+  .node:nth-last-child(2 of .node:has(img)) img { animation: scene-hold 0.6s; }
   /* With motion, the film opens on a title card over the picture that fades out. */
   #title {
     top: 11vh;
@@ -1408,6 +1417,7 @@ body[data-state="delay"] #output::after { content: "\\2014"; color: #8f897c; }
 }
 
 @keyframes scene-fade { from { opacity: 0; } }
+@keyframes scene-hold { from, to { visibility: visible; } }
 @keyframes scene-title { 0% { opacity: 0; } 20% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; } }
 `.trim();
 
@@ -1456,7 +1466,7 @@ const pixelAdventureCss = (t: PixelAdventure) => `
   --head-top: 16px;
 }
 
-/* The latest picture stays pinned at the top until a later one covers it; the strip sits under it. */
+/* The latest picture stays pinned at the top until another node's pictures replace it; the strip sits under it. */
 body:has(.node img) { --head-top: calc(var(--pic-top) + var(--pic-h) + 12px); }
 
 /* One screen that never scrolls: the text area under the strip scrolls on its own. */
@@ -1587,7 +1597,7 @@ body:not([data-state="ended"]) #sound + #restart { right: calc(50% - var(--scree
   visibility: hidden;
 }
 
-.node:nth-last-child(n + 21 of .node:has(img)) img { display: none; }
+.node:nth-last-child(n + 2 of .node:has(img)) img { visibility: hidden; }
 
 .node p { margin: 0 0 0.5em; }
 .node p:last-child { margin-bottom: 0; }

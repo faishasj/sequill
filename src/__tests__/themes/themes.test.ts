@@ -75,6 +75,24 @@ describe("built-in themes", () => {
     expect(getThemeCss(id)).not.toMatch(/:has\([^)]*~[^)]*~/);
   });
 
+  it.each([["spotlight"], ["rosewater"], ["pocket"], ["letterbox"], ["bitquest"], ["gloam"]])(
+    "%s shows only the pictures of the latest node that has any",
+    (id) => {
+      expect(getThemeCss(id)).toContain(
+        ".node:nth-last-child(n + 2 of .node:has(img)) img { visibility: hidden; }",
+      );
+    },
+  );
+
+  it.each([["spotlight"], ["rosewater"], ["pocket"], ["letterbox"]])(
+    "%s keeps the previous picture until the next one has faded in",
+    (id) => {
+      const css = getThemeCss(id);
+      const [, fade] = css.match(/\.node\.current[^{]*\{ animation: scene-(?:fade|rise) ([\d.]+s)/);
+      expect(css).toContain(`.node:nth-last-child(2 of .node:has(img)) img { animation: scene-hold ${fade}; }`);
+    },
+  );
+
   it("leaves #stage::before to Spotlight stories' own CSS", () => {
     expect(getThemeCss("spotlight")).not.toContain("#stage::before");
   });

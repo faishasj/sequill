@@ -13,13 +13,15 @@ import {
 } from "@mui/material";
 import { selectProblemCounts, selectStory } from "@features/story-editor/store";
 import {
+  selectLayout,
   selectSetLayout,
   selectStoryExport,
   StoryExport,
   useStore,
 } from "@store";
-import { AlertSnackbar, DownloadIcon, Hint, LabelledField, SeverityIcon } from "@ui";
+import { AlertSnackbar, DownloadIcon, Hint, LabelledField, LoadingBar, SeverityIcon, useLoadingDelay } from "@ui";
 import {
+  afterPaint,
   compileStory,
   ExportSummaryRow,
   fileNameOf,
@@ -29,6 +31,7 @@ import {
   loadMeaningModel,
   usesMeaning,
 } from "@utils";
+import { MeaningModelProgress } from "../../meaning-model-progress";
 import { IS_WEB } from "../../../../../platform";
 import {
   ExportFormat,
@@ -70,6 +73,9 @@ export const ExportTab: React.FC = () => {
   const { errors } = useStore(selectProblemCounts);
   const setLayout = useStore(selectSetLayout);
 
+  const { exporting } = useStore(selectLayout);
+  const showModelLoading = useLoadingDelay(exporting === "loadingModel");
+
   const [exported, setExported] = useState<string | null>(null);
 
   const { format } = record;
@@ -93,14 +99,18 @@ export const ExportTab: React.FC = () => {
     setLayout({ panelOpen: true, panelTab: "problems", problemFilter: { ...problemFilter, error: true } });
   }, [setLayout]);
 
-  const handleExport = useCallback(async () => {
+  const exportStory = useCallback(async () => {
     let meaningModel = "";
-    if (usesMeaning(story)) {
+    const withMeaning = usesMeaning(story);
+    setLayout({ exporting: withMeaning ? "loadingModel" : "writing" });
+    await afterPaint();
+    if (withMeaning) {
       const loaded = await loadMeaningModel(story.meaningModel);
       if (!loaded) {
         setLayout({ errorMessage: t("export.exportFailed", { reason: t("export.meaningModelMissing") }) });
         return;
       }
+      setLayout({ exporting: "writing" });
       meaningModel = loaded.base64();
     }
     const files = compileStory(story, getCompileOptions(format), meaningModel);
@@ -113,6 +123,15 @@ export const ExportTab: React.FC = () => {
     updateStoryExport({ filePath: result.filePath, exportedAt: new Date().toISOString() });
     setExported(story.title);
   }, [story, format, record.filePath, setLayout, t]);
+
+  const handleExport = useCallback(async () => {
+    if (useStore.getState().layout.exporting) return;
+    try {
+      await exportStory();
+    } finally {
+      setLayout({ exporting: null });
+    }
+  }, [exportStory, setLayout]);
 
   const handleReveal = useCallback(async () => {
     if (!record.filePath) return;
@@ -248,11 +267,14 @@ export const ExportTab: React.FC = () => {
         variant="contained"
         disableElevation
         onClick={handleExport}
-        startIcon={<DownloadIcon sx={{ fontSize: "12px" }} />}
+        aria-disabled={exporting !== null}
+        startIcon={exporting ? undefined : <DownloadIcon sx={{ fontSize: "12px" }} />}
+        endIcon={exporting ? <LoadingBar size="small" /> : undefined}
         sx={{ height: "30px", fontSize: "12px" }}
       >
-        {IS_WEB ? t("export.downloadStory") : t("export.exportStory")}
+        {exporting ? t("export.exporting") : IS_WEB ? t("export.downloadStory") : t("export.exportStory")}
       </Button>
+      {showModelLoading && <MeaningModelProgress modelId={story.meaningModel} />}
 
       {record.filePath && (
         <Box sx={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: "4px" }}>

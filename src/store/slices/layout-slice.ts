@@ -65,6 +65,10 @@ export interface LayoutState {
   openingTitle: string | null;
   /** Autosave's progress, shown in the status bar; null while autosave isn't writing to a file. */
   saveStatus: SaveStatus | null;
+  /** True during Save and Save as…, whatever autosave is doing. */
+  savingFile: boolean;
+  /** What an export is doing; null while there's none. */
+  exporting: "loadingModel" | "writing" | null;
   /** A comment just added, open for editing; it joins the story when its first edit ends. */
   commentDraft: StoryComment | null;
   editingCommentId: string | null;
@@ -107,6 +111,8 @@ export const initialLayoutState: LayoutState = {
   errorMessage: null,
   openingTitle: null,
   saveStatus: null,
+  savingFile: false,
+  exporting: null,
   commentDraft: null,
   editingCommentId: null,
   commentsHidden: false,

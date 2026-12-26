@@ -43,6 +43,32 @@ describe("TypewriterSpeedField", () => {
     expect(input.value).toBe(String(expected));
   });
 
+  it.each([
+    [undefined, "ArrowUp", 200],
+    [undefined, "ArrowDown", 180],
+    [190, "ArrowUp", 200],
+    [190, "ArrowDown", 180],
+    [45, "ArrowUp", 50],
+    [45, "ArrowDown", 40],
+    [1, "ArrowUp", 10],
+    [10, "ArrowDown", 1],
+    [991, "ArrowUp", 1000],
+  ])("steps from %p with %s to %i", (initial, key, expected) => {
+    const { input, onChange } = setup(initial);
+    fireEvent.keyDown(input, { key });
+    expect(onChange).toHaveBeenCalledWith(expected);
+    expect(input.value).toBe(String(expected));
+  });
+
+  it.each([
+    [1, "ArrowDown"],
+    [1000, "ArrowUp"],
+  ])("stays at %i on %s", (initial, key) => {
+    const { input, onChange } = setup(initial);
+    fireEvent.keyDown(input, { key });
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it("goes back to the default when cleared", () => {
     const { input, onChange } = setup(45);
     fireEvent.change(input, { target: { value: "" } });

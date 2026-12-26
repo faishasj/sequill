@@ -40,6 +40,7 @@ const story = (...nodes: RunNode[]): RunStory => ({
   bounds: {},
   replaceNode: false,
   typewriter: false,
+  typewriterSpeed: 190,
   display: {
     list: { separator: ", ", lastSeparator: ", ", empty: "" },
     number: { thousands: "", decimalMark: "." },
@@ -1021,6 +1022,31 @@ describe("createPlayer typewriter", () => {
     jest.advanceTimersByTime(16);
     expect(shown()).toEqual(["Hel"]);
     jest.advanceTimersByTime(16);
+    expect(shown()).toEqual(["Hello"]);
+  });
+
+  it.each([
+    [10, 100, ["H", "He", "Hel"]],
+    [60, 17, ["H", "He", "Hel"]],
+    [125, 16, ["He", "Hell", "Hello"]],
+    [100, 16, ["H", "Hel", "Hell"]],
+  ])("types %i characters a second", (typewriterSpeed, tick, steps) => {
+    const { player, shown } = setup();
+    player.start({ ...typed, typewriterSpeed });
+    steps.forEach((step) => {
+      jest.advanceTimersByTime(tick - 1);
+      expect(shown()).not.toEqual([step]);
+      jest.advanceTimersByTime(1);
+      expect(shown()).toEqual([step]);
+    });
+  });
+
+  it("types the rest at a speed changed part way", () => {
+    const { player, shown } = setup();
+    player.start({ ...typed, typewriterSpeed: 10 });
+    jest.advanceTimersByTime(100);
+    player.setStory({ ...typed, typewriterSpeed: 250 });
+    jest.advanceTimersByTime(100);
     expect(shown()).toEqual(["Hello"]);
   });
 

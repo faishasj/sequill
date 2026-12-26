@@ -17,6 +17,8 @@
   "customCssHint": "Custom CSS loads after the theme and can override it.",
   "typewriter": "Typewriter",
   "typewriterHint": "Text appears character by character. Click or press a key to show it all.",
+  "typewriterSpeed": "Speed",
+  "typewriterSpeedUnit": "characters/s",
   "rememberProgress": "Remember progress",
   "rememberProgressHint": "Exported stories resume where the reader left off.",
   "language": "Language",

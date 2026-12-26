@@ -388,6 +388,14 @@ describe("an exported story", () => {
       expect(again.shown()).toEqual(["Name?", "Ada", "Hi Ada", "Bye"]);
       expect(document.querySelector(".typing")).toBeNull();
     });
+
+    it("types at the story's speed", () => {
+      const play = playExport({ ...typed, typewriterSpeed: 20 });
+      play.wait(50);
+      expect(play.shown()).toEqual(["N"]);
+      play.wait(150);
+      expect(play.shown()).toEqual(["Name"]);
+    });
   });
 
   describe("saving progress", () => {

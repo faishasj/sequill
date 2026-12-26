@@ -17,6 +17,7 @@ import {
   SelectCaret,
   TextValueField,
   ThemePreview,
+  TypewriterSpeedField,
 } from "@ui";
 import { getCssSummary, getScriptSummary } from "@utils";
 import { MEANING_MODEL_LABEL } from "@models";
@@ -193,13 +194,21 @@ export const SettingsTab: React.FC = () => {
     ),
     reader: (
       <>
-        <Checkbox
-          id={FIELDS.typewriter.id}
-          label={t("storySettings.typewriter")}
-          hint={t("storySettings.typewriterHint")}
-          checked={story.typewriter === true}
-          onChange={(checked) => updateStory({ typewriter: checked ? true : undefined }, t("undo.setTypewriter"))}
-        />
+        <Box sx={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+          <Checkbox
+            id={FIELDS.typewriter.id}
+            label={t("storySettings.typewriter")}
+            hint={t("storySettings.typewriterHint")}
+            checked={story.typewriter === true}
+            onChange={(checked) => updateStory({ typewriter: checked ? true : undefined }, t("undo.setTypewriter"))}
+          />
+          {story.typewriter && (
+            <TypewriterSpeedField
+              value={story.typewriterSpeed}
+              onChange={(typewriterSpeed) => updateStory({ typewriterSpeed }, t("undo.setTypewriterSpeed"))}
+            />
+          )}
+        </Box>
         <Checkbox
           id={FIELDS.rememberProgress.id}
           label={t("storySettings.rememberProgress")}

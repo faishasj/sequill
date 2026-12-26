@@ -59,10 +59,11 @@ Reference for persisted story data, editor model operations and migrations. See 
 ## Typewriter
 
 - `Story.typewriter` is stored only as `true`, absent when off; `buildRunStory` passes it on as `RunStory.typewriter` (see [typewriter](story-runtime.md#typewriter))
+- `Story.typewriterSpeed` is characters a second, absent for `DEFAULT_TYPEWRITER_SPEED`; `getTypewriterSpeed` fills it in and clamps it to `TYPEWRITER_SPEED_LIMITS`. Turning Typewriter off keeps it
 
 ## New stories and nodes
 
-- `newStory(newNodes, newStories)` starts with `newDefaultNode`, persisting New stories settings: meaning model and threshold, typewriter (only true) and remember progress (only false); omit default values.
+- `newStory(newNodes, newStories)` starts with `newDefaultNode`, persisting New stories settings: meaning model and threshold, typewriter (only true), typewriter speed and remember progress (only false); omit default values.
 - `newDefaultNode(defaults)` applies New nodes settings (path type, size, and reply matching flags only when on) both on the canvas and for the initial node.
 
 ## Portals

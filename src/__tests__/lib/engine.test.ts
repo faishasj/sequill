@@ -116,6 +116,19 @@ describe("buildRunStory", () => {
     expect(buildRunStory(story([node("a", "A")], [], { typewriter: true })).typewriter).toBe(true);
     expect(buildRunStory(story([node("a", "A")], [])).typewriter).toBe(false);
   });
+
+  it.each([
+    [undefined, 190],
+    [40, 40],
+    [0, 1],
+    [-5, 1],
+    [5000, 1000],
+    [NaN, 190],
+    ["fast", 190],
+  ])("reads a typewriter speed of %p as %i", (typewriterSpeed, expected) => {
+    const run = buildRunStory(story([node("a", "A")], [], { typewriterSpeed: typewriterSpeed as number }));
+    expect(run.typewriterSpeed).toBe(expected);
+  });
 });
 
 describe("list format", () => {

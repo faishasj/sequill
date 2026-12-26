@@ -13,6 +13,9 @@ export {};
 /** Null when the save dialog is cancelled. */
 type SaveResult = { filePath: string } | { error: string } | null;
 
+/** `size` is in bytes. */
+type OnFilePicked = (name: string, size: number) => void;
+
 declare global {
   interface Window {
     menuAPI: {
@@ -30,8 +33,8 @@ declare global {
       /** Resolves to why the write failed, or null. */
       writeRecovery: (json: string) => Promise<string | null>;
       clearRecovery: () => Promise<void>;
-      /** Asks for a story file and reads it; null when the dialog is cancelled. */
-      openStory: () => Promise<StoryFileRead | null>;
+      /** Asks for a story file and reads it, calling `onPicked` first; null when the dialog is cancelled. */
+      openStory: (onPicked?: OnFilePicked) => Promise<StoryFileRead | null>;
       openStoryByPath: (filePath: string) => Promise<StoryFileRead>;
       onNew: (callback: () => void) => () => void;
       onOpen: (callback: () => void) => () => void;
@@ -75,7 +78,7 @@ declare global {
       showAppMenu: (x: number, y: number) => void;
       onOpenExample: (callback: (themeId: string) => void) => () => void;
       selectImageFile: () => Promise<string | null>;
-      selectSoundFile: () => Promise<SoundFileRead | null>;
+      selectSoundFile: (onPicked?: OnFilePicked) => Promise<SoundFileRead | null>;
       /** Exports beside `lastPath` when given; resolves like a save. */
       exportStory: (
         files: ExportFiles,

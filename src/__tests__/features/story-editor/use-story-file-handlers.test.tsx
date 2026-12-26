@@ -8,6 +8,7 @@ import { MemoryRouter } from "react-router";
 import { Story } from "@models";
 import { useStore } from "@store";
 import { useStoryFileHandlers } from "../../../features/story-editor/hooks/use-story-file-handlers";
+import { SLOW_STORY_SIZE } from "../../../features/story-editor/hooks/opening-story";
 import { node, sound, story as newStory } from "../../fixtures/storyBuilder";
 import { installEditorDom, openStory } from "../../helpers/editor";
 import { renderWithTheme } from "../../helpers/renderWithTheme";
@@ -139,6 +140,25 @@ describe("opening", () => {
     await discardDialog();
     await userEvent.click(screen.getByRole("button", { name: "Discard changes" }));
     expect(state().story.title).toBe("Squall");
+  });
+
+  it("shows no opening notice behind a question or after a file that can't be opened", async () => {
+    await setup();
+    rename("Gale");
+    const large = { script: "x".repeat(SLOW_STORY_SIZE) };
+    api.openStory.mockResolvedValue(file("/stories/squall.sequill", "Squall", large));
+    await choose("onOpen");
+    await discardDialog();
+    expect(state().layout.openingTitle).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Discard changes" }));
+    expect(state().layout.openingTitle).toBe("squall");
+    await waitFor(() => expect(state().story.title).toBe("Squall"));
+
+    act(() => state().setLayout({ openingTitle: null }));
+    api.openStory.mockResolvedValue({ filePath: "/stories/notes.json", storyJson: `"${large.script}"` });
+    await choose("onOpen");
+    await waitFor(() => expect(state().layout.errorMessage).toContain("notes"));
+    expect(state().layout.openingTitle).toBeNull();
   });
 
   it("saves changes to the story's file instead of asking", async () => {

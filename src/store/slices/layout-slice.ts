@@ -61,6 +61,8 @@ export interface LayoutState {
   moveToPortalOpen: boolean;
   /** Shown in the editor's error snackbar until dismissed or timed out. */
   errorMessage: string | null;
+  /** The title in the notice covering the app while a large story opens; null hides it. */
+  openingTitle: string | null;
   /** Autosave's progress, shown in the status bar; null while autosave isn't writing to a file. */
   saveStatus: SaveStatus | null;
   /** A comment just added, open for editing; it joins the story when its first edit ends. */
@@ -103,6 +105,7 @@ export const initialLayoutState: LayoutState = {
   paletteOpen: false,
   moveToPortalOpen: false,
   errorMessage: null,
+  openingTitle: null,
   saveStatus: null,
   commentDraft: null,
   editingCommentId: null,

@@ -15,6 +15,7 @@ import {
   protocol,
   session,
   shell,
+  WebContents,
 } from "electron";
 import { spawnSync } from "child_process";
 import * as fs from "fs";
@@ -784,7 +785,12 @@ handleIpc("clear-recovery", async (): Promise<void> => {
   );
 });
 
-handleIpc("open-story", async (): Promise<StoryFileRead | null> => {
+const reportPicked = async (sender: WebContents, channel: string, filePath: string) => {
+  const size = await fs.promises.stat(filePath).then((stats) => stats.size, () => 0);
+  if (!sender.isDestroyed()) sender.send(channel, path.basename(filePath), size);
+};
+
+handleIpc("open-story", async (event): Promise<StoryFileRead | null> => {
   let openedPath: string;
   try {
     const result = await dialog.showOpenDialog({
@@ -799,6 +805,7 @@ handleIpc("open-story", async (): Promise<StoryFileRead | null> => {
     return null;
   }
   rememberDialogFolder(openedPath);
+  await reportPicked(event.sender, "story-file-picked", openedPath);
   return readStoryFile(chooseFile(openedPath));
 });
 
@@ -834,7 +841,7 @@ handleIpc("select-image-file", async () => {
   }
 });
 
-handleIpc("select-sound-file", async (): Promise<SoundFileRead | null> => {
+handleIpc("select-sound-file", async (event): Promise<SoundFileRead | null> => {
   try {
     const result = await dialog.showOpenDialog({
       properties: ["openFile"],
@@ -844,6 +851,7 @@ handleIpc("select-sound-file", async (): Promise<SoundFileRead | null> => {
     if (result.canceled || !result.filePaths.length) return null;
     const filePath = result.filePaths[0];
     rememberDialogFolder(filePath);
+    await reportPicked(event.sender, "sound-file-picked", filePath);
     return await readSoundFile(filePath);
   } catch (error) {
     console.error("Error selecting sound file:", error);

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef } from "react";
 import { useNavigate } from "react-router";
 import { useStore } from "@store";
 import { openStoryFile } from "@utils";
+import { readStory } from "@features/story-editor/hooks/opening-story";
 import { addStoryToRecent } from "@features/story-editor/hooks/keep-opened-story";
 
 /** The latest click on a recent story, from any list: an earlier one still reading gives way to it. */
@@ -28,10 +29,16 @@ export const useOpenRecent = (ready: boolean) => {
       if (!ready) return null;
       const request = ++latestRequest;
       const { loadCount } = useStore.getState();
-      const read = await window.menuAPI.openStoryByPath(filePath);
-      if (!mounted.current || request !== latestRequest || useStore.getState().loadCount !== loadCount) return null;
+      const { read, opening } = await readStory(filePath, title);
+      if (!mounted.current || request !== latestRequest || useStore.getState().loadCount !== loadCount) {
+        opening.hide();
+        return null;
+      }
       const opened = openStoryFile(read, title);
-      if ("error" in opened) return opened.error;
+      if ("error" in opened) {
+        opening.hide();
+        return opened.error;
+      }
       const { story } = opened;
       loadStory(story, filePath);
       addStoryToRecent(filePath, story.title);

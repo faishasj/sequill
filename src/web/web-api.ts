@@ -332,9 +332,10 @@ export const createWebMenuAPI = (): MenuAPI => {
 
     // Read without persisting; keepOpenedStory stores accepted imports. Unstored failures use the
     // picked filename.
-    openStory: async () => {
+    openStory: async (onPicked) => {
       const file = await pickFile(".sequill,application/json");
       if (!file) return null;
+      onPicked?.(file.name, file.size);
       let storyJson: string;
       try {
         storyJson = await readAsText(file);
@@ -423,9 +424,10 @@ export const createWebMenuAPI = (): MenuAPI => {
       );
       return file ? readAsDataUrl(file) : null;
     },
-    selectSoundFile: async () => {
+    selectSoundFile: async (onPicked) => {
       const file = await pickFile(SOUND_EXTENSIONS.map((extension) => `.${extension}`).join(","));
       if (!file) return null;
+      onPicked?.(file.name, file.size);
       try {
         const url = await readAsDataUrl(file);
         return toSoundFile(file.name, url.slice(url.indexOf(",") + 1)) ?? { name: file.name, data: "" };

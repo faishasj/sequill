@@ -591,6 +591,26 @@ describe("selectSoundFile", () => {
   });
 });
 
+describe("picking a file", () => {
+  it("names it before reading it, and nothing when cancelled", async () => {
+    const onPicked = jest.fn();
+    mocked(pickFile).mockResolvedValueOnce(new File(["12345"], "storm.sequill"));
+    mocked(readAsText).mockImplementationOnce(async () => {
+      expect(onPicked).toHaveBeenCalledWith("storm.sequill", 5);
+      return "[]";
+    });
+    await api.openStory(onPicked);
+    mocked(pickFile).mockResolvedValueOnce(new File(["123"], "bell.mp3"));
+    mocked(readAsDataUrl).mockResolvedValueOnce("data:audio/mpeg;base64,AAAA");
+    await api.selectSoundFile(onPicked);
+    expect(onPicked).toHaveBeenLastCalledWith("bell.mp3", 3);
+    mocked(pickFile).mockResolvedValue(null);
+    await api.openStory(onPicked);
+    await api.selectSoundFile(onPicked);
+    expect(onPicked).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe("readMeaningModel", () => {
   afterEach(() => {
     delete (globalThis as { fetch?: unknown }).fetch;

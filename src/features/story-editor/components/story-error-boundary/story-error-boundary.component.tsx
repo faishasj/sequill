@@ -1,8 +1,8 @@
 import React, { Component, useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
-import { useStore } from "@store";
-import { fileNameOf, toLoggedError } from "@utils";
+import { selectSetLayout, useStore } from "@store";
+import { afterPaint, fileNameOf, toLoggedError } from "@utils";
 import { selectHasUnsavedChanges } from "@features/story-editor/store";
 
 export interface WelcomeState {
@@ -71,6 +71,7 @@ export const StoryErrorBoundary: React.FC<{ children: React.ReactNode }> = ({ ch
   const { t } = useTranslation();
   const loadCount = useStore((state) => state.loadCount);
   const navigate = useNavigate();
+  const setLayout = useStore(selectSetLayout);
 
   const canRecover = useCallback(() => {
     const state = useStore.getState();
@@ -80,6 +81,19 @@ export const StoryErrorBoundary: React.FC<{ children: React.ReactNode }> = ({ ch
       !selectHasUnsavedChanges(state)
     );
   }, []);
+
+  // The canvas measures its nodes in the first paint and draws them in the next.
+  useEffect(() => {
+    let current = true;
+    void afterPaint()
+      .then(afterPaint)
+      .then(() => {
+        if (current) setLayout({ openingTitle: null });
+      });
+    return () => {
+      current = false;
+    };
+  }, [loadCount, setLayout]);
 
   // Navigate after the crash commits; navigating during the first render does nothing.
   const [openError, setOpenError] = useState<string | null>(null);

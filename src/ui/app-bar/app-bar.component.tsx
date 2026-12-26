@@ -61,6 +61,7 @@ export const AppBar = () => {
   const match = useMatch("/edit/:storyId");
   const storyId = match?.params?.storyId;
   const story = useStore(selectStory);
+  const openingTitle = useStore((state) => state.layout.openingTitle);
   const requestRun = useStore(selectRequestRun);
   const [webMenuAnchor, setWebMenuAnchor] = useState<HTMLElement | null>(null);
   const navigate = useNavigate();
@@ -101,18 +102,18 @@ export const AppBar = () => {
       >
         <Wordmark scale={2} />
       </Link>
-      {storyId && (
+      {(storyId || openingTitle !== null) && (
         <>
           <Typography aria-hidden color="text.secondary">
             ▸
           </Typography>
           <Typography noWrap sx={{ fontWeight: 500, fontSize: "13px" }}>
-            {story?.title || t("ui.untitledStory")}
+            {(openingTitle ?? story?.title) || t("ui.untitledStory")}
           </Typography>
         </>
       )}
       <Box sx={{ flex: 1 }} />
-      {storyId && (
+      {storyId && openingTitle === null && (
         <Button
           className="app-bar-no-drag"
           variant="contained"

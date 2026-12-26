@@ -103,6 +103,17 @@ describe("runStoryFrame", () => {
       expect(output()).toEqual(["Where?", "go north", "North."]);
     });
 
+    it("drops a held reply when the run steps back to the same node", () => {
+      const { send, output } = setup();
+      send({ type: "meaningLoading", loading: true });
+      send({ type: "start", story: meaningStory });
+      reply("go north");
+      send({ type: "resume", story: meaningStory, state: engine.start(meaningStory) });
+      expect(document.getElementById("text")).toMatchObject({ value: "", readOnly: false });
+      send({ type: "meaningLoading", loading: false });
+      expect(output()).toEqual(["Where?"]);
+    });
+
     it("drops a held reply when the run stops", () => {
       const { send, output, states } = setup();
       send({ type: "meaningLoading", loading: true });

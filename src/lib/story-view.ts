@@ -483,7 +483,10 @@ export const createPlayer = (
   };
 
   const go = (next: RunState, cause: StateCause) => {
-    if (replying && (next.currentNodeId !== replying.currentNodeId || next.inputMode !== replying.inputMode)) stopReplying();
+    const jumped = cause === "start" || cause === "resume";
+    if (replying && (jumped || next.currentNodeId !== replying.currentNodeId || next.inputMode !== replying.inputMode)) {
+      stopReplying();
+    }
     if (cause !== "script") resuming = cause === "resume";
     state = next;
     draw(cause !== "resume");

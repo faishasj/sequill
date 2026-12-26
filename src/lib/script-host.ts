@@ -1,5 +1,5 @@
 import type { RuntimeVariableMap } from "./runtime";
-import type { RunState, RunStory } from "./engine";
+import type { MusicChange, RunState, RunStory } from "./engine";
 
 export interface ScriptNodeInfo {
   nodeId: string;
@@ -15,7 +15,7 @@ export interface ScriptPlayer {
   reply: (text: string) => void;
   restart: () => void;
   play: (soundId: string) => void;
-  setMusic: (soundId?: string) => void;
+  changeMusic: (change: MusicChange) => void;
 }
 
 export type ScriptHost = ReturnType<typeof createScriptHost>;
@@ -94,15 +94,25 @@ export const createScriptHost = (random: () => number, onError: (message: string
       outsideCall("play()");
       player.play(id);
     },
-    /** Loops a sound as the music, in place of any other; the same one plays on. */
+    /** Loops a sound as music, over any other; one already playing carries on. */
     playMusic: (name: string) => {
       const id = lookupSound(name, "playMusic()");
       outsideCall("playMusic()");
-      player.setMusic(id);
+      player.changeMusic({ action: "PLAY_MUSIC", sound: id });
     },
-    stopMusic: () => {
+    /** Stops one sound's music, or all of it without a name. */
+    stopMusic: (name?: string) => {
+      const id = name === undefined ? undefined : lookupSound(name, "stopMusic()");
       outsideCall("stopMusic()");
-      if (player) player.setMusic();
+      if (player) player.changeMusic({ action: "STOP_MUSIC", sound: id });
+    },
+    /** Sets the volume of music that's playing, from 0 to 100. */
+    setMusicVolume: (name: string, volume: number) => {
+      const id = lookupSound(name, "setMusicVolume()");
+      if (typeof volume !== "number" || !isFinite(volume))
+        throw new Error(`setMusicVolume("${name}") needs a volume from 0 to 100`);
+      outsideCall("setMusicVolume()");
+      player.changeMusic({ action: "SET_MUSIC_VOLUME", sound: id, volume: volume });
     },
     random: () => random(),
   };

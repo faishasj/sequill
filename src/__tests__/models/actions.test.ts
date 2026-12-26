@@ -29,11 +29,4 @@ describe("sound actions", () => {
     expect(newSoundAction(ACTION.PLAY_MUSIC).sound).toBe("");
   });
 
-  it("stop music without naming a sound", () => {
-    expect(newSoundAction(ACTION.STOP_MUSIC, "creak")).toEqual({
-      action: ACTION.STOP_MUSIC,
-      variable: "",
-      value: "",
-    });
-  });
 });

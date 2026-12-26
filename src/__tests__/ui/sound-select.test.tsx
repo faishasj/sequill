@@ -40,3 +40,25 @@ describe("SoundSelect", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 });
+
+describe("SoundSelect with All music", () => {
+  it("lists it above the sounds, without Add sound", async () => {
+    const onPickAll = jest.fn();
+    renderWithTheme(<SoundSelect sounds={[sound("rain")]} value="" onChange={jest.fn()} onPickAll={onPickAll} isAll />);
+    const select = screen.getByRole("combobox", { name: "Sound" });
+    expect(select).toHaveTextContent("All music");
+    expect(select.parentElement).not.toHaveClass("Mui-error");
+    await userEvent.click(select);
+    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["All music", "", "rain"]);
+  });
+
+  it("picks all music", async () => {
+    const onPickAll = jest.fn();
+    const onChange = jest.fn();
+    renderWithTheme(<SoundSelect sounds={[sound("rain")]} value="rain" onChange={onChange} onPickAll={onPickAll} />);
+    await userEvent.click(screen.getByRole("combobox", { name: "Sound" }));
+    await userEvent.click(screen.getByRole("option", { name: "All music" }));
+    expect(onPickAll).toHaveBeenCalled();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+});

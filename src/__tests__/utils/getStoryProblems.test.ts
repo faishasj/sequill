@@ -25,6 +25,7 @@ import {
   path,
   playMusic,
   playSound,
+  setMusicVolume,
   portalRef,
   prose,
   responseIs,
@@ -786,6 +787,33 @@ describe("getStoryProblems", () => {
     it("reports actions with no sound or a deleted one, instead of the variable they don't have", () => {
       const s = story([node("a", "Hi", { onEnter: playMusic(undefined), onExit: playSound("gone") }), end("z")], [path("a", "z")]);
       expect(problemsOf(s, "node:a")).toEqual(["On exit action uses a deleted sound", "On enter action has no sound"]);
+    });
+
+    it("checks the sound and volume that Stop music and Set volume name", () => {
+      const onEnter = [
+        ...playMusic("rain"),
+        ...stopMusic(""),
+        ...stopMusic("gone"),
+        ...setMusicVolume("rain", "{{mood}}"),
+        ...setMusicVolume("rain", ""),
+        ...setMusicVolume("rain", "2 +"),
+      ];
+      const s = story([node("a", "Hi", { onEnter }), end("z")], [path("a", "z")], {
+        sounds: [sound("rain")],
+        variables: [numberVariable("mood")],
+      });
+      expect(getStoryProblems(s).map((group) => group.key)).toEqual(["node:a"]);
+      expect(problemsOf(s, "node:a")).toEqual([
+        "On enter action uses a deleted sound",
+        "On enter action has no sound",
+        "On enter action has no volume",
+        "On enter action has an invalid volume “2 +”",
+      ]);
+    });
+
+    it("counts a sound as used only where it's played", () => {
+      const nodes = [node("a", "Hi", { onEnter: [...stopMusic("rain"), ...setMusicVolume("rain", "5")] }), end("z")];
+      expect(problemsOf(story(nodes, [path("a", "z")], { sounds: [sound("rain")] }), "sound:rain")).toEqual(["Never used"]);
     });
 
     it("warns about a one-off sound on entering the start node only", () => {

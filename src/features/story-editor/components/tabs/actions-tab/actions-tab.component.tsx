@@ -330,13 +330,19 @@ const ActionCard: React.FC<{
                   onChange={(key) => updateAction(i, { key })}
                 />
               )}
-              {isSoundAction(a) && a.action !== ACTION.STOP_MUSIC && (
+              {isSoundAction(a) && (
                 <Field grow={1.3}>
                   <SoundSelect
                     sounds={sounds}
                     value={a.sound ?? ""}
                     onChange={(sound) => updateAction(i, { sound })}
-                    onAdd={() => addSoundTo(i, a)}
+                    onAdd={
+                      a.action === ACTION.PLAY_MUSIC || a.action === ACTION.PLAY_SOUND ? () => addSoundTo(i, a) : undefined
+                    }
+                    onPickAll={
+                      a.action === ACTION.STOP_MUSIC ? () => updateAction(i, { sound: undefined }) : undefined
+                    }
+                    isAll={a.action === ACTION.STOP_MUSIC && a.sound === undefined}
                   />
                 </Field>
               )}
@@ -372,7 +378,13 @@ const ActionCard: React.FC<{
                     disabled={!a.action}
                     variables={valueVariables}
                     type={rightHandType}
-                    placeholder={hasUpperEnd ? t("inspector.actions.from") : undefined}
+                    placeholder={
+                      hasUpperEnd
+                        ? t("inspector.actions.from")
+                        : a.action === ACTION.SET_MUSIC_VOLUME
+                          ? "0–100"
+                          : undefined
+                    }
                     multiline
                     functions={functions}
                     onChange={(value) => updateAction(i, { value })}

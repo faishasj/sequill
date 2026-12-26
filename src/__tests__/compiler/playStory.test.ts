@@ -18,6 +18,7 @@ import {
   path,
   playMusic,
   playSound,
+  stopMusic,
   portalRef,
   responseIs,
   responseMeans,
@@ -508,7 +509,7 @@ describe("an exported story with sounds", () => {
   it("keeps the music and repeats no sounds after a reload when the script's entry handlers play them", async () => {
     const storage = memoryStorage();
     const scripted = story(
-      [node("a", "Dusk."), node("b", "Storm."), node("c", "Calm.", { onEnter: playMusic("calm") })],
+      [node("a", "Dusk."), node("b", "Storm."), node("c", "Calm.", { onEnter: [...stopMusic(), ...playMusic("calm")] })],
       [path("a", "b"), path("b", "c")],
       {
         sounds: [sound("ding"), sound("storm"), sound("calm")],
@@ -518,19 +519,19 @@ describe("an exported story with sounds", () => {
         });`,
       },
     );
-    const savedMusic = () => JSON.parse(storage.getItem("sequill:a")).state.music;
+    const savedMusic = () => JSON.parse(storage.getItem("sequill:a")).state.music.map((track: { id: string }) => track.id);
     installAudio();
     const play = playExport(scripted, { storage });
     play.type("on");
-    expect(savedMusic()).toBe("storm");
+    expect(savedMusic()).toEqual(["storm"]);
     play.type("on");
-    expect(savedMusic()).toBe("calm");
+    expect(savedMusic()).toEqual(["calm"]);
 
     const reloaded = installAudio();
     playExport(scripted, { storage });
     await decoded();
     expect(reloaded.playing()).toEqual(["calm"]);
-    expect(savedMusic()).toBe("calm");
+    expect(savedMusic()).toEqual(["calm"]);
   });
 
   it("starts when the reader's mute can't be read", async () => {

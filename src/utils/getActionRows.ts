@@ -39,15 +39,21 @@ const operatorText = (action: Action, variable?: Variable): string => {
   }
 };
 
+const soundText = (action: Action, sounds: Sound[]): string => {
+  const name = sounds.find((sound) => sound.id === action.sound)?.name ?? "?";
+  switch (action.action) {
+    case ACTION.STOP_MUSIC:
+      return t("sounds.stopRow", { name: action.sound === undefined ? t("sounds.allMusicRow") : name });
+    case ACTION.SET_MUSIC_VOLUME:
+      return `${name} ← ${action.value === "" ? "?" : formatValue(action.value, VARIABLE_TYPE.NUMBER)}%`;
+    default:
+      return name;
+  }
+};
+
 const soundActionParts = (action: Action, sounds: Sound[]): PathLabelPart[] => [
   { text: ACTION_SHORTHAND[action.action], variableType: VARIABLE_TYPE.TEXT },
-  {
-    text: ` ${
-      action.action === ACTION.STOP_MUSIC
-        ? t("sounds.stopRow")
-        : (sounds.find((sound) => sound.id === action.sound)?.name ?? "?")
-    }`,
-  },
+  { text: ` ${soundText(action, sounds)}` },
 ];
 
 /** `readable` names the magic variables a key can hold in this phase (`this node` on enter). */

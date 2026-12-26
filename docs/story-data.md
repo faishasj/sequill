@@ -34,7 +34,7 @@ Reference for persisted story data, editor model operations and migrations. See 
 
 ## Scripts
 
-- `Story.script` is JavaScript run on the story page (see [runtime contracts](story-runtime.md)); absent when blank. `getScriptFunctions(script)` lists the literal names passed to `sequill.define` with their lines — the function pickers, completions and Problems read names from it (`selectScriptFunctionNames` in the editor), so a name built at run time isn't offered. `getScriptProblems` checks syntax (`checkScriptSyntax`: acorn parses it as the story page runs it, a classic script starting on the line after its tag, so a top-level `return` or a `#!` line is an error; the same parser on the desktop and the web), names that clash with built-ins, and names passed to `sequill.play` or `sequill.playMusic` that no sound has
+- `Story.script` is JavaScript run on the story page (see [runtime contracts](story-runtime.md)); absent when blank. `getScriptFunctions(script)` lists the literal names passed to `sequill.define` with their lines — the function pickers, completions and Problems read names from it (`selectScriptFunctionNames` in the editor), so a name built at run time isn't offered. `getScriptProblems` checks syntax (`checkScriptSyntax`: acorn parses it as the story page runs it, a classic script starting on the line after its tag, so a top-level `return` or a `#!` line is an error; the same parser on the desktop and the web), names that clash with built-ins, and sound names passed to `sequill` calls that no sound has
 
 ## Prompt
 
@@ -59,7 +59,7 @@ Reference for persisted story data, editor model operations and migrations. See 
 ## Sounds
 
 - `Story.sounds` holds each `Sound`: `id`, `name` (unique, used by scripts), `file` (the name it was added from), `data` (a `data:` URL), `duration` in seconds and `volume` in percent, absent for 100. The field is absent when the story has none
-- Sound actions (`PLAY_MUSIC`, `PLAY_SOUND`, `STOP_MUSIC`) sit in On enter and On exit beside variable actions, hold the sound's id in `sound` and have no `variable`; tell them apart with `isSoundAction`. Deleting a sound leaves its actions, which do nothing and show in Problems
+- Sound actions (`PLAY_MUSIC`, `PLAY_SOUND`, `STOP_MUSIC`, `SET_MUSIC_VOLUME`) sit in On enter and On exit beside variable actions, hold the sound's id in `sound` and have no `variable`; tell them apart with `isSoundAction`. A `STOP_MUSIC` with no `sound` stops all music, while a blank one is still to be picked; `SET_MUSIC_VOLUME` holds a Number expression in `value`. Deleting a sound leaves its actions, which do nothing and show in Problems
 - `getStoryJson` keeps the JSON of the last story it was asked for, since sounds make a story slow to serialize; use it to compare or note a story
 
 ## Typewriter

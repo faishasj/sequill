@@ -1,4 +1,4 @@
-import type { RunSound, RunStory } from "./engine";
+import type { MusicTrack, RunSound, RunStory } from "./engine";
 import type { StateCause } from "./story-view";
 
 /** `#sound`'s picture, on a 16-pixel grid: a speaker, then its waves or a cross. */
@@ -44,8 +44,8 @@ export const createSoundPlayer = (
   let context: AudioContext | null = null;
   let master: GainNode;
   let muted = false;
-  let wanted: string | undefined;
-  let music: Voice | null = null;
+  let wanted: MusicTrack[] = [];
+  let music: Voice[] = [];
   let effects: Voice[] = [];
   let held: { voice: Voice; start: () => void; until: number }[] = [];
   const ignore = (): void => undefined;
@@ -59,6 +59,9 @@ export const createSoundPlayer = (
     gain.gain.setTargetAtTime(to, context.currentTime, seconds);
 
   const level = (sound: RunSound) => sound.volume / 100;
+
+  /** A track's own volume once set, else its sound's. */
+  const trackLevel = (track: MusicTrack) => (track.volume === undefined ? level(find(track.id)) : track.volume / 100);
 
   const drop = (voice: Voice) => {
     voice.gain.disconnect();
@@ -145,26 +148,32 @@ export const createSoundPlayer = (
     );
   };
 
-  const endMusic = () => {
-    if (music) end(music, MUSIC_FADE);
-    music = null;
+  const endMusic = (voice: Voice) => {
+    end(voice, MUSIC_FADE);
+    music = music.filter((v) => v !== voice);
   };
 
-  /** Fades the music to the wanted sound, or out when the story no longer has it. The same sound plays on. */
-  const syncMusic = () => {
-    const sound = data[wanted] ? find(wanted) : undefined;
-    if (music && (!sound || music.id !== sound.id)) endMusic();
-    if (!sound || !open()) return;
-    if (music) {
-      if (music.source) fade(music.gain, level(sound), QUICK_FADE);
-      return;
-    }
-    const voice = newVoice(sound.id, 0);
-    music = voice;
-    prepare(voice, sound, true, (start) => {
-      // While the browser holds sound the context's clock stands still, so the fade begins with the music.
-      start();
-      fade(voice.gain, level(find(voice.id) || sound), MUSIC_FADE);
+  /**
+   * Fades out the music no longer wanted, or whose sound the story no longer has, and starts what's missing.
+   * The rest plays on, reaching its volume over `seconds`.
+   */
+  const syncMusic = (seconds: number) => {
+    const tracks = wanted.filter((track) => data[track.id] && find(track.id));
+    music.filter((voice) => !tracks.some((track) => track.id === voice.id)).forEach(endMusic);
+    if (!tracks.length || !open()) return;
+    tracks.forEach((track) => {
+      const playing = music.filter((voice) => voice.id === track.id)[0];
+      if (playing) {
+        if (playing.source) fade(playing.gain, trackLevel(track), seconds);
+        return;
+      }
+      const voice = newVoice(track.id, 0);
+      music.push(voice);
+      prepare(voice, find(track.id), true, (start) => {
+        // While the browser holds sound the context's clock stands still, so the fade begins with the music.
+        start();
+        fade(voice.gain, trackLevel(wanted.filter((latest) => latest.id === voice.id)[0]), MUSIC_FADE);
+      });
     });
   };
 
@@ -227,18 +236,18 @@ export const createSoundPlayer = (
       Object.keys(decoded).forEach((id) => {
         if (previous[id] !== next[id]) delete decoded[id];
       });
-      if (music && previous[music.id] !== next[music.id]) endMusic();
-      syncMusic();
+      music.filter((voice) => previous[voice.id] !== next[voice.id]).forEach(endMusic);
+      syncMusic(QUICK_FADE);
     },
     /** Follows a new run state: its music, and the one-off sounds its step cued, which a resumed step doesn't repeat. */
-    update: (id: string | undefined, cues: string[], cause: StateCause) => {
-      wanted = id;
-      if (cause === "start") endMusic();
+    update: (tracks: MusicTrack[], cues: string[], cause: StateCause) => {
+      wanted = tracks;
+      if (cause === "start") music.forEach(endMusic);
       if (cause === "start" || cause === "resume") endEffects();
-      syncMusic();
+      syncMusic(MUSIC_FADE);
       if (cause !== "resume") cues.forEach(play);
     },
-    refresh: syncMusic,
+    refresh: () => syncMusic(QUICK_FADE),
     play,
     setMuted,
     setButton: (label: string | null) => {

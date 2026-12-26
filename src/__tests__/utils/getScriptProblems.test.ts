@@ -53,6 +53,13 @@ describe("getScriptProblems", () => {
     ]);
   });
 
+  it("warns about a sound name in every call that takes one", () => {
+    const script = 'sequill.play("a"); sequill.playMusic("b"); sequill.stopMusic("c"); sequill.setMusicVolume("d", 5);';
+    expect(getScriptProblems(script, []).map((p) => p.message)).toEqual(
+      ["a", "b", "c", "d"].map((name) => `no sound is named “${name}”`),
+    );
+  });
+
   it.each([
     ["an escaped name", "sequill.play('dog\\'s bark');"],
     ["a name in a template", "sequill.play(`dog's bark`);"],
@@ -69,10 +76,10 @@ describe("getScriptProblems", () => {
 });
 
 describe("getScriptStrings", () => {
-  it("reads each literal string with its escapes resolved, and whether a call plays it", () => {
+  it("reads each literal string with its escapes resolved, and whether it names a sound", () => {
     expect(getScriptStrings("sequill.play('a\\'b', x); say(`c`);")).toEqual([
-      { value: "a'b", from: 13, to: 19, playsSound: true },
-      { value: "c", from: 29, to: 32, playsSound: false },
+      { value: "a'b", from: 13, to: 19, isSoundName: true },
+      { value: "c", from: 29, to: 32, isSoundName: false },
     ]);
   });
 
@@ -86,7 +93,7 @@ describe("getScriptCompletions", () => {
   const labels = (text: string) => getScriptCompletions(text, ["hp", "gold"], ["rain", "door creak"])?.options.map((o) => o.label);
 
   it("completes sequill's members after the dot", () => {
-    expect(labels("sequill.")).toEqual(["define", "on", "get", "set", "reply", "play", "playMusic", "stopMusic", "random"]);
+    expect(labels("sequill.")).toEqual(["define", "on", "get", "set", "reply", "play", "playMusic", "stopMusic", "setMusicVolume", "random"]);
     expect(getScriptCompletions("x = sequill.ge", [], [])?.from).toBe("x = sequill.".length);
   });
 

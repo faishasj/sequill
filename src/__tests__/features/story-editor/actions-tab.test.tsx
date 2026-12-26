@@ -8,7 +8,7 @@ import { ActionsTab } from "@features/story-editor/components";
 import { ACTION, NodeData, PATH_TYPE, Story, VARIABLE_TYPE } from "@models";
 import { useStore } from "@store";
 import { installAudio, soundFile, uninstallAudio } from "../../fixtures/audio";
-import { mapVariable, node, numberVariable, playMusic, set, sound, stopMusic, textVariable } from "../../fixtures/storyBuilder";
+import { mapVariable, node, numberVariable, playMusic, set, setMusicVolume, sound, stopMusic, textVariable } from "../../fixtures/storyBuilder";
 import { installEditorDom, openStory, undo } from "../../helpers/editor";
 import { renderWithTheme } from "../../helpers/renderWithTheme";
 
@@ -86,18 +86,36 @@ describe("a sound action", () => {
     expect(enterActions()).toEqual([[expect.objectContaining({ action: ACTION.PLAY_MUSIC, sound: "rain" })]]);
   });
 
-  it("needs nothing more to stop the music", async () => {
+  it("stops one sound's music, or all of it", async () => {
     setup();
     await addAction();
     await choose(fields()[0], "Stop music");
-    expect(fields()).toHaveLength(1);
+    expect(enterActions()).toEqual(stopMusic("").map((group) => group.actions));
+    const which = screen.getByRole("combobox", { name: "Sound" });
+    await choose(which, "All music");
+    expect(which).toHaveTextContent("All music");
     expect(enterActions()).toEqual(stopMusic().map((group) => group.actions));
+    await choose(which, "rain");
+    expect(which).toHaveTextContent("rain");
+    expect(enterActions()).toEqual(stopMusic("rain").map((group) => group.actions));
   });
 
-  it("keeps the sound between Play music and Play sound", async () => {
-    setup({ onEnter: playMusic("rain") });
+  it("sets the volume of music to a number or an expression", async () => {
+    setup();
+    await addAction();
+    await choose(fields()[0], "Set volume");
+    await choose(screen.getByRole("combobox", { name: "Sound" }), "rain");
+    await userEvent.type(screen.getByPlaceholderText("0–100"), "40");
+    expect(enterActions()).toEqual(setMusicVolume("rain", "40").map((group) => group.actions));
+    await userEvent.clear(fields()[2]);
+    await userEvent.click(await screen.findByRole("option", { name: /gold/ }));
+    expect(enterActions()).toEqual(setMusicVolume("rain", "{{gold}}").map((group) => group.actions));
+  });
+
+  it("keeps the sound between sound actions, and drops the volume", async () => {
+    setup({ onEnter: setMusicVolume("rain", "40") });
     await choose(fields()[0], "Play sound");
-    expect(enterActions()).toEqual([[expect.objectContaining({ action: ACTION.PLAY_SOUND, sound: "rain" })]]);
+    expect(enterActions()).toEqual([[expect.objectContaining({ action: ACTION.PLAY_SOUND, sound: "rain", value: "" })]]);
   });
 
   it("drops the sound when changed to a variable, and the variable when changed back", async () => {
@@ -148,7 +166,7 @@ describe("adding a sound from an action", () => {
     await choose(fields()[0], "Stop music");
     await finish();
     await waitFor(() => expect(soundNames()).toContain("gong"));
-    expect(enterActions()).toEqual(stopMusic().map((group) => group.actions));
+    expect(enterActions()).toEqual(stopMusic("rain").map((group) => group.actions));
   });
 
   it("doesn't bring back an action deleted meanwhile", async () => {

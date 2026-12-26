@@ -330,11 +330,21 @@ const analyseStory = ({
       const at = { where: t(`problems.where.${where}`) };
       group.actions.forEach((a) => {
         if (isSoundAction(a)) {
-          if (a.action === ACTION.STOP_MUSIC) return;
+          if (a.action === ACTION.STOP_MUSIC && a.sound === undefined) return;
+          if (a.action === ACTION.SET_MUSIC_VOLUME) {
+            placeholders(a.value).forEach(useReference);
+            if (a.value === "") add({ severity: "warning", message: t("problems.actionNoVolume", at), tab: "actions" });
+            else if (getExpressionError(String(a.value), functionNames) !== null)
+              add({
+                severity: "warning",
+                message: t("problems.actionInvalidVolume", { ...at, value: String(a.value) }),
+                tab: "actions",
+              });
+          }
           if (!a.sound) add({ severity: "warning", message: t("problems.actionNoSound", at), tab: "actions" });
           else if (!soundIds.has(a.sound))
             add({ severity: "error", message: t("problems.actionDeletedSound", at), tab: "actions" });
-          else {
+          else if (a.action === ACTION.PLAY_MUSIC || a.action === ACTION.PLAY_SOUND) {
             addUse(soundUses, a.sound);
             if (a.action === ACTION.PLAY_SOUND && where === "onEnter" && checking === startNodeId)
               add({ severity: "warning", message: t("problems.startNodeSound"), tab: "actions" });

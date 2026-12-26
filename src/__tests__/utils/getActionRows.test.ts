@@ -13,7 +13,7 @@ import {
   VARIABLE_TYPE,
 } from "@models";
 import { getActionRows } from "@utils";
-import { playMusic, playSound, sound, stopMusic } from "../fixtures/storyBuilder";
+import { playMusic, playSound, setMusicVolume, sound, stopMusic } from "../fixtures/storyBuilder";
 
 const variables: Variable[] = [
   { id: "v-key", name: "hasKey", type: VARIABLE_TYPE.BOOLEAN, initialValue: false },
@@ -41,7 +41,7 @@ describe("getActionRows", () => {
   it("labels sound actions with a note and the sound, with their conditions", () => {
     const sounds = [sound("rain", { name: "Rainfall" })];
     const data = nodeWith(
-      [...playMusic("rain"), ...stopMusic()],
+      [...playMusic("rain"), ...stopMusic("rain"), ...stopMusic(), ...setMusicVolume("rain", "40"), ...setMusicVolume("rain", "")],
       [
         { ...playSound("rain")[0], conditions: [{ variable: "v-key", comparator: COMPARATOR.EQUAL_TO, value: true }] },
         ...playSound("gone"),
@@ -50,7 +50,10 @@ describe("getActionRows", () => {
     const actionRows = getActionRows(data, variables, undefined, sounds);
     expect(actionRows.map((r) => r.parts.map((p) => p.text).join(""))).toEqual([
       "♫ Rainfall",
-      "♫ stop",
+      "♫ stop Rainfall",
+      "♫ stop all",
+      "♫ Rainfall ← 40%",
+      "♫ Rainfall ← ?%",
       "♪ Rainfall if hasKey = true",
       "♪ ?",
     ]);

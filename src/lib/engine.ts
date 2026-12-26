@@ -243,11 +243,21 @@ export interface RunState {
     then: Exclude<InputMode, "pending">;
     buttons: NodeButton[];
   };
-  /** The id of the sound playing as music. */
-  music?: string;
+  /** The sounds looping as music. */
+  music?: MusicTrack[];
   /** Ids of the one-off sounds this step played, each once. */
   cues?: string[];
 }
+
+/** `volume` is the percentage it was set to while playing, in place of the sound's own. */
+export type MusicTrack = { id: string; volume?: number };
+
+/** `sound` is an id; `STOP_MUSIC` without one stops all music. */
+export type MusicChange = {
+  action: "PLAY_MUSIC" | "STOP_MUSIC" | "SET_MUSIC_VOLUME";
+  sound?: string;
+  volume?: number;
+};
 
 export type Engine = ReturnType<typeof createEngine>;
 
@@ -294,12 +304,31 @@ export const createEngine = (rt: ReturnType<typeof createRuntimeScope>) => {
 
   const hasSound = (story: RunStory, id?: string) => story.sounds.some((sound) => sound.id === id);
 
+  /** The tracks after `change`: the same array when it changes nothing. */
+  const withMusic = (music: MusicTrack[], change: MusicChange): MusicTrack[] => {
+    const track = music.filter((m) => m.id === change.sound)[0];
+    if (change.action === "PLAY_MUSIC") return track ? music : music.concat({ id: change.sound });
+    if (change.action === "STOP_MUSIC") {
+      if (change.sound === undefined) return music.length ? [] : music;
+      return track ? music.filter((m) => m !== track) : music;
+    }
+    if (!track || !isFinite(change.volume)) return music;
+    const volume = Math.min(100, Math.max(0, change.volume));
+    return track.volume === volume ? music : music.map((m) => (m === track ? { id: m.id, volume } : m));
+  };
+
   const runActions = (story: RunStory, groups: ActionGroup[] | undefined, s: RunState) => {
     (groups || []).forEach((group) =>
       rt.executeActionGroup(group, s.variables, story.bounds, (a) => {
-        if (a.action === "STOP_MUSIC") s.music = undefined;
-        else if (!hasSound(story, a.sound)) return;
-        else if (a.action === "PLAY_MUSIC") s.music = a.sound;
+        if (a.action !== "PLAY_SOUND") {
+          if (a.action === "PLAY_MUSIC" && !hasSound(story, a.sound)) return;
+          if (a.action === "SET_MUSIC_VOLUME" && a.value === "") return;
+          s.music = withMusic(s.music || [], {
+            action: a.action as MusicChange["action"],
+            sound: a.sound,
+            volume: a.action === "SET_MUSIC_VOLUME" ? rt.trueValue(a.value, "NUMBER", s.variables) : undefined,
+          });
+        } else if (!hasSound(story, a.sound)) return;
         else if ((s.cues || []).indexOf(a.sound) < 0) s.cues = (s.cues || []).concat(a.sound);
       }),
     );
@@ -581,9 +610,11 @@ export const createEngine = (rt: ReturnType<typeof createRuntimeScope>) => {
     return variable && rt.assign(variable, value, story.bounds) ? s : null;
   };
 
-  const setMusic = (state: RunState, id?: string): RunState => {
+  const changeMusic = (state: RunState, change: MusicChange): RunState => {
+    const music = withMusic(state.music || [], change);
+    if (music === state.music || (!state.music && !music.length)) return state;
     const s = clone(state);
-    s.music = id;
+    s.music = music;
     return s;
   };
 
@@ -602,7 +633,7 @@ export const createEngine = (rt: ReturnType<typeof createRuntimeScope>) => {
       buttons: saved.buttons,
       callStack: saved.callStack,
       pending: saved.pending,
-      music: hasSound(story, saved.music) ? saved.music : undefined,
+      music: saved.music && saved.music.filter((m) => hasSound(story, m.id)),
     });
     Object.keys(s.variables).forEach((id) => {
       const variable = s.variables[id];
@@ -639,7 +670,7 @@ export const createEngine = (rt: ReturnType<typeof createRuntimeScope>) => {
     return [typed].concat(phrases);
   };
 
-  return { start, submit, advance, reveal, setVariable, setMusic, choiceId, restore, transformResponse, meaningTexts };
+  return { start, submit, advance, reveal, setVariable, changeMusic, choiceId, restore, transformResponse, meaningTexts };
 };
 
 export const engine = createEngine(createRuntimeScope());

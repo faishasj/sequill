@@ -47,9 +47,9 @@ afterEach(() => {
 describe("music", () => {
   it("loops at the sound's volume and plays on through steps that keep it", async () => {
     const { audio, player } = setup();
-    player.update("rain", [], "start");
+    player.update([{ id: "rain" }], [], "start");
     await decoded();
-    player.update("rain", [], "reply");
+    player.update([{ id: "rain" }], [], "reply");
     await decoded();
     expect(audio.played).toHaveLength(1);
     expect(audio.played[0]).toMatchObject({ file: "rain", loop: true, playing: true });
@@ -58,29 +58,64 @@ describe("music", () => {
 
   it("changes to another sound, and stops", async () => {
     const { audio, player } = setup();
-    player.update("rain", [], "start");
+    player.update([{ id: "rain" }], [], "start");
     await decoded();
-    player.update("theme", [], "reply");
+    player.update([{ id: "theme" }], [], "reply");
     await decoded();
     expect(audio.playing()).toEqual(["theme"]);
     expect(volumeOf(audio, "rain")).toBe(0);
-    player.update(undefined, [], "reply");
+    player.update([], [], "reply");
     expect(audio.playing()).toEqual([]);
   });
 
   it("doesn't start music replaced while it was decoding", async () => {
     const { audio, player } = setup();
-    player.update("rain", [], "start");
-    player.update("theme", [], "reply");
+    player.update([{ id: "rain" }], [], "start");
+    player.update([{ id: "theme" }], [], "reply");
     await decoded();
     expect(audio.played.map((p) => p.file)).toEqual(["theme"]);
   });
 
+  it("plays tracks over each other, and fades out only the one stopped", async () => {
+    const { audio, player } = setup();
+    player.update([{ id: "rain" }], [], "start");
+    await decoded();
+    player.update([{ id: "rain" }, { id: "theme" }], [], "reply");
+    await decoded();
+    expect(audio.playing()).toEqual(["rain", "theme"]);
+    player.update([{ id: "theme" }], [], "reply");
+    expect(audio.playing()).toEqual(["theme"]);
+    expect(volumeOf(audio, "rain")).toBe(0);
+    expect(volumeOf(audio, "theme")).toBe(0.5);
+    expect(audio.played).toHaveLength(2);
+  });
+
+  it("follows a track's own volume, and keeps it when the sound's is edited", async () => {
+    const { audio, player, story } = setup();
+    player.update([{ id: "rain", volume: 10 }], [], "start");
+    await decoded();
+    expect(volumeOf(audio, "rain")).toBe(0.1);
+    player.update([{ id: "rain", volume: 0 }], [], "reply");
+    expect(volumeOf(audio, "rain")).toBe(0);
+    expect(audio.playing()).toEqual(["rain"]);
+    story.sounds = [{ ...rain, volume: 90 }];
+    player.refresh();
+    expect(volumeOf(audio, "rain")).toBe(0);
+  });
+
+  it("starts at a volume set while the sound was decoding", async () => {
+    const { audio, player } = setup();
+    player.update([{ id: "rain" }], [], "start");
+    player.update([{ id: "rain", volume: 20 }], [], "script");
+    await decoded();
+    expect(volumeOf(audio, "rain")).toBe(0.2);
+  });
+
   it("begins again when the story starts over", async () => {
     const { audio, player } = setup();
-    player.update("rain", [], "start");
+    player.update([{ id: "rain" }], [], "start");
     await decoded();
-    player.update("rain", [], "start");
+    player.update([{ id: "rain" }], [], "start");
     await decoded();
     expect(audio.played.map((p) => [p.file, p.playing])).toEqual([
       ["rain", false],
@@ -90,7 +125,7 @@ describe("music", () => {
 
   it("follows an edited volume, a deleted sound and one brought back", async () => {
     const { audio, player, story } = setup();
-    player.update("rain", [], "start");
+    player.update([{ id: "rain" }], [], "start");
     await decoded();
     story.sounds = [{ ...rain, volume: 30 }];
     player.refresh();
@@ -106,12 +141,12 @@ describe("music", () => {
 
   it("starts again when its file is replaced, and waits for a file that isn't loaded yet", async () => {
     const { audio, player } = setup();
-    player.update("rain", [], "start");
+    player.update([{ id: "rain" }], [], "start");
     await decoded();
     player.load({ rain: soundFile("storm") });
     await decoded();
     expect(audio.playing()).toEqual(["storm"]);
-    player.update("theme", [], "reply");
+    player.update([{ id: "theme" }], [], "reply");
     await decoded();
     expect(audio.playing()).toEqual([]);
     player.load({ theme: soundFile("theme") });
@@ -122,7 +157,7 @@ describe("music", () => {
   it("reports a file the browser can't play, by name", async () => {
     const { audio, player, onError } = setup();
     player.load({ rain: soundFile("broken") });
-    player.update("rain", ["rain"], "start");
+    player.update([{ id: "rain" }], ["rain"], "start");
     await decoded();
     expect(audio.played).toEqual([]);
     expect(onError).toHaveBeenCalledWith("Can't play the sound “Rain”");
@@ -133,7 +168,7 @@ describe("music in a hidden page", () => {
   it("waits for the page to be shown", async () => {
     const { audio, player } = setup();
     setHidden(true);
-    player.update("rain", [], "start");
+    player.update([{ id: "rain" }], [], "start");
     await decoded();
     expect(audio.state()).toBe("suspended");
     setHidden(false);
@@ -145,7 +180,7 @@ describe("music in a hidden page", () => {
 describe("one-off sounds", () => {
   it("play once, over the music and each other", async () => {
     const { audio, player } = setup();
-    player.update("rain", ["door", "theme"], "start");
+    player.update([{ id: "rain" }], ["door", "theme"], "start");
     await decoded();
     expect(audio.playing().sort()).toEqual(["door", "rain", "theme"]);
     expect(audio.played.find((p) => p.file === "door").loop).toBe(false);
@@ -153,9 +188,9 @@ describe("one-off sounds", () => {
 
   it("aren't repeated by a resumed step, which ends those still playing", async () => {
     const { audio, player } = setup();
-    player.update("rain", ["door"], "reply");
+    player.update([{ id: "rain" }], ["door"], "reply");
     await decoded();
-    player.update("rain", ["door"], "resume");
+    player.update([{ id: "rain" }], ["door"], "resume");
     await decoded();
     expect(audio.playing()).toEqual(["rain"]);
   });
@@ -163,7 +198,7 @@ describe("one-off sounds", () => {
   it("are left out while the page is hidden", async () => {
     const { audio, player } = setup();
     setHidden(true);
-    player.update(undefined, ["door"], "advance");
+    player.update([], ["door"], "advance");
     await decoded();
     setHidden(false);
     expect(audio.played).toEqual([]);
@@ -174,7 +209,7 @@ describe("before the browser allows sound", () => {
   it("starts the music at the reader's first key, without the sounds missed by then", async () => {
     jest.useFakeTimers();
     const { audio, player } = setup(undefined, { allowed: false });
-    player.update("rain", ["door"], "start");
+    player.update([{ id: "rain" }], ["door"], "start");
     await decoded();
     expect(audio.state()).toBe("suspended");
     jest.advanceTimersByTime(1000);
@@ -186,9 +221,9 @@ describe("before the browser allows sound", () => {
 
   it("plays a sound cued by the click that allows it", async () => {
     const { audio, player } = setup(undefined, { allowed: false });
-    player.update("rain", [], "start");
+    player.update([{ id: "rain" }], [], "start");
     await decoded();
-    player.update("rain", ["door"], "reply");
+    player.update([{ id: "rain" }], ["door"], "reply");
     await decoded();
     audio.allow();
     document.body.click();
@@ -198,7 +233,7 @@ describe("before the browser allows sound", () => {
 
 it("pauses while the page is hidden", async () => {
   const { audio, player } = setup();
-  player.update("rain", [], "start");
+  player.update([{ id: "rain" }], [], "start");
   await decoded();
   setHidden(true);
   expect(audio.state()).toBe("suspended");
@@ -208,7 +243,7 @@ it("pauses while the page is hidden", async () => {
 
 it("opens no audio for a story without sounds", () => {
   const { audio, player } = setup([]);
-  player.update(undefined, [], "start");
+  player.update([], [], "start");
   document.body.click();
   expect(audio.opened()).toBe(0);
 });
@@ -216,7 +251,7 @@ it("opens no audio for a story without sounds", () => {
 it("stays silent where the browser has no Web Audio", () => {
   const { player, onError } = setup();
   uninstallAudio();
-  player.update("rain", ["door"], "start");
+  player.update([{ id: "rain" }], ["door"], "start");
   document.body.click();
   expect(onError).not.toHaveBeenCalled();
 });
@@ -224,7 +259,7 @@ it("stays silent where the browser has no Web Audio", () => {
 describe("#sound", () => {
   it("mutes and unmutes everything", async () => {
     const { audio, player, onMuted } = setup();
-    player.update("rain", [], "start");
+    player.update([{ id: "rain" }], [], "start");
     await decoded();
     button().querySelector("svg").dispatchEvent(new MouseEvent("click", { bubbles: true }));
     expect(audio.master()).toBe(0);
@@ -238,7 +273,7 @@ describe("#sound", () => {
   it("starts muted when set before the first sound", async () => {
     const { audio, player } = setup();
     player.setMuted(true);
-    player.update("rain", [], "start");
+    player.update([{ id: "rain" }], [], "start");
     await decoded();
     expect(audio.master()).toBe(0);
     expect(audio.playing()).toEqual(["rain"]);

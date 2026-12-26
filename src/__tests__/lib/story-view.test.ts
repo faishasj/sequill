@@ -2,7 +2,7 @@
  * @jest-environment jsdom
  */
 import { COMPARATOR, PATH_TYPE } from "@models";
-import { buildRunStory, engine, OutputEntry, RunNode, RunState, RunStory } from "../../lib/engine";
+import { buildRunStory, engine, MusicChange, OutputEntry, RunNode, RunState, RunStory } from "../../lib/engine";
 import { createPlayer, createStoryView, getStoryBodyHtml, StateCause, StoryView, StoryViewEvents } from "../../lib/story-view";
 import { visibleText } from "../fixtures/playExport";
 import { node, numberVariable, path, responseMeans, story as storyOf } from "../fixtures/storyBuilder";
@@ -935,14 +935,16 @@ describe("createPlayer", () => {
     expect(causes).toEqual(["start", "reply"]);
   });
 
+  const playRain: MusicChange = { action: "PLAY_MUSIC", sound: "rain" };
+
   it("changes the music without moving on, and not when the same one plays", () => {
-    const { player, causes } = setup({ render: () => player.setMusic("rain") });
+    const { player, causes } = setup({ render: () => player.changeMusic(playRain) });
     player.start(runStory);
-    expect(player.state()).toMatchObject({ currentNodeId: "a", music: "rain" });
-    player.setMusic("rain");
+    expect(player.state()).toMatchObject({ currentNodeId: "a", music: [{ id: "rain" }] });
+    player.changeMusic(playRain);
     expect(causes).toEqual(["start", "script"]);
     player.submit("go");
-    expect(player.state()).toMatchObject({ currentNodeId: "b", music: "rain" });
+    expect(player.state()).toMatchObject({ currentNodeId: "b", music: [{ id: "rain" }] });
   });
 
   it("plays a sound a render asked for once its state is reported", () => {
@@ -961,16 +963,16 @@ describe("createPlayer", () => {
     const { player, plays } = setup({
       render: ({ nodeId }) => {
         player.play("ding");
-        player.setMusic(nodeId === "a" ? "rain" : undefined);
+        player.changeMusic(nodeId === "a" ? playRain : { action: "STOP_MUSIC" });
         if (hp(player.state()) !== 7) player.set(runStory.variableNames.hp.id, 7, "hp");
       },
     });
     player.start(runStory);
-    const saved = { ...player.state(), music: "calm", variables: runStory.variables };
+    const saved = { ...player.state(), music: [{ id: "calm" }], variables: runStory.variables };
     plays.length = 0;
     player.resume(runStory, saved);
     expect(plays).toEqual([]);
-    expect(player.state().music).toBe("calm");
+    expect(player.state().music).toEqual([{ id: "calm" }]);
     expect(hp(player.state())).toBe(7);
     player.play("door");
     expect(plays).toEqual(["door"]);

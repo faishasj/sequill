@@ -13,6 +13,7 @@ import {
   PATH_TYPE,
   Sound,
   Story,
+  Value,
   Variable,
   VARIABLE_TYPE,
 } from "@models";
@@ -153,7 +154,14 @@ export const playMusic = (id: string): ActionGroup[] => [{ actions: [newSoundAct
 
 export const playSound = (id: string): ActionGroup[] => [{ actions: [newSoundAction(ACTION.PLAY_SOUND, id)] }];
 
-export const stopMusic = (): ActionGroup[] => [{ actions: [newSoundAction(ACTION.STOP_MUSIC)] }];
+/** Stops all music without an id. */
+export const stopMusic = (id?: string): ActionGroup[] => [
+  { actions: [{ ...newSoundAction(ACTION.STOP_MUSIC), sound: id }] },
+];
+
+export const setMusicVolume = (id: string, value: Value): ActionGroup[] => [
+  { actions: [{ ...newSoundAction(ACTION.SET_MUSIC_VOLUME, id), value }] },
+];
 
 /** The first node is the start node. */
 export const story = (nodes: Node[], paths: Path[], extra: Partial<Story> = {}): Story => ({

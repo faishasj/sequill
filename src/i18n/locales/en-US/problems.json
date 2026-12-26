@@ -22,6 +22,8 @@
   "actionUndefinedFunction": "{where} action calls “{name}”, which the script doesn't define",
   "actionInvalidExpression": "{where} action has an invalid expression “{value}”",
   "actionNoSound": "{where} action has no sound",
+  "actionInvalidVolume": "{where} action has an invalid volume “{value}”",
+  "actionNoVolume": "{where} action has no volume",
   "actionDeletedSound": "{where} action uses a deleted sound",
   "startNodeSound": "On enter sound may not play: browsers hold sounds until the reader first clicks or types",
   "noChoices": "No choices or links: the reader can't continue",

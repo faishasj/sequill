@@ -13,7 +13,8 @@ const members = () => [
   { label: "reply", detail: `(text) ${t("hooks.script.reply")}` },
   { label: "play", detail: `(sound) ${t("hooks.script.play")}` },
   { label: "playMusic", detail: `(sound) ${t("hooks.script.playMusic")}` },
-  { label: "stopMusic", detail: "()" },
+  { label: "stopMusic", detail: `(sound?) ${t("hooks.script.stopMusic")}` },
+  { label: "setMusicVolume", detail: `(sound, volume) ${t("hooks.script.setMusicVolume")}` },
   { label: "random", detail: `() ${t("hooks.script.random")}` },
 ];
 
@@ -33,7 +34,7 @@ export const getScriptCompletions = (
 ): ScriptCompletions | null => {
   const member = /\bsequill\s*\.\s*([\w$]*)$/.exec(textBefore);
   if (member) return { from: textBefore.length - member[1].length, options: members() };
-  const sound = /\bsequill\s*\.\s*(?:play|playMusic)\s*\(\s*(?:"([^"\n]*)|'([^'\n]*)|`([^`\n]*))$/.exec(textBefore);
+  const sound = /\bsequill\s*\.\s*(?:play|playMusic|stopMusic|setMusicVolume)\s*\(\s*(?:"([^"\n]*)|'([^'\n]*)|`([^`\n]*))$/.exec(textBefore);
   if (sound) {
     const typed = sound[1] ?? sound[2] ?? sound[3];
     return {

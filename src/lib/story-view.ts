@@ -1,4 +1,4 @@
-import type { createEngine, Engine, OutputEntry, RunState, RunStory } from "./engine";
+import type { createEngine, Engine, MusicChange, OutputEntry, RunState, RunStory } from "./engine";
 import type { createRuntimeScope } from "./runtime";
 import type { createScriptHost, ScriptNodeInfo } from "./script-host";
 import type { createMeaningModel, decodeMeaningModel, MeaningModel } from "./meaning";
@@ -557,12 +557,13 @@ export const createPlayer = (
     play: (soundId: string) => {
       if (!resuming) later(() => onPlay(soundId));
     },
-    setMusic: (soundId?: string) => {
+    changeMusic: (change: MusicChange) => {
       if (resuming) return;
       later(() => {
-        if (!state || state.music === soundId) return;
-        // No render: a "render" handler that sets the music would run again.
-        state = engine.setMusic(state, soundId);
+        const next = state && engine.changeMusic(state, change);
+        if (next === state) return;
+        // No render: a "render" handler that changes the music would run again.
+        state = next;
         onState(state, "script");
       });
     },
@@ -620,7 +621,7 @@ export const assemblePlayer = (
   };
   const sound = parts.createSoundPlayer(doc, parts.getSoundIconHtml, () => player.story(), onMuted, onError);
   const onStep = (state: RunState, cause: StateCause) => {
-    sound.update(state.music, state.cues || [], cause);
+    sound.update(state.music || [], state.cues || [], cause);
     onState(state, cause);
   };
   const player: Player = parts.createPlayer(engine, view, onStep, onError, onRestart, warm, sound.play);
@@ -674,7 +675,8 @@ export const playStory = (
       !!state.variables &&
       Array.isArray(state.outputLog) &&
       Array.isArray(state.callStack) &&
-      Array.isArray(state.buttons);
+      Array.isArray(state.buttons) &&
+      (!state.music || Array.isArray(state.music));
     return valid ? state : null;
   };
 

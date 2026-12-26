@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { ACTION, ACTION_LABEL, LinkResponseVariable, SoundActions, Variable } from "@models";
 import { getVariableLabel } from "@utils";
 import { VariableMenuItem } from "../variable-menu-item/variable-menu-item.component";
-import { MusicIcon, StopIcon, VolumeIcon } from "../icons";
+import { MusicIcon, SlidersIcon, StopIcon, VolumeIcon } from "../icons";
 import { VariableIcon } from "../variable-icon/variable-icon.component";
 import { OutlinedSelect, SelectCaret } from "../outlined-select/outlined-select.component";
 
@@ -17,6 +17,7 @@ const SOUND_ACTION_ICON: Partial<Record<ACTION, React.FC<SvgIconProps>>> = {
   [ACTION.PLAY_MUSIC]: MusicIcon,
   [ACTION.PLAY_SOUND]: VolumeIcon,
   [ACTION.STOP_MUSIC]: StopIcon,
+  [ACTION.SET_MUSIC_VOLUME]: SlidersIcon,
 };
 
 const SoundActionIcon: React.FC<{ action: ACTION }> = ({ action }) => {

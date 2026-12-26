@@ -52,7 +52,7 @@ describe("GraphNode", () => {
       expect.stringMatching(/ rainENTER$/),
       expect.stringMatching(/ \?ENTER$/),
       expect.stringMatching(/ bellEXIT$/),
-      expect.stringMatching(/ stopEXIT$/),
+      expect.stringMatching(/ stop allEXIT$/),
     ]);
   });
 

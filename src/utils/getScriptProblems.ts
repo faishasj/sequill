@@ -15,7 +15,7 @@ export interface ScriptProblem {
 
 const lineAt = (script: string, offset: number) => script.slice(0, offset).split("\n").length;
 
-/** Syntax errors, then definitions shadowing built-ins, then calls playing unknown sounds; never execute scripts. */
+/** Syntax errors, then definitions shadowing built-ins, then calls naming unknown sounds; never execute scripts. */
 export const getScriptProblems = (script: string | undefined, soundNames: string[]): ScriptProblem[] => {
   if (!script?.trim()) return [];
   const problems: ScriptProblem[] = [];
@@ -43,7 +43,7 @@ export const getScriptProblems = (script: string | undefined, soundNames: string
       });
     });
   getScriptStrings(script)
-    ?.filter((s) => s.playsSound && !soundNames.includes(s.value))
+    ?.filter((s) => s.isSoundName && !soundNames.includes(s.value))
     .forEach(({ value, from, to }) =>
       problems.push({
         from,

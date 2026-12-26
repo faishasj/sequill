@@ -33,7 +33,7 @@ Use a fresh test account or virtual machine so you can check the first launch. I
 - [ ] File › Open example › The Last Light (Inkwell) opens, asking first about the unsaved changes if there are any
 - [ ] The Run tab plays it: type a reply that matches by meaning rather than word for word (it uses the Small meaning model), and pick a choice
 - [ ] Story settings › Replies: switch the meaning model to Large, then Run again and type a reply. It matches with no "meaning model failed to load" error
-- [ ] Explorer › Sounds: add an mp3 and an ogg, set **Play music** to the mp3 and **Play sound** to the ogg in a node's On enter, and run the story: both play, the music loops, and mute silences them
+- [ ] Explorer › Sounds: add an mp3 and an ogg, set **Play music** to the mp3 and **Play sound** to the ogg in a node's On enter, and run the story: both play, the music loops, and mute silences them. **Set volume** and **Stop music** in later nodes fade the music
 - [ ] Every other example opens and runs to its first choice or reply, with its fonts and pictures
 - [ ] Save the example as a file, quit, reopen Sequill: it's under Recent on the Welcome screen and opens from there
 - [ ] macOS and Windows: a `.sequill` file shows Sequill's document icon in Finder or Explorer, and double-clicking it opens it in Sequill, both when Sequill is closed and when it's already running (one window, not two)

@@ -18,7 +18,7 @@ describe("hasProperties", () => {
     ["a content node in a portal", true, { ...newNode().data, portalMembership: "p" }],
     ["a fork in a portal", true, { ...newForkNode().data, portalMembership: "p" }],
     ["a silent exit", true, { ...newForkNode().data, portalMembership: "p", isPortalExit: true }],
-    ["a fork on the main graph", false, newForkNode().data],
+    ["a fork on the main graph", true, newForkNode().data],
     ["a portal ref", false, newPortalRefNode("p").data],
     ["a portal ref in a portal", false, { ...newPortalRefNode("p").data, portalMembership: "q" }],
   ])("for %s is %s", (_label, expected, data) => {

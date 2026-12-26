@@ -5,7 +5,7 @@ import {
   newPortalRefNode,
   Node,
 } from "@models";
-import { getContentLabel, getNodeLabel } from "@utils";
+import { getNodeLabel, getUnnamedLabel } from "@utils";
 
 const withContent = (children: CustomElement["children"]): Node => {
   const node = newNode();
@@ -133,14 +133,22 @@ describe("getNodeLabel", () => {
   });
 });
 
-describe("getContentLabel", () => {
+describe("getUnnamedLabel", () => {
   it("ignores the name", () => {
     const node = withContent([paragraph("The door is locked.")]);
     node.data.name = "Lighthouse Door";
-    expect(getContentLabel(node)).toBe("The door is locked.");
+    expect(getUnnamedLabel(node)).toBe("The door is locked.");
+  });
+
+  it("ignores a fork's name", () => {
+    const fork = newForkNode();
+    fork.data.name = "Crossroads";
+    expect(getUnnamedLabel(fork)).toBe("Fork");
+    fork.data.isPortalExit = true;
+    expect(getUnnamedLabel(fork)).toBe("Exit");
   });
 
   it("labels a node without text as untitled", () => {
-    expect(getContentLabel(withContent([]))).toBe("Untitled node");
+    expect(getUnnamedLabel(withContent([]))).toBe("Untitled node");
   });
 });

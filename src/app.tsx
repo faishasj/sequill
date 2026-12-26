@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useRef } from "react";
 import { GlobalStyles, ThemeProvider } from "@mui/material";
 import { setI18n } from "react-i18next";
 
-import { Stage, StoryErrorBoundary } from "@features/story-editor";
+import { OpeningStory, Stage, StoryErrorBoundary } from "@features/story-editor";
 import { MainMenu } from "@features/main-menu/components";
 import { SettingsModal } from "@features/settings/components/settings-modal";
 import { LicensesDialog } from "@features/licenses/components/licenses-dialog";
@@ -108,6 +108,7 @@ const App: React.FC = () => {
               }
             />
           </Routes>
+          <OpeningStory />
           <SettingsModal />
           <LicensesDialog />
           <AboutDialog />

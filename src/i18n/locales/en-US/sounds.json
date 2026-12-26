@@ -2,6 +2,8 @@
   "sounds": "Sounds",
   "sound": "Sound",
   "add": "Add sound…",
+  "adding": "Adding {file}…",
+  "reading": "Reading {file}…",
   "none": "No sounds",
   "resize": "Resize sounds",
   "edit": "Edit sound",

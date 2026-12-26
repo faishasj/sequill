@@ -1,1 +1,1 @@
-export { Stage, StoryErrorBoundary, type WelcomeState } from "./components";
+export { OpeningStory, Stage, StoryErrorBoundary, type WelcomeState } from "./components";

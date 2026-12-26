@@ -38,6 +38,14 @@ const open = (sounds: Sound[], story: Parameters<typeof openStory>[0] = {}) => {
 };
 
 const pick = (name: string, data = soundFile(name)) => selectSoundFile.mockResolvedValueOnce({ name, data });
+const pickSlowly = (name: string) => {
+  let finish: () => void;
+  selectSoundFile.mockImplementationOnce((onPicked) => {
+    onPicked(name, 5_000_000);
+    return new Promise((resolve) => (finish = () => resolve({ name, data: soundFile(name) })));
+  });
+  return () => act(async () => finish());
+};
 const button = (name: string) => screen.getByRole("button", { name });
 const click = (name: string) => userEvent.click(button(name));
 const storySounds = () => useStore.getState().story.sounds ?? [];
@@ -65,6 +73,17 @@ describe("adding a sound", () => {
     expect(button("Edit sound door slam!")).toBeInTheDocument();
     undo();
     expect(storySounds()).toEqual([]);
+  });
+
+  it("names a large file while it's read", async () => {
+    open([]);
+    const finish = pickSlowly("storm.wav");
+    await click("Add sound…");
+    expect(screen.getByRole("status")).toHaveTextContent("Adding storm.wav…");
+    expect(screen.queryByText("No sounds")).not.toBeInTheDocument();
+    await finish();
+    expect(await screen.findByRole("group", { name: "New sound" })).toBeInTheDocument();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
   it("numbers a name that another sound has", async () => {
@@ -118,6 +137,22 @@ describe("adding a sound", () => {
     await act(async () => choose({ name: "rain.mp3", data: soundFile("rain") }));
     expect(screen.queryByRole("group", { name: "New sound" })).not.toBeInTheDocument();
     expect(storySounds()).toEqual([]);
+  });
+});
+
+describe("replacing a sound's file", () => {
+  it("can't be saved until the new file is read", async () => {
+    open([bell]);
+    await click("Edit sound bell");
+    const finish = pickSlowly("storm.wav");
+    await click("Replace…");
+    expect(screen.getByRole("status")).toHaveTextContent("Reading storm.wav…");
+    expect(screen.getByRole("button", { name: /Save$/ })).toBeDisabled();
+    await userEvent.type(nameField(), "{Enter}");
+    expect(editor("Edit sound bell")).toBeInTheDocument();
+    await finish();
+    await userEvent.type(nameField(), "{Enter}");
+    expect(storySounds()[0]).toMatchObject({ name: "bell", file: "storm.wav" });
   });
 });
 

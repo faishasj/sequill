@@ -13,14 +13,16 @@ export {};
 /** Null when the save dialog is cancelled. */
 type SaveResult = { filePath: string } | { error: string } | null;
 
+type OnFilePicked = (name: string, size: number) => void;
+
 declare global {
   interface Window {
     menuAPI: {
       fetchUserData: () => Promise<[UserData | null, boolean]>;
       saveUserData: (data: UserData) => Promise<boolean>;
       /** Saves to `filePath`, or asks where when it's absent; null when the dialog is cancelled. */
-      saveStory: (storyJson: string, filePath?: string) => Promise<SaveResult>;
-      saveStoryAs: (storyJson: string) => Promise<SaveResult>;
+      saveStory: (storyJson: string, filePath?: string, onPicked?: () => void) => Promise<SaveResult>;
+      saveStoryAs: (storyJson: string, onPicked?: () => void) => Promise<SaveResult>;
       /** Writes the story to its file without a dialog; resolves to why it failed, or null. */
       autosaveStory: (storyJson: string, filePath: string) => Promise<string | null>;
       /** Synchronous autosave for `beforeunload`; also removes the recovery copy once written. */
@@ -31,7 +33,7 @@ declare global {
       writeRecovery: (json: string) => Promise<string | null>;
       clearRecovery: () => Promise<void>;
       /** Asks for a story file and reads it; null when the dialog is cancelled. */
-      openStory: () => Promise<StoryFileRead | null>;
+      openStory: (onPicked?: OnFilePicked) => Promise<StoryFileRead | null>;
       openStoryByPath: (filePath: string) => Promise<StoryFileRead>;
       onNew: (callback: () => void) => () => void;
       onOpen: (callback: () => void) => () => void;
@@ -75,7 +77,7 @@ declare global {
       showAppMenu: (x: number, y: number) => void;
       onOpenExample: (callback: (themeId: string) => void) => () => void;
       selectImageFile: () => Promise<string | null>;
-      selectSoundFile: () => Promise<SoundFileRead | null>;
+      selectSoundFile: (onPicked?: OnFilePicked) => Promise<SoundFileRead | null>;
       /** Exports beside `lastPath` when given; resolves like a save. */
       exportStory: (
         files: ExportFiles,
@@ -87,7 +89,7 @@ declare global {
       revealFile: (filePath: string) => Promise<boolean>;
       openDocs: (page: DocsPage) => void;
       /** The meaning model `id` names (`MEANING_MODELS`), or null when this build doesn't have it. */
-      readMeaningModel: (id: string) => Promise<Uint8Array | null>;
+      readMeaningModel: (id: string, onProgress?: (bytesRead: number) => void) => Promise<Uint8Array | null>;
       /** The third-party software the app ships, with its licences; empty when the build has no list. */
       readThirdPartyLicenses: () => Promise<ThirdPartyLicense[]>;
       /** Opens Chromium's licences (LICENSES.chromium.html) in the browser; false when it's missing. */

@@ -10,6 +10,7 @@ import type { StoryFileRead } from "../../../story-files";
 import { exampleStories } from "../../../examples";
 import { storyFileWrites, useAutosave } from "./use-autosave";
 import { addStoryToRecent, keepOpenedStory } from "./keep-opened-story";
+import { Opening, pickStory, readStory } from "./opening-story";
 
 /**
  * Render `dialogs`: the New story form, and the question before replacing unsaved changes. Flush
@@ -33,16 +34,17 @@ export const useStoryFileHandlers = () => {
   const { flush, settle, saveOnClose } = useAutosave();
 
   // Settle pending writes before asking to discard changes.
-  const unlessDiscarding = useCallback(async (replace: () => void) => {
+  const unlessDiscarding = useCallback(async (replace: () => void, opening?: Opening) => {
     if (await settle()) {
       replace();
       return;
     }
+    opening?.hide();
     setDialog({
       title: t("files.discardTitle"),
       content: t("files.discardDetail"),
       confirmLabel: t("files.discardChanges"),
-      onConfirm: replace,
+      onConfirm: opening ? () => void opening.show().then(replace) : replace,
     });
   }, [settle]);
 
@@ -76,16 +78,19 @@ export const useStoryFileHandlers = () => {
 
   // Recheck after autosave and discard confirmation. The final synchronous check cannot race the load.
   const openResult = useCallback(
-    (read: StoryFileRead | null, stillWanted?: () => boolean) => {
-      if (!read) return;
+    (read: StoryFileRead, opening: Opening, stillWanted?: () => boolean) => {
       const opened = openStoryFile(read);
       if ("error" in opened) {
+        opening.hide();
         setLayout({ errorMessage: opened.error });
         return;
       }
       const { story } = opened;
       unlessDiscarding(() => {
-        if (stillWanted && !stillWanted()) return;
+        if (stillWanted && !stillWanted()) {
+          opening.hide();
+          return;
+        }
         const asked = useStore.getState();
         const load = (filePath: string | null) => {
           if (filePath) {
@@ -99,24 +104,28 @@ export const useStoryFileHandlers = () => {
         // Persist web imports first. Drop superseded opens; recheck discard if the current story changed.
         const stillCurrent = () => mounted.current && useStore.getState().loadCount === asked.loadCount;
         keepOpenedStory(read.filePath, story.title, (filePath) => {
-          if (!stillCurrent()) return;
+          if (!stillCurrent()) {
+            opening.hide();
+            return;
+          }
           if (useStore.getState().story === asked.story) {
             load(filePath);
             return;
           }
           void unlessDiscarding(() => {
             if (stillCurrent()) load(filePath);
-          });
+            else opening.hide();
+          }, opening);
         });
-      });
+      }, opening);
     },
     [unlessDiscarding, loadStory, restoreStory, navigate, setLayout],
   );
 
-  const handleOpen = useCallback(
-    async () => openResult(await window.menuAPI.openStory()),
-    [openResult],
-  );
+  const handleOpen = useCallback(async () => {
+    const picked = await pickStory();
+    if (picked) openResult(picked.read, picked.opening);
+  }, [openResult]);
 
   const openFileRequest = useRef(0);
   const mounted = useRef(true);
@@ -147,9 +156,12 @@ export const useStoryFileHandlers = () => {
     const isLatest = () =>
       request === openFileRequest.current && useStore.getState().loadCount === loadCount;
     if (await isOpenFile()) return;
-    const result = await window.menuAPI.openStoryByPath(filePath);
-    if ((await isOpenFile()) || !isLatest()) return;
-    openResult(result, () => isLatest() && useStore.getState().filePath === checkedPath);
+    const { read, opening } = await readStory(filePath);
+    if ((await isOpenFile()) || !isLatest()) {
+      opening.hide();
+      return;
+    }
+    openResult(read, opening, () => isLatest() && useStore.getState().filePath === checkedPath);
   }, [openResult]);
 
   // Record the save in Recent but keep the editor's path/state if it loaded another story or changed
@@ -179,25 +191,32 @@ export const useStoryFileHandlers = () => {
 
   // Serialize Save and Save As so quick successive saves cannot create duplicate files.
   const saving = useRef<Promise<void>>(Promise.resolve());
-  const queueSave = useCallback((save: () => Promise<void>) => {
-    const next = saving.current.then(save);
+  const queueSave = useCallback((save: (onPicked: () => void) => Promise<void>) => {
+    const next = saving.current.then(async () => {
+      try {
+        await save(() => setLayout({ savingFile: true }));
+      } finally {
+        setLayout({ savingFile: false });
+      }
+    });
     // A failed save is its caller's to report; the next one still runs.
     saving.current = next.catch((): void => undefined);
     return next;
-  }, []);
+  }, [setLayout]);
 
   // Wait for autosave, then read the current story and path together. Skip a save if its load was
   // replaced; track writes to the current file.
   const handleSave = useCallback(() => {
     const asked = useStore.getState().loadCount;
-    return queueSave(async () => {
+    return queueSave(async (onPicked) => {
       await flush();
       const { story: current, filePath: path, loadCount } = useStore.getState();
       if (loadCount !== asked) return;
+      if (path !== null) onPicked();
       const json = JSON.stringify(current, null, 2);
       const result =
         path === null
-          ? await window.menuAPI.saveStory(json)
+          ? await window.menuAPI.saveStory(json, undefined, onPicked)
           : await storyFileWrites.write(
               path,
               loadCount,
@@ -211,11 +230,12 @@ export const useStoryFileHandlers = () => {
 
   const handleSaveAs = useCallback(() => {
     const asked = useStore.getState().loadCount;
-    return queueSave(async () => {
+    return queueSave(async (onPicked) => {
       await flush();
       const { story: current, filePath: path, loadCount } = useStore.getState();
       if (loadCount !== asked) return;
-      applySave(await window.menuAPI.saveStoryAs(JSON.stringify(current, null, 2)), current, loadCount, path);
+      const result = await window.menuAPI.saveStoryAs(JSON.stringify(current, null, 2), onPicked);
+      applySave(result, current, loadCount, path);
     });
   }, [queueSave, flush, applySave]);
 

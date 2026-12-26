@@ -30,6 +30,23 @@ const registerListener = (channel: string, callback: () => void) => {
   };
 };
 
+type OnFilePicked = (name: string, size: number) => void;
+
+const invokePicker = async <T, Picked extends unknown[]>(
+  channel: string,
+  pickedChannel: string,
+  onPicked?: (...picked: Picked) => void,
+  ...args: unknown[]
+): Promise<T> => {
+  const listener = (_event: IpcRendererEvent, ...picked: Picked) => onPicked?.(...picked);
+  ipcRenderer.on(pickedChannel, listener);
+  try {
+    return await ipcRenderer.invoke(channel, ...args);
+  } finally {
+    ipcRenderer.off(pickedChannel, listener);
+  }
+};
+
 contextBridge.exposeInMainWorld("menuAPI", {
   fetchUserData: async (
     fileName: string,
@@ -48,13 +65,11 @@ contextBridge.exposeInMainWorld("menuAPI", {
     return success;
   },
 
-  saveStory: async (storyJson: string, filePath?: string): Promise<SaveResult> => {
-    return await ipcRenderer.invoke("save-story", storyJson, filePath);
-  },
+  saveStory: (storyJson: string, filePath?: string, onPicked?: () => void): Promise<SaveResult> =>
+    invokePicker("save-story", "save-path-picked", onPicked, storyJson, filePath),
 
-  saveStoryAs: async (storyJson: string): Promise<SaveResult> => {
-    return await ipcRenderer.invoke("save-story-as", storyJson);
-  },
+  saveStoryAs: (storyJson: string, onPicked?: () => void): Promise<SaveResult> =>
+    invokePicker("save-story-as", "save-path-picked", onPicked, storyJson),
 
   autosaveStory: async (storyJson: string, filePath: string): Promise<string | null> => {
     return await ipcRenderer.invoke("autosave-story", storyJson, filePath);
@@ -76,9 +91,8 @@ contextBridge.exposeInMainWorld("menuAPI", {
     await ipcRenderer.invoke("clear-recovery");
   },
 
-  openStory: async (): Promise<StoryFileRead | null> => {
-    return await ipcRenderer.invoke("open-story");
-  },
+  openStory: (onPicked?: OnFilePicked): Promise<StoryFileRead | null> =>
+    invokePicker("open-story", "story-file-picked", onPicked),
 
   openStoryByPath: async (filePath: string): Promise<StoryFileRead> => {
     return await ipcRenderer.invoke("open-story-by-path", filePath);
@@ -176,7 +190,8 @@ contextBridge.exposeInMainWorld("menuAPI", {
     return await ipcRenderer.invoke("select-image-file");
   },
 
-  selectSoundFile: (): Promise<SoundFileRead | null> => ipcRenderer.invoke("select-sound-file"),
+  selectSoundFile: (onPicked?: OnFilePicked): Promise<SoundFileRead | null> =>
+    invokePicker("select-sound-file", "sound-file-picked", onPicked),
 
   exportStory: (
     files: ExportFiles,

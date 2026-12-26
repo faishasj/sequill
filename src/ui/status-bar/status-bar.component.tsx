@@ -10,6 +10,7 @@ import {
   selectVariables,
 } from "@features/story-editor/store";
 import { KeyHint } from "../key-hint";
+import { useLoadingDelay } from "../loading-bar/use-loading-delay";
 import { SeverityIcon } from "../severity-icon";
 import { isBrowserStoryKey } from "../../web/story-store";
 
@@ -28,7 +29,9 @@ export const StatusBar = () => {
   const filePath = useStore(selectFilePath);
   const { errors, warnings } = useStore(selectProblemCounts);
   const setLayout = useStore(selectSetLayout);
-  const saveStatus = useStore((state) => state.layout.saveStatus);
+  const savingFile = useLoadingDelay(useStore((state) => state.layout.savingFile));
+  const autosaveStatus = useStore((state) => state.layout.saveStatus);
+  const saveStatus = savingFile ? "saving" : autosaveStatus;
 
   return (
     <Box

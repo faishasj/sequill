@@ -37,6 +37,7 @@ export * from "./number-field";
 export * from "./percent-field/percent-field.component";
 export * from "./severity-icon";
 export * from "./typewriter-speed-field";
+export * from "./loading-bar";
 export * from "./modal/modal.component";
 export * from "./tags-input";
 export * from "./strip-toggle";

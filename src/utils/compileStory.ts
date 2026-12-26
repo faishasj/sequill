@@ -1,7 +1,7 @@
 import { Story } from "@models";
 import { createRuntimeScope } from "../lib/runtime";
 import { buildRunStory, createEngine } from "../lib/engine";
-import { assemblePlayer, createPlayer, createStoryView, getPageBackground, getStoryBodyHtml, playStory } from "../lib/story-view";
+import { assemblePlayer, createPlayer, createStoryView, getStoryBodyHtml, playStory } from "../lib/story-view";
 import { createScriptHost } from "../lib/script-host";
 import { createPictureStore } from "../lib/picture-store";
 import { createMeaningModel, decodeMeaningModel } from "../lib/meaning";
@@ -148,14 +148,13 @@ export const compileStory = (
   };
 };
 
-/** Run frame document, hidden until `FrameCommand` brings its theme and content. */
+/** Run frame document; remaining content arrives through `FrameCommand`. */
 export const compileRunFrame = (script: string | undefined): string => {
   const player = `(${runStoryFrame.toString()})(
   ${getPlayerPartsJs()},
   ${assemblePlayer.toString()},
   document,
-  (${createWindowPort.toString()})(window),
-  ${getPageBackground.toString()}
+  (${createWindowPort.toString()})(window)
 );`;
   const scriptBlock = script?.trim() ? `\n  <script>\n${inlineScript(script)}\n  </script>` : "";
   return `<!DOCTYPE html>
@@ -163,7 +162,7 @@ export const compileRunFrame = (script: string | undefined): string => {
 <head>
   <meta charset="UTF-8">
   <style>html { color-scheme: light; }</style>
-  <style id="theme-css">#container { visibility: hidden; }</style>
+  <style id="theme-css"></style>
   <style id="custom-css"></style>
 </head>
 <body>${getStoryBodyHtml("", "")}

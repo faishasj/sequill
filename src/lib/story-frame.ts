@@ -1,5 +1,5 @@
 import type { RunState, RunStory } from "./engine";
-import type { assemblePlayer, getPageBackground, PlayerParts, StateCause } from "./story-view";
+import type { assemblePlayer, PlayerParts, StateCause } from "./story-view";
 import type { MeaningModel } from "./meaning";
 
 /** What the editor tells the Run frame; `meaning` hands it the meaning model's bytes. */
@@ -11,7 +11,8 @@ export type FrameCommand =
   | { type: "focus"; allowed: boolean }
   | { type: "meaning"; model: Uint8Array }
   | { type: "sounds"; sounds: Record<string, string> }
-  | { type: "mute"; muted: boolean };
+  | { type: "mute"; muted: boolean }
+  | { type: "stop" };
 
 /** The page's language and button labels, as an export writes them (labels are plain text; `mute` is null without sounds). */
 export interface FramePage {
@@ -31,12 +32,12 @@ export interface FrameKey {
   editable: boolean;
 }
 
-/** `ready` follows frame load and the story script; `restart` requests a reload. */
+/** `ready` follows frame load and the story script; `drawn`, the run's first step on screen; `restart` requests a reload. */
 export type FrameReport =
   | { type: "ready" }
   | { type: "state"; state: RunState; cause: StateCause }
+  | { type: "drawn" }
   | { type: "error"; message: string }
-  | { type: "background"; color: string }
   | { type: "restart" }
   | { type: "muted"; muted: boolean }
   | { type: "key"; key: FrameKey };
@@ -64,16 +65,23 @@ export const runStoryFrame = (
   assemble: typeof assemblePlayer,
   doc: Document,
   port: FramePort,
-  getBackground: typeof getPageBackground,
 ) => {
   const win = doc.defaultView as Window;
   const report = (message: string) => port.post({ type: "error", message });
   let meaning: MeaningModel | null = null;
+  let drawn = false;
+  const onState = (state: RunState, cause: StateCause) => {
+    port.post({ type: "state", state, cause });
+    if (drawn) return;
+    drawn = true;
+    // The second callback runs once the first frame has been painted.
+    win.requestAnimationFrame(() => win.requestAnimationFrame(() => port.post({ type: "drawn" })));
+  };
   const player = assemble(
     parts,
     doc,
     Math.random,
-    (state, cause) => port.post({ type: "state", state, cause }),
+    onState,
     report,
     () => port.post({ type: "restart" }),
     () => meaning,
@@ -122,7 +130,6 @@ export const runStoryFrame = (
         doc.documentElement.lang = command.page.lang;
         if (command.page.dir === "rtl") doc.documentElement.dir = "rtl";
         else doc.documentElement.removeAttribute("dir");
-        port.post({ type: "background", color: getBackground(doc) });
         break;
       case "focus":
         player.setFocus(command.allowed);
@@ -139,6 +146,11 @@ export const runStoryFrame = (
         break;
       case "mute":
         player.sound.setMuted(command.muted);
+        break;
+      case "stop":
+        player.stop();
+        player.sound.update([], [], "start");
+        player.sound.load({});
         break;
     }
   });

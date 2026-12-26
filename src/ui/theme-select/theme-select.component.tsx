@@ -3,7 +3,7 @@ import { Box, MenuItem } from "@mui/material";
 import { getGridIndex, getThemePreviewDocument, getThemePreviewRun } from "@utils";
 import { OutlinedSelect, SelectCaret } from "../outlined-select/outlined-select.component";
 import { PagePreview } from "../story-preview";
-import { getThemeBackground, themes } from "../../themes";
+import { themes } from "../../themes";
 
 const COLUMNS = 2;
 
@@ -13,9 +13,7 @@ export const ThemePreview: React.FC<{ themeId: string; title?: string }> = ({ th
   const known = themes.some((theme) => theme.id === themeId);
   const srcDoc = useMemo(() => (known ? getThemePreviewDocument(themeId) : ""), [known, themeId]);
   const getRun = useCallback(() => getThemePreviewRun(themeId), [themeId]);
-  return known ? (
-    <PagePreview srcDoc={srcDoc} background={getThemeBackground(themeId)} getRun={getRun} title={title} />
-  ) : null;
+  return known ? <PagePreview srcDoc={srcDoc} getRun={getRun} title={title} /> : null;
 };
 
 const optionSx = {

@@ -42,17 +42,6 @@ export const getStoryBodyHtml = (
       </div>
     </div>`;
 
-/** The colour behind the page: white where the page sets none, as in a browser. Embedded via `.toString()`. */
-export const getPageBackground = (doc: Document): string => {
-  const win = doc.defaultView;
-  const isClear = (color: string) => !color || color === "transparent" || /^rgba\(|\//.test(color);
-  const root = win.getComputedStyle(doc.documentElement);
-  const color = root.backgroundColor;
-  const { backgroundColor } =
-    isClear(color) && (root.backgroundImage || "none") === "none" ? win.getComputedStyle(doc.body) : root;
-  return isClear(backgroundColor) ? "#ffffff" : backgroundColor;
-};
-
 export type StoryView = ReturnType<typeof createStoryView>;
 
 /** What the reader asks of the run: a reply (typed, or a choice's id), to start over, or to show text still typing. */
@@ -557,6 +546,11 @@ export const createPlayer = (
     },
     setFocus: (allowed: boolean) => {
       focus = allowed;
+    },
+    stop: () => {
+      clearTimeout(timer);
+      typing = false;
+      state = null;
     },
     submit,
     skip,

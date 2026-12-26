@@ -3,7 +3,7 @@
  */
 import { buildRunStory, createEngine, engine } from "../../lib/engine";
 import { FrameCommand, FramePort, FrameReport, runStoryFrame } from "../../lib/story-frame";
-import { assemblePlayer, createPlayer, createStoryView, getPageBackground } from "../../lib/story-view";
+import { assemblePlayer, createPlayer, createStoryView } from "../../lib/story-view";
 import { createRuntimeScope } from "../../lib/runtime";
 import { createScriptHost } from "../../lib/script-host";
 import { createPictureStore } from "../../lib/picture-store";
@@ -48,7 +48,7 @@ const setup = () => {
   const reports: FrameReport[] = [];
   let listener: (command: FrameCommand) => void;
   const port: FramePort = { post: (r) => reports.push(r), listen: (fn) => (listener = fn) };
-  runStoryFrame(parts, assemblePlayer, document, port, getPageBackground);
+  runStoryFrame(parts, assemblePlayer, document, port);
   return {
     reports,
     send: (command: FrameCommand) => listener(command),
@@ -134,8 +134,45 @@ describe("runStoryFrame", () => {
     expect(states()).toEqual(["start"]);
   });
 
+  it("says once that the run is on screen, after the first step is painted", () => {
+    const { reports, send } = setup();
+    const drawn = () => reports.filter((r) => r.type === "drawn").length;
+    send({ type: "start", story: runStory });
+    expect(drawn()).toBe(0);
+    jest.advanceTimersByTime(100);
+    expect(drawn()).toBe(1);
+    send({ type: "resume", story: runStory, state: engine.start(runStory) });
+    jest.advanceTimersByTime(100);
+    expect(drawn()).toBe(1);
+  });
+
+  it("goes no further once stopped", () => {
+    const { send, states, output } = setup();
+    const delayed = buildRunStory(story([node("a", "Late", { delay: 500 })], []));
+    send({ type: "start", story: delayed });
+    send({ type: "stop" });
+    jest.advanceTimersByTime(1000);
+    expect(states()).toEqual(["start"]);
+    expect(output()).toEqual([]);
+    const { sequill } = window as unknown as { sequill: ReturnType<typeof createScriptHost>["sequill"] };
+    sequill.reply("go");
+    expect(states()).toEqual(["start"]);
+  });
+
   describe("sounds", () => {
     afterEach(uninstallAudio);
+
+    it("fall silent when the run stops", async () => {
+      const audio = installAudio();
+      const { send } = setup();
+      send({ type: "sounds", sounds: { rain: sound("rain").data } });
+      send({ type: "start", story: soundStory });
+      await decoded();
+      expect(audio.playing()).toEqual(["rain"]);
+      send({ type: "stop" });
+      jest.advanceTimersByTime(2000);
+      expect(audio.playing()).toEqual([]);
+    });
 
     const soundStory = buildRunStory(
       story([node("a", "Rain.", { onEnter: playMusic("rain") })], [], { sounds: [sound("rain")] }),
@@ -222,10 +259,9 @@ describe("runStoryFrame", () => {
       const button = document.getElementById("sound");
       expect(button.getAttribute("aria-label")).toBe("Muet");
       expect(button.getAttribute("aria-pressed")).toBe("true");
-      const muted = () => reports.filter((r) => r.type === "muted");
-      expect(muted()).toEqual([]);
+      expect(reports).toEqual([]);
       button.click();
-      expect(muted()).toEqual([{ type: "muted", muted: false }]);
+      expect(reports).toEqual([{ type: "muted", muted: false }]);
     });
   });
 
@@ -283,40 +319,6 @@ describe("runStoryFrame", () => {
     const { reports } = setup();
     window.dispatchEvent(new ErrorEvent("error", { message: "ReferenceError: x is not defined" }));
     expect(reports).toEqual([{ type: "error", message: "ReferenceError: x is not defined" }]);
-  });
-});
-
-describe("the page's background", () => {
-  const style = (themeCss: string, customCss = ""): FrameCommand => ({
-    type: "style",
-    themeCss,
-    customCss,
-    title: "",
-    blurb: "",
-    page: { lang: "en", dir: "ltr", restart: "Restart", mute: null },
-  });
-  const reported = (themeCss: string, customCss?: string) => {
-    const { reports, send } = setup();
-    send(style(themeCss, customCss));
-    return reports;
-  };
-
-  it.each([
-    ["html", "html { background-color: rgb(1, 2, 3); } body { background-color: rgb(4, 5, 6); }", "", "rgb(1, 2, 3)"],
-    ["body when html has none", "body { background-color: rgb(4, 5, 6); }", "", "rgb(4, 5, 6)"],
-    ["the custom CSS", "body { background-color: rgb(4, 5, 6); }", "body { background-color: rgb(7, 8, 9); }", "rgb(7, 8, 9)"],
-    ["the browser's white without one", "", "", "#ffffff"],
-    ["the browser's white when custom CSS clears it", "body { background-color: rgb(4, 5, 6); }", "body { background-color: transparent; }", "#ffffff"],
-  ])("is reported from %s", (_from, themeCss, customCss, color) => {
-    expect(reported(themeCss, customCss)).toEqual([{ type: "background", color }]);
-  });
-
-  it("comes with the page hidden until the first style", () => {
-    const { send } = setup();
-    const container = document.getElementById("container");
-    expect(container).not.toBeVisible();
-    send(style(""));
-    expect(container).toBeVisible();
   });
 });
 

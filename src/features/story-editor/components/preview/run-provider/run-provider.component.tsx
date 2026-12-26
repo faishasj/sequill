@@ -28,9 +28,14 @@ import { buildRunStory, RunState, RunStory } from "../../../../../lib/engine";
 import { EMPTY_RUN_HISTORY, reduceRunHistory } from "../../../../../lib/run-history";
 import { FrameCommand, FrameReport } from "../../../../../lib/story-frame";
 import { compileRunFrame, getSoundData } from "../../../../../utils/compileStory";
-import { getThemeBackground, getThemeCss } from "../../../../../themes";
+import { getThemeCss } from "../../../../../themes";
 import { IS_WEB } from "../../../../../platform";
 import { getMeaningModelInfo } from "../../../../../meaning-models";
+
+interface RunFrame {
+  key: number;
+  srcdoc: string;
+}
 
 export interface RunSession {
   /** `null` until the Run frame reports the run's first state, and while the story has no start node. */
@@ -46,8 +51,11 @@ export interface RunSession {
   commitScript: () => void;
   scriptErrors: string[];
   /** The Run frame's document; a new `key` reloads it. */
-  frame: { key: number; srcdoc: string; background: string };
+  frame: RunFrame;
+  /** The last frame to show the run: stays on screen, stopped, until `frame` has drawn. */
+  drawnFrame: RunFrame | null;
   attachFrame: (win: Window | null) => void;
+  clearDrawnFrame: () => void;
   restart: () => void;
   stepBack: () => void;
   jumpTo: (nodeId: string) => void;
@@ -136,8 +144,6 @@ export const RunProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [{ state, past }, dispatch] = useReducer(reduceRunHistory, EMPTY_RUN_HISTORY);
   const [draftCss, setDraftCss, commitCss] = useStoryDraft("customCss", t("undo.updateStoryCss"));
   const [draftScript, setDraftScript, commitScript] = useStoryDraft("script", t("undo.updateStoryScript"));
-  const [frameKey, setFrameKey] = useState(0);
-  const [pageBackground, setPageBackground] = useState<string | null>(null);
   const [scriptErrors, setScriptErrors] = useState<string[]>([]);
   const [meaning, setMeaning] = useState<{ id: string; bytes: Uint8Array } | null>(null);
 
@@ -148,6 +154,8 @@ export const RunProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const runStory = useMemo(() => buildRunStory(story), [story]);
   const srcdoc = useMemo(() => compileRunFrame(story.script), [story.script]);
+  const [frame, setFrame] = useState<RunFrame>({ key: 0, srcdoc });
+  const [drawnFrame, setDrawnFrame] = useState<RunFrame | null>(null);
   const { blurb, language, restartLabel, muteLabel, sounds } = story;
   const soundData = useSoundData(sounds);
   const hasSounds = Object.keys(soundData).length > 0;
@@ -163,11 +171,10 @@ export const RunProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }),
     [story.theme, draftCss, story.title, blurb, language, restartLabel, mute],
   );
-  const background = pageBackground ?? getThemeBackground(story.theme);
   const meaningId = usesMeaning(story) ? getMeaningModelInfo(story.meaningModel).id : null;
   const meaningModel = meaning && meaning.id === meaningId ? meaning.bytes : null;
   const needsMeaningToStart = usesMeaningBeforeReply(story);
-  const snapshot = { state, runStory, style, meaningId, meaningModel, needsMeaningToStart, srcdoc, soundData, muted };
+  const snapshot = { state, runStory, style, meaningId, meaningModel, needsMeaningToStart, srcdoc, frame, soundData, muted };
   const latest = useRef(snapshot);
   latest.current = snapshot;
 
@@ -185,11 +192,13 @@ export const RunProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const attachFrame = useCallback((win: Window | null) => {
     frameRef.current = win;
   }, []);
+  const clearDrawnFrame = useCallback(() => setDrawnFrame(null), []);
 
   const reload = useCallback(() => {
     setScriptErrors([]);
-    setFrameKey((key) => key + 1);
-  }, []);
+    send({ type: "stop" });
+    setFrame(({ key }) => ({ key: key + 1, srcdoc: latest.current.srcdoc }));
+  }, [send]);
 
   const restart = useCallback(() => {
     startRef.current = {};
@@ -260,11 +269,11 @@ export const RunProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         case "state":
           dispatch({ type: "posted", state: report.state, cause: report.cause });
           break;
+        case "drawn":
+          setDrawnFrame(latest.current.frame);
+          break;
         case "error":
           setScriptErrors((errors) => [...errors, report.message].slice(-MAX_SCRIPT_ERRORS));
-          break;
-        case "background":
-          setPageBackground(report.color);
           break;
         case "restart":
           restart();
@@ -310,7 +319,6 @@ export const RunProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     if (meaningModel) sendMeaning(meaningModel);
   }, [meaningModel, sendMeaning]);
-  useEffect(() => setPageBackground(null), [style.themeCss, style.customCss]);
   useEffect(() => send({ type: "style", ...style }), [style, send]);
   useEffect(() => send({ type: "sounds", sounds: soundData }), [soundData, send]);
   useEffect(() => send({ type: "mute", muted }), [muted, send]);
@@ -346,8 +354,10 @@ export const RunProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setDraftScript,
       commitScript,
       scriptErrors,
-      frame: { key: frameKey, srcdoc, background },
+      frame,
+      drawnFrame,
       attachFrame,
+      clearDrawnFrame,
       restart,
       stepBack,
       jumpTo,
@@ -366,10 +376,10 @@ export const RunProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setDraftScript,
       commitScript,
       scriptErrors,
-      frameKey,
-      srcdoc,
-      background,
+      frame,
+      drawnFrame,
       attachFrame,
+      clearDrawnFrame,
       restart,
       stepBack,
       jumpTo,

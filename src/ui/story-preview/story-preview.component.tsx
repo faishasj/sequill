@@ -2,14 +2,12 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Box } from "@mui/material";
 import { Story } from "@models";
 import { getStoryOpening, getStoryPreviewDocument, STORY_PREVIEW_SIZE, StoryPreviewRun } from "@utils";
-import { createStoryView, getPageBackground, StoryViewActions } from "../../lib/story-view";
-import { getThemeBackground } from "../../themes";
+import { createStoryView, StoryViewActions } from "../../lib/story-view";
 
 const NO_ACTIONS: StoryViewActions = { submit: () => undefined, restart: () => undefined, skip: () => undefined };
 
 interface PagePreviewProps {
   srcDoc: string;
-  background: string;
   getRun: () => StoryPreviewRun;
   title?: string;
 }
@@ -20,7 +18,7 @@ const setTitle = (doc: Document | null | undefined, title: string | undefined) =
 };
 
 /** Render without scripts in a sandboxed srcDoc frame, laid out at STORY_PREVIEW_SIZE and scaled to fit. */
-export const PagePreview: React.FC<PagePreviewProps> = ({ srcDoc, background, getRun, title }) => {
+export const PagePreview: React.FC<PagePreviewProps> = ({ srcDoc, getRun, title }) => {
   const [scale, setScale] = useState(0);
   const boxRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLIFrameElement>(null);
@@ -32,7 +30,7 @@ export const PagePreview: React.FC<PagePreviewProps> = ({ srcDoc, background, ge
       const { story, state } = getRun();
       createStoryView(doc, NO_ACTIONS).render(state, story, false);
       setTitle(doc, title);
-      e.currentTarget.style.backgroundColor = getPageBackground(doc);
+      e.currentTarget.style.visibility = "visible";
     },
     [getRun, title],
   );
@@ -72,7 +70,9 @@ export const PagePreview: React.FC<PagePreviewProps> = ({ srcDoc, background, ge
             width: STORY_PREVIEW_SIZE.width,
             height: STORY_PREVIEW_SIZE.height,
             border: 0,
-            backgroundColor: background,
+            // A page that sets no background shows white, as in a browser, not the editor behind it.
+            background: "#fff",
+            visibility: "hidden",
             transform: `scale(${scale})`,
             transformOrigin: "0 0",
             pointerEvents: "none",
@@ -86,5 +86,5 @@ export const PagePreview: React.FC<PagePreviewProps> = ({ srcDoc, background, ge
 export const StoryPreview: React.FC<{ story: Story }> = ({ story }) => {
   const srcDoc = useMemo(() => getStoryPreviewDocument(story), [story]);
   const getRun = useCallback(() => getStoryOpening(story), [story]);
-  return <PagePreview srcDoc={srcDoc} background={getThemeBackground(story.theme)} getRun={getRun} />;
+  return <PagePreview srcDoc={srcDoc} getRun={getRun} />;
 };

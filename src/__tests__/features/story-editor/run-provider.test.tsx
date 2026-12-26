@@ -135,35 +135,59 @@ describe("a run in progress", () => {
   });
 });
 
-describe("the frame's background", () => {
-  it("is the theme's until the page reports its own", () => {
-    open({ theme: "phosphor" });
+describe("the page on screen", () => {
+  const frames = () => [...document.querySelectorAll("iframe")];
+  const shown = () => frames().filter((f) => f.style.opacity === "1");
+
+  it("appears once the run is drawn", () => {
+    open();
     const { frame, load, report } = renderRun();
-    expect(frame()).toHaveStyle({ backgroundColor: "#000000" });
     load();
-    report({ type: "background", color: "rgb(1, 2, 3)" });
-    expect(frame()).toHaveStyle({ backgroundColor: "rgb(1, 2, 3)" });
+    expect(shown()).toEqual([]);
+    report({ type: "drawn" });
+    expect(shown()).toEqual([frame()]);
   });
 
-  it("stays through a restart, and follows the theme", () => {
-    open({ theme: "phosphor", customCss: "body { background: rgb(1, 2, 3); }" });
-    const { frame, load, report } = renderRun();
+  it("stays, stopped, through a restart until the new one is drawn", () => {
+    open();
+    const { frame, load, report, sent } = renderRun();
     load();
-    report({ type: "background", color: "rgb(1, 2, 3)" });
+    report({ type: "drawn" });
     const before = frame();
     report({ type: "restart" });
+    expect(sent("stop")).toHaveLength(1);
     expect(frame()).not.toBe(before);
-    expect(frame()).toHaveStyle({ backgroundColor: "rgb(1, 2, 3)" });
-    update({ theme: "afterhours" });
-    expect(frame()).toHaveStyle({ backgroundColor: "#111318" });
+    expect(shown()).toEqual([before]);
+    load();
+    report({ type: "drawn" }, before.contentWindow);
+    expect(shown()).toEqual([before]);
+    report({ type: "drawn" });
+    expect(frames()).toEqual([frame()]);
+    expect(shown()).toEqual([frame()]);
   });
 
-  it("can't load a URL that a script reports", () => {
-    open({ theme: "phosphor" });
+  it("keeps its own document when the script changes", () => {
+    open({ script: "sequill.stopMusic();" });
     const { frame, load, report } = renderRun();
     load();
-    report({ type: "background", color: "url(https://example.com/x.png)" });
-    expect(frame().getAttribute("style")).not.toContain("url(");
+    report({ type: "drawn" });
+    const before = frame();
+    update({ script: "sequill.restart();" });
+    expect(before.srcdoc).toContain("sequill.stopMusic();");
+    expect(frame().srcdoc).toContain("sequill.restart();");
+  });
+
+  it("is the last one drawn when restarted twice in a row", () => {
+    open();
+    const { frame, load, report } = renderRun();
+    load();
+    report({ type: "drawn" });
+    const before = frame();
+    report({ type: "restart" });
+    load();
+    report({ type: "restart" });
+    expect(frames()).toEqual([before, frame()]);
+    expect(shown()).toEqual([before]);
   });
 });
 

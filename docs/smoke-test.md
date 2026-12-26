@@ -39,6 +39,7 @@ Use a fresh test account or virtual machine so you can check the first launch. I
 - [ ] Linux: `sequill path/to/story.sequill` opens the file, in the running Sequill if there is one (the packages don't register the file type yet)
 - [ ] Autosave: edit a saved story, wait two seconds, and the status bar reads Saved; quit and reopen, and the edit is there
 - [ ] Recovery: edit a new, never-saved story and wait a few seconds for the recovery copy to be written, then force-quit Sequill (Activity Monitor, Task Manager or `kill`). On the next launch the Welcome screen says Sequill quit unexpectedly; Close it, and it offers to restore the story, and Restore brings the edit back
+- [ ] New story with the Bitquest theme and a path that needs a certain reply: a reply that matches nothing leaves the node on screen with the error under it, and a matching one then shows only the next node
 
 ## Crash reports
 

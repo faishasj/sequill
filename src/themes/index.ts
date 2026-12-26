@@ -1528,7 +1528,7 @@ body:has(#output .previousResponse) #blurb { display: none; }
 
 #output { display: flex; flex-direction: column; }
 
-/* Hide earlier steps without removing the latest picture. A reply that got an error starts no step. */
+/* Hide earlier steps without removing their pictures. A reply that got an error starts no step. */
 #output { position: relative; }
 #output > * { margin: 0 0 1em; }
 
@@ -1544,7 +1544,8 @@ body:has(#output .previousResponse) #blurb { display: none; }
   visibility: hidden;
 }
 
-.node:has(~ .node img) img { display: none; }
+/* Keep a few earlier pictures underneath while the latest loads; painting them all slows long runs. */
+.node:nth-last-child(n + 6 of .node:has(img)) img { display: none; }
 
 .node p { margin: 0 0 0.5em; }
 .node p:last-child { margin-bottom: 0; }

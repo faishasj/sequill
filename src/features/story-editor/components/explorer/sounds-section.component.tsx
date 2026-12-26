@@ -168,7 +168,7 @@ export const SoundsSection: React.FC<{
         </RowAction>
       </SectionHeader>
       {sectionOpen && (
-        <List dense disablePadding sx={{ pb: "8px" }}>
+        <List dense disablePadding sx={{ flex: 1, minHeight: 0, overflowY: "auto", pb: "8px" }}>
           {isNew && editor}
           <SortableList id="sounds" onMove={reorderSounds}>
             {sounds.map((sound, index) => {

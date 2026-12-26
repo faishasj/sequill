@@ -30,6 +30,7 @@ export interface LayoutState {
   sidebarWidth: number;
   /** Share of the Explorer's list height given to the Variables pane, 0–1. */
   variablesFraction: number;
+  soundsFraction: number;
   inspectorWidth: number;
   inspectorTab: InspectorTab;
   panelOpen: boolean;
@@ -76,6 +77,7 @@ export const initialLayoutState: LayoutState = {
   sidebarView: "explorer",
   sidebarWidth: 280,
   variablesFraction: 1 / 3,
+  soundsFraction: 1 / 4,
   inspectorWidth: 420,
   inspectorTab: "content",
   panelOpen: false,

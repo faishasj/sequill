@@ -27,6 +27,7 @@ import {
 import { getCommentLabel, getCommentTone, getNodeKind } from "@utils";
 
 export const ROW_HEIGHT = "24px";
+export const SECTION_HEADER_HEIGHT = 26;
 
 export const indent = (depth: 1 | 2) => (depth === 1 ? "28px" : "46px");
 
@@ -83,7 +84,7 @@ export const SectionHeader: React.FC<{
   <Box
     {...(onMenu && rowMenuProps(onMenu))}
     sx={{
-      height: "26px",
+      height: `${SECTION_HEADER_HEIGHT}px`,
       flexShrink: 0,
       display: "flex",
       alignItems: "center",

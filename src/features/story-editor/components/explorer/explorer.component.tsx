@@ -11,6 +11,7 @@ import {
   useRowMenu,
 } from "@ui";
 import {
+  getExplorerPanes,
   getNodeLabel,
   getRangeSelection,
   getStoryTags,
@@ -44,6 +45,7 @@ import {
   CommentRow,
   EmptyRow,
   NodeRow,
+  SECTION_HEADER_HEIGHT,
   SectionHeader,
 } from "./explorer-rows.component";
 import { PortalEntry, PortalsSection } from "./portals-section.component";
@@ -52,6 +54,15 @@ import { SoundsSection } from "./sounds-section.component";
 import { VariablesSection } from "./variables-section.component";
 
 const MIN_PANE = 80;
+
+const getPaneSx = (open: boolean, fraction: number) => ({
+  flex: open ? `0 1 ${fraction * 100}%` : "0 0 auto",
+  minHeight: 0,
+  display: "flex",
+  flexDirection: "column",
+  borderTop: open ? 0 : "1px solid",
+  borderColor: "divider",
+});
 
 const IS_MAC = isMacPlatform(navigator.platform);
 
@@ -85,7 +96,7 @@ export const Explorer: React.FC = () => {
   const selectedNodeIds = useStore(selectSelectedNodeIds);
   const selectedCommentIds = useStore(selectSelectedCommentIds);
   const activePortalId = useStore(selectActivePortalId);
-  const { variablesFraction } = useStore(selectLayout);
+  const { variablesFraction, soundsFraction } = useStore(selectLayout);
   const setLayout = useStore(selectSetLayout);
   const setSelection = useStore(doSetSelection);
   const toggleNodeSelection = useStore(doToggleNodeSelection);
@@ -132,12 +143,31 @@ export const Explorer: React.FC = () => {
       return next;
     });
   }, []);
-  const resizeDefinitions = useCallback(
-    (height: number) => {
-      if (bodyHeight > 0) setLayout({ variablesFraction: height / bodyHeight });
-    },
-    [bodyHeight, setLayout],
-  );
+  const variablesOpen = isOpen("variables");
+  const soundsOpen = isOpen("sounds");
+  const panes = getExplorerPanes({
+    bodyHeight,
+    minPane: MIN_PANE,
+    headerHeight: SECTION_HEADER_HEIGHT,
+    variables: variablesOpen ? variablesFraction : null,
+    sounds: soundsOpen ? soundsFraction : null,
+  });
+  const resizeVariables = (height: number) => {
+    if (bodyHeight <= 0) return;
+    setLayout({
+      variablesFraction: height / bodyHeight,
+      ...(soundsOpen && { soundsFraction: panes.sounds.height / bodyHeight }),
+    });
+  };
+  const resizeSounds = (height: number) => {
+    if (bodyHeight <= 0) return;
+    setLayout({
+      soundsFraction: height / bodyHeight,
+      ...(variablesOpen && {
+        variablesFraction: (panes.variables.height + panes.sounds.height - height) / bodyHeight,
+      }),
+    });
+  };
 
   const parsed = useMemo(() => parseExplorerFilter(filter), [filter]);
   const filtering = isExplorerFilterActive(parsed);
@@ -342,7 +372,6 @@ export const Explorer: React.FC = () => {
     return () => observer.disconnect();
   }, []);
 
-  const paneOpen = isOpen("variables") || isOpen("sounds");
   const mainOpen = isOpen("main");
 
   return (
@@ -483,42 +512,37 @@ export const Explorer: React.FC = () => {
             onCommentMenu={onCommentMenu}
           />
         </Box>
-        {paneOpen && (
+        {variablesOpen && (
           <ResizeHandle
             orientation="horizontal"
-            label={t("explorer.resizeDefinitions")}
-            size={variablesFraction * bodyHeight}
-            onResize={resizeDefinitions}
+            label={t("explorer.resizeVariables")}
+            size={panes.variables.height}
+            onResize={resizeVariables}
             min={MIN_PANE}
-            max={Math.max(MIN_PANE, bodyHeight - MIN_PANE)}
+            max={panes.variables.max}
             invert
           />
         )}
         <Box
-          sx={{
-            flex: paneOpen ? `0 0 ${variablesFraction * 100}%` : "0 0 auto",
-            minHeight: 0,
-            overflowY: "auto",
-            borderTop: paneOpen ? 0 : "1px solid",
-            borderColor: "divider",
-            "& > section > :first-of-type": {
-              position: "sticky",
-              top: 0,
-              zIndex: 1,
-              backgroundColor: "background.paper",
-            },
-          }}
+          component="section"
+          aria-label={t("explorer.variables")}
+          sx={getPaneSx(variablesOpen, variablesFraction)}
         >
-          <Box component="section" aria-label={t("explorer.variables")}>
-            <VariablesSection isOpen={isOpen} toggle={toggle} open={open} />
-          </Box>
-          <Box
-            component="section"
-            aria-label={t("sounds.sounds")}
-            sx={{ borderTop: "1px solid", borderColor: "divider" }}
-          >
-            <SoundsSection isOpen={isOpen} toggle={toggle} open={open} />
-          </Box>
+          <VariablesSection isOpen={isOpen} toggle={toggle} open={open} />
+        </Box>
+        {soundsOpen && (
+          <ResizeHandle
+            orientation="horizontal"
+            label={t("sounds.resize")}
+            size={panes.sounds.height}
+            onResize={resizeSounds}
+            min={MIN_PANE}
+            max={panes.sounds.max}
+            invert
+          />
+        )}
+        <Box component="section" aria-label={t("sounds.sounds")} sx={getPaneSx(soundsOpen, soundsFraction)}>
+          <SoundsSection isOpen={isOpen} toggle={toggle} open={open} />
         </Box>
       </Box>
       {menu}

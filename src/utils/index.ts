@@ -6,6 +6,7 @@ export * from "./highlightVariables";
 export * from "./serializeSlateToHTML";
 export * from "./getNodeLabel";
 export * from "./resizePane";
+export * from "./explorerPanes";
 export * from "./findNearestNode";
 export * from "./getNodeKind";
 export * from "./getCommentLabel";

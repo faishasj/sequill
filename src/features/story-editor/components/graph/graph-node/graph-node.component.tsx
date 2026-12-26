@@ -22,6 +22,7 @@ import {
   getActionRows,
   PathLabelPart,
   getFixedNodeHeight,
+  getNodeFooterHeight,
   getNodeKind,
   getNodeMinHeight,
   getNodeResizeUpdate,
@@ -65,6 +66,16 @@ const RESIZE_EDGES: ControlPosition[] = [
   "bottom-right",
 ];
 const WIDTH_RESIZE_EDGES: ControlPosition[] = ["left", "right"];
+
+const measureContentHeight = (body: HTMLElement) => {
+  const { flex, height } = body.style;
+  body.style.flex = "none";
+  body.style.height = "max-content";
+  const contentHeight = Math.ceil(parseFloat(getComputedStyle(body).height));
+  body.style.flex = flex;
+  body.style.height = height;
+  return contentHeight;
+};
 
 const PATH_TYPE_TAG: Partial<Record<PATH_TYPE, string>> = messageRecord({
   [PATH_TYPE.TEXT]: "nodes.kinds.TEXT",
@@ -178,6 +189,16 @@ export const GraphNode: React.FC<NodeProps<Node>> = ({
     },
     [id, data, rowCount, updateNode, translate],
   );
+
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const fitHeight = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!bodyRef.current) return;
+    const contentHeight = measureContentHeight(bodyRef.current);
+    const fitted = Math.max(minHeight, getNodeMinHeight(rowCount) + contentHeight);
+    if (fitted === height) return;
+    updateNode(id, { height: fitted - getNodeFooterHeight(rowCount) }, translate("undo.resizeNode"));
+  };
 
   const portBorder = (color: string) => `1px solid ${color}`;
   /** `plain` drops the variable colours, which don't hold their contrast on the selection fill. */
@@ -315,6 +336,7 @@ export const GraphNode: React.FC<NodeProps<Node>> = ({
         />
 
         <Box
+          ref={bodyRef}
           className="graphNode__body"
           data-image-position={imagePosition}
           sx={{ flex: 1, minHeight: 0, display: "flex", overflow: "hidden" }}
@@ -484,16 +506,21 @@ export const GraphNode: React.FC<NodeProps<Node>> = ({
         )}
       </Box>
       {(isFixedHeight ? WIDTH_RESIZE_EDGES : RESIZE_EDGES).map((position) => (
-        <NodeResizeControl
+        <div
           key={position}
-          position={position}
-          className="graphNode__resizeEdge"
-          // xyflow applies both bounds whichever side is dragged, so a side passes only its own.
-          minWidth={position === "top" || position === "bottom" ? 0 : NEW_NODE_SIZE_LIMITS.width.min}
-          minHeight={position === "left" || position === "right" ? 0 : minHeight}
-          onResizeStart={onResizeStart}
-          onResizeEnd={onResizeEnd}
-        />
+          style={{ display: "contents" }}
+          onDoubleClick={position === "top" || position === "bottom" ? fitHeight : undefined}
+        >
+          <NodeResizeControl
+            position={position}
+            className="graphNode__resizeEdge"
+            // xyflow applies both bounds whichever side is dragged, so a side passes only its own.
+            minWidth={position === "top" || position === "bottom" ? 0 : NEW_NODE_SIZE_LIMITS.width.min}
+            minHeight={position === "left" || position === "right" ? 0 : minHeight}
+            onResizeStart={onResizeStart}
+            onResizeEnd={onResizeEnd}
+          />
+        </div>
       ))}
     </>
   );

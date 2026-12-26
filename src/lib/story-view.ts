@@ -681,6 +681,7 @@ export const playStory = (
         typeof state.currentNodeId === "string" &&
         !!state.variables &&
         Array.isArray(state.outputLog) &&
+        state.outputLog.every((entry: OutputEntry) => typeof entry.content === "string") &&
         Array.isArray(state.callStack) &&
         Array.isArray(state.buttons) &&
         (!state.music || Array.isArray(state.music));

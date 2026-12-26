@@ -451,7 +451,7 @@ describe("an exported story", () => {
       const storage = memoryStorage();
       playExport(saved, { storage }).type("Ada");
       const save = JSON.parse(storage.getItem(key));
-      [null, { type: "node-content" }].forEach((entry) => {
+      [null, { type: "node-content" }, { type: "user-response" }].forEach((entry) => {
         const outputLog = [entry, ...save.state.outputLog.slice(1)];
         storage.setItem(key, JSON.stringify({ v: 1, state: { ...save.state, outputLog } }));
         expect(playExport(saved, { storage }).output()).toEqual(["node: Name?"]);

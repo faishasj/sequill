@@ -24,7 +24,7 @@ import {
 import { NodeData } from "@models";
 import { useStore } from "@store";
 import { AlertDialog, AlertDialogProps, Checkbox, FieldLabel, LabelledField, TagsInput } from "@ui";
-import { getAnchorError, getContentLabel, getPathlessWarning, getStoryTags } from "@utils";
+import { getAnchorError, getPathlessWarning, getStoryTags, getUnnamedLabel } from "@utils";
 import { inputSx, sectionSx } from "../inspector-card/inspector-card.component";
 
 export const PropertiesTab = () => {
@@ -51,66 +51,66 @@ export const PropertiesTab = () => {
         padding: "14px 12px",
       }}
     >
-      {data.isForkNode ? (
-        <RoleField />
-      ) : (
-        <>
-          <LabelledField label={t("inspector.properties.name")} htmlFor="node-name">
+      <LabelledField label={t("inspector.properties.name")} htmlFor="node-name">
+        <TextField
+          id="node-name"
+          size="small"
+          fullWidth
+          value={data.name ?? ""}
+          placeholder={getUnnamedLabel(selectedNode)}
+          onChange={(e) =>
+            updateData(
+              { name: e.target.value.trim() ? e.target.value : undefined },
+              t("undo.renameNode"),
+            )
+          }
+          sx={inputSx}
+        />
+      </LabelledField>
+
+      {!data.isForkNode && (
+        <LabelledField label={t("inspector.properties.delay")} htmlFor="node-delay">
+          <Box sx={{ display: "flex", alignItems: "center", gap: "10px" }}>
             <TextField
-              id="node-name"
+              id="node-delay"
+              type="number"
               size="small"
-              fullWidth
-              value={data.name ?? ""}
-              placeholder={getContentLabel(selectedNode)}
-              onChange={(e) =>
+              value={data.delay ?? ""}
+              placeholder="0"
+              onChange={(e) => {
+                const ms = parseFloat(e.target.value);
                 updateData(
-                  { name: e.target.value.trim() ? e.target.value : undefined },
-                  t("undo.renameNode"),
-                )
-              }
-              sx={inputSx}
+                  { delay: !isNaN(ms) && ms > 0 ? Math.round(ms) : undefined },
+                  t("undo.updateNodeDelay"),
+                );
+              }}
+              inputProps={{ min: 0, step: 100, "aria-describedby": "node-delay-hint" }}
+              InputProps={{
+                endAdornment: (
+                  <InputAdornment position="end" sx={{ "& p": { fontSize: "12px" } }}>
+                    {t("inspector.properties.ms")}
+                  </InputAdornment>
+                ),
+              }}
+              sx={{
+                ...inputSx,
+                width: "96px",
+                flexShrink: 0,
+                "& .MuiInputBase-root": { height: "30px", fontSize: "12px", pr: "10px" },
+                "& .MuiInputBase-input": { padding: "0 0 0 10px" },
+              }}
             />
-          </LabelledField>
+            <FormHelperText id="node-delay-hint" sx={{ m: 0, fontSize: "12px" }}>
+              {t("inspector.properties.delayHint")}
+            </FormHelperText>
+          </Box>
+        </LabelledField>
+      )}
 
-          <LabelledField label={t("inspector.properties.delay")} htmlFor="node-delay">
-            <Box sx={{ display: "flex", alignItems: "center", gap: "10px" }}>
-              <TextField
-                id="node-delay"
-                type="number"
-                size="small"
-                value={data.delay ?? ""}
-                placeholder="0"
-                onChange={(e) => {
-                  const ms = parseFloat(e.target.value);
-                  updateData(
-                    { delay: !isNaN(ms) && ms > 0 ? Math.round(ms) : undefined },
-                    t("undo.updateNodeDelay"),
-                  );
-                }}
-                inputProps={{ min: 0, step: 100, "aria-describedby": "node-delay-hint" }}
-                InputProps={{
-                  endAdornment: (
-                    <InputAdornment position="end" sx={{ "& p": { fontSize: "12px" } }}>
-                      {t("inspector.properties.ms")}
-                    </InputAdornment>
-                  ),
-                }}
-                sx={{
-                  ...inputSx,
-                  width: "96px",
-                  flexShrink: 0,
-                  "& .MuiInputBase-root": { height: "30px", fontSize: "12px", pr: "10px" },
-                  "& .MuiInputBase-input": { padding: "0 0 0 10px" },
-                }}
-              />
-              <FormHelperText id="node-delay-hint" sx={{ m: 0, fontSize: "12px" }}>
-                {t("inspector.properties.delayHint")}
-              </FormHelperText>
-            </Box>
-          </LabelledField>
+      {(!data.isForkNode || data.portalMembership) && <RoleField />}
 
-          <RoleField />
-
+      {!data.isForkNode && (
+        <>
           <Divider />
 
           <AnchorField

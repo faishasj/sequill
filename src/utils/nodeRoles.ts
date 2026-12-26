@@ -5,9 +5,8 @@ import { isDefaultErrorMessages } from "./storyLanguage";
 /** Forks and portal refs: no prose, so no Content tab. */
 export const isContentless = (data: NodeData): boolean => !!(data.isForkNode || data.isPortalRef);
 
-/** What the Properties tab can set: a content node's settings, or a portal fork's entry and exit roles. */
-export const hasProperties = (data: NodeData): boolean =>
-  !isContentless(data) || !!(data.isForkNode && data.portalMembership);
+/** Everything but a portal ref, which takes its portal's name. */
+export const hasProperties = (data: NodeData): boolean => !data.isPortalRef;
 
 /** End nodes and portal exits: no path type and no outgoing paths. */
 export const isPathless = (data: NodeData): boolean => !!(data.isEndNode || data.isPortalExit);

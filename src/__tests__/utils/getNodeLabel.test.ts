@@ -5,7 +5,7 @@ import {
   newPortalRefNode,
   Node,
 } from "@models";
-import { getContentLabel, getNodeLabel } from "@utils";
+import { getNodeLabel, getUnnamedLabel } from "@utils";
 
 const withContent = (children: CustomElement["children"]): Node => {
   const node = newNode();
@@ -111,26 +111,44 @@ describe("getNodeLabel", () => {
       expect(label.endsWith("…")).toBe(true);
     });
 
-    it("keeps role labels for forks and portal references", () => {
+    it("prefers the name over a fork's role", () => {
       const fork = newForkNode();
       fork.data.name = "Crossroads";
+      expect(getNodeLabel(fork)).toBe("Crossroads");
+      fork.data.isPortalExit = true;
+      expect(getNodeLabel(fork)).toBe("Crossroads");
+    });
+
+    it("falls back to a fork's role when the name is blank", () => {
+      const fork = newForkNode();
+      fork.data.name = "   ";
+      expect(getNodeLabel(fork)).toBe("Fork");
+    });
+
+    it("keeps the portal's name for portal references", () => {
       const ref = newPortalRefNode("p1");
       ref.data.name = "Call log";
-
-      expect(getNodeLabel(fork)).toBe("Fork");
       expect(getNodeLabel(ref, [{ id: "p1", name: "Keeper's Log" }])).toBe("Keeper's Log");
     });
   });
 });
 
-describe("getContentLabel", () => {
+describe("getUnnamedLabel", () => {
   it("ignores the name", () => {
     const node = withContent([paragraph("The door is locked.")]);
     node.data.name = "Lighthouse Door";
-    expect(getContentLabel(node)).toBe("The door is locked.");
+    expect(getUnnamedLabel(node)).toBe("The door is locked.");
+  });
+
+  it("ignores a fork's name", () => {
+    const fork = newForkNode();
+    fork.data.name = "Crossroads";
+    expect(getUnnamedLabel(fork)).toBe("Fork");
+    fork.data.isPortalExit = true;
+    expect(getUnnamedLabel(fork)).toBe("Exit");
   });
 
   it("labels a node without text as untitled", () => {
-    expect(getContentLabel(withContent([]))).toBe("Untitled node");
+    expect(getUnnamedLabel(withContent([]))).toBe("Untitled node");
   });
 });

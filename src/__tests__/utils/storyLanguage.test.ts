@@ -6,12 +6,14 @@ import {
   getLanguageOptions,
   getPageLanguage,
   getPageLanguageAttributes,
+  getMuteLabel,
   getRestartLabel,
   getStoryPageBodyHtml,
   isDefaultErrorMessages,
   isRtlLanguage,
   parseErrorMessages,
 } from "@utils";
+import { sound } from "../fixtures/storyBuilder";
 
 describe("isRtlLanguage", () => {
   it("knows languages written right to left", () => {
@@ -92,6 +94,25 @@ describe("getRestartLabel and getStoryPageBodyHtml", () => {
     const html = getStoryPageBodyHtml({ title: "T", restartLabel: "<Again>" });
     expect(html).toContain('<button id="restart" type="button">&lt;Again&gt;</button>');
     expect(getStoryPageBodyHtml({ title: "T" })).toContain('<button id="restart" type="button">Restart</button>');
+  });
+});
+
+describe("getMuteLabel", () => {
+  const sounds = [sound("rain")];
+
+  it("reads Mute unless the story sets a label, and is null when nothing can play", () => {
+    expect(getMuteLabel({ sounds })).toBe("Mute");
+    expect(getMuteLabel({ sounds, muteLabel: "Muet" })).toBe("Muet");
+    expect(getMuteLabel({ muteLabel: "Muet" })).toBeNull();
+    expect(getMuteLabel({ sounds: [sound("rain", { data: "https://example.com/rain.mp3" })] })).toBeNull();
+  });
+
+  it("puts the button before Restart, its label escaped, only in stories with sounds", () => {
+    const html = getStoryPageBodyHtml({ title: "T", sounds, muteLabel: '"Muet" <x>' });
+    expect(html).toMatch(
+      /<button id="sound" type="button" aria-label="&quot;Muet&quot; &lt;x&gt;" aria-pressed="false"><svg.*<\/svg><\/button>\s*<button id="restart"/,
+    );
+    expect(getStoryPageBodyHtml({ title: "T" })).not.toContain('id="sound"');
   });
 });
 

@@ -7,6 +7,8 @@ import type { SystemAppearance } from "../../color-mode";
 
 export type SidebarView = "explorer" | "settings" | "export";
 
+export type ExplorerPane = "variables" | "sounds";
+
 export type PanelTab = "run" | "problems";
 
 export type InspectorTab = "content" | "paths" | "actions" | "properties";
@@ -30,6 +32,7 @@ export interface LayoutState {
   sidebarWidth: number;
   /** Share of the Explorer's list height given to the Variables pane, 0–1. */
   variablesFraction: number;
+  soundsFraction: number;
   inspectorWidth: number;
   inspectorTab: InspectorTab;
   panelOpen: boolean;
@@ -47,6 +50,8 @@ export interface LayoutState {
   runPaneFocus: RunPane | null;
   /** Pending focus request for Story settings. */
   settingsFocus: SettingsField | null;
+  /** Pending request to open one of the Explorer's panes. */
+  explorerFocus: ExplorerPane | null;
   /** A never-saved story's export settings, for the load they were made in (`loadCount`). */
   unsavedExport: (StoryExport & { loadCount: number }) | null;
   settingsOpen: boolean;
@@ -76,6 +81,7 @@ export const initialLayoutState: LayoutState = {
   sidebarView: "explorer",
   sidebarWidth: 280,
   variablesFraction: 1 / 3,
+  soundsFraction: 1 / 4,
   inspectorWidth: 420,
   inspectorTab: "content",
   panelOpen: false,
@@ -89,6 +95,7 @@ export const initialLayoutState: LayoutState = {
   runRequest: 0,
   runPaneFocus: null,
   settingsFocus: null,
+  explorerFocus: null,
   unsavedExport: null,
   settingsOpen: false,
   licensesOpen: false,

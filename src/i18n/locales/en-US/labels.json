@@ -13,7 +13,11 @@
     "RANDOM": "set to random",
     "SHUFFLE": "shuffle",
     "UNSET": "unset",
-    "CALL": "set by function"
+    "CALL": "set by function",
+    "PLAY_MUSIC": "Play music",
+    "PLAY_SOUND": "Play sound",
+    "STOP_MUSIC": "Stop music",
+    "SET_MUSIC_VOLUME": "Set volume"
   },
   "comparators": {
     "EQUAL_TO": "is",

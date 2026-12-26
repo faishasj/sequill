@@ -20,6 +20,7 @@ export * from "./variable-icon/variable-icon.component";
 export * from "./variable-menu-item/variable-menu-item.component";
 export * from "./variable-select/variable-select.component";
 export * from "./function-select";
+export * from "./sound-select";
 export * from "./status-bar/status-bar.component";
 export * from "./story-preview";
 export * from "./theme-select/theme-select.component";

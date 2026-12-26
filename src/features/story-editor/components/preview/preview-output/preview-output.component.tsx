@@ -21,6 +21,7 @@ export const PreviewOutput: React.FC = () => {
       ref={ref}
       {...(IS_WEB ? { src: `${RUN_ORIGIN}/` } : { srcDoc: frame.srcdoc })}
       sandbox="allow-scripts"
+      allow="autoplay"
       // White behind the page rather than on it, so a page with no theme looks as it does exported.
       style={{ flex: 1, border: "none", width: "100%", display: "block", background: "#fff" }}
       title={t("run.output")}

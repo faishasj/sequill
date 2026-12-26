@@ -14,6 +14,7 @@ import {
   newPath,
   createVariable,
   Portal,
+  Sound,
   PATH_TYPE,
   VARIABLE_TYPE,
   ACTION,
@@ -743,6 +744,50 @@ describe("variables", () => {
   });
 });
 
+describe("sounds", () => {
+  const rain: Sound = { id: "rain", name: "Rainfall", file: "rain.mp3", data: "data:audio/mpeg;base64,AAAA", duration: 168 };
+  const creak: Sound = { ...rain, id: "creak", name: "Door creak" };
+
+  it("adds sounds in order", () => {
+    const store = makeStore();
+    store.getState().addSound(rain);
+    store.getState().addSound(creak);
+    expect(store.getState().story.sounds).toEqual([rain, creak]);
+  });
+
+  it("leaves no sounds field once the last one is undone or deleted", () => {
+    const store = makeStore();
+    store.getState().addSound(rain);
+    store.getState().undo();
+    expect(store.getState().story).not.toHaveProperty("sounds");
+    store.getState().redo();
+    store.getState().deleteSound(rain.id);
+    expect(store.getState().story).not.toHaveProperty("sounds");
+    store.getState().undo();
+    expect(store.getState().story.sounds).toEqual([rain]);
+  });
+
+  it("updates one sound, undoably", () => {
+    const store = makeStore();
+    store.getState().addSound(rain);
+    store.getState().addSound(creak);
+    store.getState().updateSound(rain.id, { volume: 60 });
+    expect(store.getState().story.sounds).toEqual([{ ...rain, volume: 60 }, creak]);
+    store.getState().undo();
+    expect(store.getState().story.sounds).toEqual([rain, creak]);
+  });
+
+  it("reorders sounds, undoably", () => {
+    const store = makeStore();
+    store.getState().addSound(rain);
+    store.getState().addSound(creak);
+    store.getState().reorderSounds(0, 1);
+    expect(store.getState().story.sounds).toEqual([creak, rain]);
+    store.getState().undo();
+    expect(store.getState().story.sounds).toEqual([rain, creak]);
+  });
+});
+
 describe("portals", () => {
   it("addPortal adds a portal to story.portals", () => {
     const store = makeStore();
@@ -949,6 +994,31 @@ describe("undoing a deletion", () => {
     store.getState().undo();
     store.getState().redo();
     expect(store.getState().story.nodes.map((n) => n.id)).not.toContain(target.id);
+  });
+});
+
+describe("undoing the deletion of the last of a list", () => {
+  const portal = makePortal();
+  const comment = newComment({ x: 0, y: 0 }, portal.id);
+  const sound: Sound = { id: "bell", name: "bell", file: "bell.mp3", data: "", duration: 1 };
+
+  it.each<[string, (state: TestStore) => void]>([
+    ["sound", (state) => state.deleteSound(sound.id)],
+    ["comment", (state) => state.deleteComment(comment.id)],
+    ["comment in a deleted portal", (state) => state.deletePortal(portal.id)],
+  ])("leaves the story saved: %s", (_, remove) => {
+    const store = makeStore();
+    const hasUnsavedChanges = () => selectHasUnsavedChanges(store.getState() as unknown as RootState);
+    const { story } = store.getState();
+    store.getState().loadStory({ ...story, portals: [portal], comments: [comment], sounds: [sound], muteLabel: "Quiet" });
+    remove(store.getState());
+    expect(hasUnsavedChanges()).toBe(true);
+    store.getState().undo();
+    expect(hasUnsavedChanges()).toBe(false);
+    store.getState().redo();
+    expect(hasUnsavedChanges()).toBe(true);
+    store.getState().undo();
+    expect(hasUnsavedChanges()).toBe(false);
   });
 });
 

@@ -1,4 +1,5 @@
 import React, { useCallback, useState } from "react";
+import { flushSync } from "react-dom";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
 import Divider from "@mui/material/Divider";
@@ -30,8 +31,9 @@ export const ContextMenu: React.FC<{
 }> = ({ onClose, contextMenu }) => {
   const withCloseMenu =
     (action: (e: React.MouseEvent) => void) => (e: React.MouseEvent) => {
+      // While open, the menu takes focus back from a field the action focuses.
+      flushSync(onClose);
       action(e);
-      onClose();
     };
 
   return (

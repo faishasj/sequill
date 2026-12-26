@@ -56,6 +56,7 @@ export interface UserData {
   newNodes: NewNodeDefaults;
   /** The format a story starts with in the Export view, until its own is picked. */
   exportFormat: ExportFormat;
+  runMuted: boolean;
   /** Each story file's export settings, by its path. Absent until a story is exported. */
   storyExports?: Record<string, StoryExport>;
 }
@@ -74,6 +75,7 @@ export const initialUserData: UserData = {
   newStories: DEFAULT_NEW_STORY,
   newNodes: DEFAULT_NEW_NODE,
   exportFormat: DEFAULT_EXPORT_FORMAT,
+  runMuted: false,
 };
 
 const isOneOf = <T extends string>(values: readonly T[], value: unknown): value is T =>
@@ -160,6 +162,7 @@ export const normalizeUserData = (data: Partial<UserData>): Partial<UserData> =>
   newStories: normalizeNewStories(data.newStories),
   newNodes: normalizeNewNodes(data.newNodes),
   exportFormat: isExportFormat(data.exportFormat) ? data.exportFormat : initialUserData.exportFormat,
+  runMuted: data.runMuted === true,
   storyExports: normalizeStoryExports(data.storyExports),
 });
 

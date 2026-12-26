@@ -16,7 +16,7 @@ const legacyUserData = {
   libraryViewMode: "list",
 } as Omit<
   UserData,
-  "colorMode" | "uiScale" | "language" | "autosave" | "checkForUpdates" | "imagePosition" | "pathDrop" | "newStories" | "newNodes" | "exportFormat"
+  "colorMode" | "uiScale" | "language" | "autosave" | "checkForUpdates" | "imagePosition" | "pathDrop" | "newStories" | "newNodes" | "exportFormat" | "runMuted"
 >;
 
 describe("colorMode", () => {
@@ -86,6 +86,7 @@ describe("normalizeUserData", () => {
       newStories: {},
       newNodes: DEFAULT_NEW_NODE,
       exportFormat: "html",
+      runMuted: false,
     });
   });
 
@@ -109,6 +110,7 @@ describe("normalizeUserData", () => {
       pathDrop: "portal",
       newNodes: { pathType: "CONDITION", width: 20, height: 1.5, ignoreCapitalisation: "yes" },
       exportFormat: "pdf",
+      runMuted: "yes",
     } as unknown as UserData;
 
     expect(normalizeUserData(corrupt)).toMatchObject({
@@ -116,6 +118,7 @@ describe("normalizeUserData", () => {
       pathDrop: "node",
       newNodes: DEFAULT_NEW_NODE,
       exportFormat: "html",
+      runMuted: false,
     });
   });
 
@@ -179,6 +182,7 @@ describe("normalizeUserData", () => {
         ignorePunctuation: false,
       },
       exportFormat: "zip",
+      runMuted: true,
     };
 
     expect(normalizeUserData(saved)).toEqual(saved);

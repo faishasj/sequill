@@ -1,5 +1,5 @@
 import { messageRecord } from "@i18n";
-import { Variable, Node, Path, StoryComment } from "@models";
+import { Variable, Node, Path, Sound, StoryComment } from "@models";
 
 export interface Portal {
   id: string;
@@ -11,6 +11,7 @@ export interface Story {
   nodes: Node[];
   paths: Path[];
   variables: Variable[];
+  sounds?: Sound[];
   startNodeId: string;
   portals?: Portal[];
   comments?: StoryComment[];
@@ -22,6 +23,8 @@ export interface Story {
   language?: string;
   /** The story page's Restart button label; absent for `Restart`. */
   restartLabel?: string;
+  /** The story page's mute button label, for screen readers; absent for `Mute`. */
+  muteLabel?: string;
   customCss?: string;
   /** JavaScript run on the story page before the story starts; absent when blank. */
   script?: string;

@@ -1,5 +1,5 @@
 import type { RuntimeVariableMap } from "./runtime";
-import type { RunState, RunStory } from "./engine";
+import type { MusicChange, RunState, RunStory } from "./engine";
 
 export interface ScriptNodeInfo {
   nodeId: string;
@@ -7,13 +7,15 @@ export interface ScriptNodeInfo {
   tags: string[];
 }
 
-/** The run a script host acts on; `set`, `reply` and `restart` may apply later, after a render in progress. */
+/** The run a script host acts on; its changes may apply later, after a render in progress. */
 export interface ScriptPlayer {
   story: () => RunStory;
   state: () => RunState | null;
   set: (id: string, value: unknown, name: string) => void;
   reply: (text: string) => void;
   restart: () => void;
+  play: (soundId: string) => void;
+  changeMusic: (change: MusicChange) => void;
 }
 
 export type ScriptHost = ReturnType<typeof createScriptHost>;
@@ -38,6 +40,13 @@ export const createScriptHost = (random: () => number, onError: (message: string
     const story = player ? player.story() : null;
     if (!story || !has(story.variableNames, name)) throw new Error(`No variable named “${name}”`);
     return story.variableNames[name];
+  };
+
+  const lookupSound = (name: string, what: string) => {
+    if (!player || !player.state()) throw new Error(`${what} can't run before the story starts`);
+    const sound = player.story().sounds.filter((s) => s.name === name)[0];
+    if (!sound) throw new Error(`No sound named “${name}”`);
+    return sound.id;
   };
 
   const outsideCall = (what: string) => {
@@ -78,6 +87,29 @@ export const createScriptHost = (random: () => number, onError: (message: string
     restart: () => {
       outsideCall("restart()");
       if (player) player.restart();
+    },
+    play: (name: string) => {
+      const id = lookupSound(name, "play()");
+      outsideCall("play()");
+      player.play(id);
+    },
+    /** Loops a sound as music, over any other; one already playing carries on. */
+    playMusic: (name: string) => {
+      const id = lookupSound(name, "playMusic()");
+      outsideCall("playMusic()");
+      player.changeMusic({ action: "PLAY_MUSIC", sound: id });
+    },
+    stopMusic: (name?: string) => {
+      const id = name === undefined ? undefined : lookupSound(name, "stopMusic()");
+      outsideCall("stopMusic()");
+      if (player) player.changeMusic({ action: "STOP_MUSIC", sound: id });
+    },
+    setMusicVolume: (name: string, volume: number) => {
+      const id = lookupSound(name, "setMusicVolume()");
+      if (typeof volume !== "number" || !isFinite(volume))
+        throw new Error(`setMusicVolume("${name}") needs a volume from 0 to 100`);
+      outsideCall("setMusicVolume()");
+      player.changeMusic({ action: "SET_MUSIC_VOLUME", sound: id, volume: volume });
     },
     random: () => random(),
   };

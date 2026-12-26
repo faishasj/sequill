@@ -1,6 +1,7 @@
 import escapeHtml from "escape-html";
 import { DEFAULT_ERROR_MESSAGES } from "../lib/engine";
-import { DEFAULT_RESTART_LABEL, getStoryBodyHtml } from "../lib/story-view";
+import { DEFAULT_MUTE_LABEL, DEFAULT_RESTART_LABEL, getStoryBodyHtml } from "../lib/story-view";
+import { isSoundData } from "../sound-files";
 import { Story } from "@models";
 
 export const DEFAULT_STORY_LANGUAGE = "en";
@@ -61,6 +62,9 @@ export const getPageLanguageAttributes = (story: Pick<Story, "language">): strin
 
 export const getRestartLabel = (story: Pick<Story, "restartLabel">): string => story.restartLabel || DEFAULT_RESTART_LABEL;
 
+export const getMuteLabel = (story: Pick<Story, "muteLabel" | "sounds">): string | null =>
+  story.sounds?.some((sound) => isSoundData(sound.data)) ? story.muteLabel || DEFAULT_MUTE_LABEL : null;
+
 /** A tag's attributes: quoted values may hold `>`. */
 const ATTRIBUTES = `(?:"[^"]*"|'[^']*'|[^"'>])*`;
 
@@ -75,8 +79,17 @@ const MARKUP_OR_LINE_BREAK = new RegExp(
 export const getBlurbHtml = (story: Pick<Story, "blurb">): string =>
   (story.blurb ?? "").replace(MARKUP_OR_LINE_BREAK, (match, markup?: string) => markup ?? "<br>");
 
-export const getStoryPageBodyHtml = (story: Pick<Story, "title" | "blurb" | "restartLabel">): string =>
-  getStoryBodyHtml(story.title, getBlurbHtml(story), escapeHtml(getRestartLabel(story)));
+export const getStoryPageBodyHtml = (
+  story: Pick<Story, "title" | "blurb" | "restartLabel" | "muteLabel" | "sounds">,
+): string => {
+  const mute = getMuteLabel(story);
+  return getStoryBodyHtml(
+    story.title,
+    getBlurbHtml(story),
+    escapeHtml(getRestartLabel(story)),
+    mute === null ? undefined : escapeHtml(mute),
+  );
+};
 
 /** A language's name in `locale`, or the tag itself where `Intl` has none. */
 export const getLanguageName = (tag: string, locale: string): string => {

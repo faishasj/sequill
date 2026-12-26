@@ -34,7 +34,7 @@ Reference for persisted story data, editor model operations and migrations. See 
 
 ## Scripts
 
-- `Story.script` is JavaScript run on the story page (see [runtime contracts](story-runtime.md)); absent when blank. `getScriptFunctions(script)` lists the literal names passed to `sequill.define` with their lines — the function pickers, completions and Problems read names from it (`selectScriptFunctionNames` in the editor), so a name built at run time isn't offered. `getScriptProblems` checks syntax (`checkScriptSyntax`: acorn parses it as the story page runs it, a classic script starting on the line after its tag, so a top-level `return` or a `#!` line is an error; the same parser on the desktop and the web) and names that clash with built-ins
+- `Story.script` is JavaScript run on the story page (see [runtime contracts](story-runtime.md)); absent when blank. `getScriptFunctions(script)` lists the literal names passed to `sequill.define` with their lines — the function pickers, completions and Problems read names from it (`selectScriptFunctionNames` in the editor), so a name built at run time isn't offered. `getScriptProblems` checks syntax (`checkScriptSyntax`: acorn parses it as the story page runs it, a classic script starting on the line after its tag, so a top-level `return` or a `#!` line is an error; the same parser on the desktop and the web), names that clash with built-ins, and sound names passed to `sequill` calls that no sound has
 
 ## Prompt
 
@@ -53,8 +53,14 @@ Reference for persisted story data, editor model operations and migrations. See 
 
 ## Page text
 
-- `Story.language` is a BCP 47 tag for the story page's `<html lang>`, absent for English (picking English stores nothing); `Story.restartLabel` is the Restart button's text, absent for `Restart` (blank or spaces store nothing). Neither translates the editor or the story: they only say what language the page is in and what its own button reads
+- `Story.language` is a BCP 47 tag for the story page's `<html lang>`, absent for English (picking English stores nothing); `Story.restartLabel` is the Restart button's text, absent for `Restart` (blank or spaces store nothing), and `Story.muteLabel` the same for its mute button. None of them translates the editor or the story: they only say what language the page is in and what its own buttons read
 - `Story.errorMessages` are shown at random when a reply matches no path, absent for the page's default (`DEFAULT_ERROR_MESSAGES`). `newStory` saves none and `normalizeStory` drops the English default (or an empty list) that older stories saved (`isDefaultErrorMessages`), so a story that never set its own follows the default. Edited one per line (`formatErrorMessages` / `parseErrorMessages`, blank lines dropped)
+
+## Sounds
+
+- `Story.sounds` holds each `Sound`: `id`, `name` (unique, used by scripts), `file` (the name it was added from), `data` (a `data:` URL), `duration` in seconds and `volume` in percent, absent for 100. The field is absent when the story has none
+- Sound actions (`PLAY_MUSIC`, `PLAY_SOUND`, `STOP_MUSIC`, `SET_MUSIC_VOLUME`) sit in On enter and On exit beside variable actions, hold the sound's id in `sound` and have no `variable`; tell them apart with `isSoundAction`. A `STOP_MUSIC` with no `sound` stops all music, while a blank one is still to be picked; `SET_MUSIC_VOLUME` holds a Number expression in `value`. Deleting a sound leaves its actions, which do nothing and show in Problems
+- `getStoryJson` keeps the JSON of the last story it was asked for, since sounds make a story slow to serialize; use it to compare or note a story
 
 ## Typewriter
 

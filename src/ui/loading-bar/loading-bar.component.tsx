@@ -16,7 +16,6 @@ const march = (blocks: number) => keyframes`
 
 export const LoadingBar: React.FC<{
   size?: keyof typeof SIZES;
-  /** 0–1; absent when unknown. */
   value?: number;
   label?: string;
   fullWidth?: boolean;

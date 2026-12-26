@@ -391,7 +391,6 @@ export const createStoryView = (doc: Document, actions: StoryViewActions, events
     }
   };
 
-  /** Keeps a reply in its field, locked, until null clears it. */
   const holdReply = (reply: string | null) => {
     text.value = reply === null ? "" : reply;
     text.readOnly = reply !== null;
@@ -438,7 +437,7 @@ export const createPlayer = (
   let typing = false;
   /** The fraction of a character left over from the last tick. */
   let owed = 0;
-  /** The state a reply was sent from, while it waits for its texts to be embedded; other replies are ignored meanwhile. */
+  /** The state a reply waiting for its texts to be embedded was sent from; other replies are ignored meanwhile. */
   let replying: RunState | null = null;
   /** True while handlers run for a resumed state, which already holds the music and has played its sounds. */
   let resuming = false;

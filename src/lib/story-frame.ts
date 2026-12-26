@@ -2,10 +2,7 @@ import type { RunState, RunStory } from "./engine";
 import type { assemblePlayer, PlayerParts, StateCause } from "./story-view";
 import type { MeaningModel } from "./meaning";
 
-/**
- * What the editor tells the Run frame; `meaning` hands it the meaning model's bytes, and `meaningLoading`
- * holds replies that need them.
- */
+/** What the editor tells the Run frame; `meaning` hands it the meaning model's bytes. */
 export type FrameCommand =
   | { type: "start"; story: RunStory; nodeId?: string }
   | { type: "resume"; story: RunStory; state: RunState }

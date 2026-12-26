@@ -13,7 +13,6 @@ export {};
 /** Null when the save dialog is cancelled. */
 type SaveResult = { filePath: string } | { error: string } | null;
 
-/** `size` is in bytes. */
 type OnFilePicked = (name: string, size: number) => void;
 
 declare global {
@@ -33,7 +32,7 @@ declare global {
       /** Resolves to why the write failed, or null. */
       writeRecovery: (json: string) => Promise<string | null>;
       clearRecovery: () => Promise<void>;
-      /** Asks for a story file and reads it, calling `onPicked` first; null when the dialog is cancelled. */
+      /** Asks for a story file and reads it; null when the dialog is cancelled. */
       openStory: (onPicked?: OnFilePicked) => Promise<StoryFileRead | null>;
       openStoryByPath: (filePath: string) => Promise<StoryFileRead>;
       onNew: (callback: () => void) => () => void;
@@ -89,10 +88,7 @@ declare global {
       /** Shows the file in Finder (or the system's file manager); false when it no longer exists. */
       revealFile: (filePath: string) => Promise<boolean>;
       openDocs: (page: DocsPage) => void;
-      /**
-       * The meaning model `id` names (`MEANING_MODELS`), or null when this build doesn't have it. The web
-       * reports the bytes read so far.
-       */
+      /** The meaning model `id` names (`MEANING_MODELS`), or null when this build doesn't have it. */
       readMeaningModel: (id: string, onProgress?: (bytesRead: number) => void) => Promise<Uint8Array | null>;
       /** The third-party software the app ships, with its licences; empty when the build has no list. */
       readThirdPartyLicenses: () => Promise<ThirdPartyLicense[]>;

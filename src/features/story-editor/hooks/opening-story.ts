@@ -6,7 +6,6 @@ export const SLOW_STORY_SIZE = 2_000_000;
 
 export interface Opening {
   show: () => Promise<void>;
-  /** Once a story loads, `StoryErrorBoundary` hides the notice instead. */
   hide: () => void;
 }
 

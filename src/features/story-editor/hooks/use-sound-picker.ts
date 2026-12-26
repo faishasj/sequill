@@ -8,7 +8,6 @@ const SLOW_SOUND_SIZE = 1_000_000;
 
 export type PickedSound = Pick<Sound, "file" | "data" | "duration">;
 
-/** `reading` names a file slow enough to read to be worth showing, with the `target` it was picked for. */
 export const useSoundPicker = <Target>() => {
   const setLayout = useStore(selectSetLayout);
   const [reading, setReading] = useState<{ file: string; target: Target } | null>(null);

@@ -11,7 +11,6 @@ const loaded = new Map<string, Promise<LoadedMeaningModel | null>>();
 const bytesRead = new Map<string, number>();
 const listeners = new Set<() => void>();
 
-/** How much of a model has been read; 0 on desktop, which doesn't report it. */
 export const getMeaningBytesRead = (id: string): number => bytesRead.get(id) ?? 0;
 
 export const onMeaningBytesRead = (listener: () => void): (() => void) => {

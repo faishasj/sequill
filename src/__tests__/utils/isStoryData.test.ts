@@ -25,6 +25,12 @@ describe("isStoryData", () => {
     expect(isStoryData({ ...minimalStory, nodes: [{ ...node, data: undefined }] })).toBe(false);
   });
 
+  it("refuses sounds that aren't a list of named sounds, whatever state their files are in", () => {
+    const withSounds = (sounds: unknown) => isStoryData({ ...minimalStory, sounds });
+    expect(withSounds([{ id: "s1", name: "rain", data: null }])).toBe(true);
+    for (const sounds of [{}, null, [null], [{ id: "s1" }], [{ name: "rain" }]]) expect(withSounds(sounds)).toBe(false);
+  });
+
   it("leaves the rest of a story's fields to the editor", () => {
     expect(isStoryData({ ...minimalStory, script: 1, portals: [null] })).toBe(true);
   });

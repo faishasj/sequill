@@ -1091,6 +1091,7 @@ body { color: #3a2a35; font-family: "Shippori Mincho", "Hiragino Mincho ProN", G
   writing-mode: vertical-rl;
   text-shadow: 0 0 6px #3a1f30, 0 0 2px #3a1f30;
 }
+#title:has(~ #sound) { max-height: calc(100% - 80px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Backdrop blur would make this box the containing block of its fixed pictures. */
 #output {

@@ -301,9 +301,14 @@ export const createWebMenuAPI = (): MenuAPI => {
       }
     },
 
-    saveStory: (storyJson, filePath) =>
-      saveTo(filePath ?? newBrowserStoryKey(), storyJson),
-    saveStoryAs: (storyJson) => saveTo(newBrowserStoryKey(), storyJson),
+    saveStory: (storyJson, filePath, onPicked) => {
+      onPicked?.();
+      return saveTo(filePath ?? newBrowserStoryKey(), storyJson);
+    },
+    saveStoryAs: (storyJson, onPicked) => {
+      onPicked?.();
+      return saveTo(newBrowserStoryKey(), storyJson);
+    },
     autosaveStory: async (storyJson, filePath) => {
       const saved = await saveTo(filePath, storyJson);
       return "error" in saved ? saved.error : null;

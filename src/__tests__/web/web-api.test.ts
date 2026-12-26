@@ -610,6 +610,13 @@ describe("picking a file", () => {
     await api.selectSoundFile(onPicked);
     expect(onPicked).toHaveBeenCalledTimes(2);
   });
+
+  it("needs no choosing where to save", async () => {
+    const onPicked = jest.fn();
+    await api.saveStory("{}", undefined, onPicked);
+    await api.saveStoryAs("{}", onPicked);
+    expect(onPicked).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("readMeaningModel", () => {

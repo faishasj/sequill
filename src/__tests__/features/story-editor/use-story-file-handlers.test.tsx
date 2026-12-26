@@ -83,7 +83,7 @@ describe("saving", () => {
     api.saveStory.mockResolvedValue({ filePath: FILE });
     rename("Gale");
     await choose("onSave");
-    expect(api.saveStory).toHaveBeenCalledWith(expect.any(String));
+    expect(api.saveStory).toHaveBeenCalledWith(expect.any(String), undefined, expect.any(Function));
     expect(JSON.parse(api.saveStory.mock.calls[0][0])).toMatchObject({ title: "Gale", sounds: [{ id: "bell" }] });
     expect(state().filePath).toBe(FILE);
     expect(state().userData.recentFiles[0]).toMatchObject({ filePath: FILE });
@@ -111,7 +111,7 @@ describe("saving", () => {
   });
 
   it("says it's saving until the file is written", async () => {
-    await setup();
+    await setup(FILE);
     let finish: (result: { filePath: string }) => void;
     api.saveStory.mockReturnValue(new Promise((resolve) => (finish = resolve)));
     act(() => void menu.onSave());
@@ -119,7 +119,33 @@ describe("saving", () => {
     expect(state().layout.savingFile).toBe(true);
     await act(async () => finish({ filePath: FILE }));
     expect(state().layout.savingFile).toBe(false);
-    api.saveStoryAs.mockRejectedValue(new Error("gone"));
+  });
+
+  it.each(["onSave", "onSaveAs"] as const)("says it's saving only once %s has a place to save", async (item) => {
+    await setup();
+    let pick: () => void;
+    let finish: (result: { filePath: string } | null) => void;
+    const ask = (onPicked: () => void) => {
+      pick = onPicked;
+      return new Promise((resolve) => (finish = resolve));
+    };
+    api.saveStory.mockImplementation((_json, _path, onPicked) => ask(onPicked));
+    api.saveStoryAs.mockImplementation((_json, onPicked) => ask(onPicked));
+    act(() => void menu[item]());
+    await waitFor(() => expect(pick).toBeDefined());
+    expect(state().layout.savingFile).toBe(false);
+    act(() => pick());
+    expect(state().layout.savingFile).toBe(true);
+    await act(async () => finish({ filePath: FILE }));
+    expect(state().layout.savingFile).toBe(false);
+  });
+
+  it("stops saying it's saving when a save fails", async () => {
+    await setup();
+    api.saveStoryAs.mockImplementation((_json, onPicked) => {
+      onPicked();
+      return Promise.reject(new Error("gone"));
+    });
     await act(async () => {
       await expect(menu.onSaveAs() as unknown as Promise<void>).rejects.toThrow("gone");
     });

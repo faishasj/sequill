@@ -32,11 +32,16 @@ const registerListener = (channel: string, callback: () => void) => {
 
 type OnFilePicked = (name: string, size: number) => void;
 
-const invokePicker = async <T>(channel: string, pickedChannel: string, onPicked?: OnFilePicked): Promise<T> => {
-  const listener = (_event: IpcRendererEvent, name: string, size: number) => onPicked?.(name, size);
+const invokePicker = async <T, Picked extends unknown[]>(
+  channel: string,
+  pickedChannel: string,
+  onPicked?: (...picked: Picked) => void,
+  ...args: unknown[]
+): Promise<T> => {
+  const listener = (_event: IpcRendererEvent, ...picked: Picked) => onPicked?.(...picked);
   ipcRenderer.on(pickedChannel, listener);
   try {
-    return await ipcRenderer.invoke(channel);
+    return await ipcRenderer.invoke(channel, ...args);
   } finally {
     ipcRenderer.off(pickedChannel, listener);
   }
@@ -60,13 +65,11 @@ contextBridge.exposeInMainWorld("menuAPI", {
     return success;
   },
 
-  saveStory: async (storyJson: string, filePath?: string): Promise<SaveResult> => {
-    return await ipcRenderer.invoke("save-story", storyJson, filePath);
-  },
+  saveStory: (storyJson: string, filePath?: string, onPicked?: () => void): Promise<SaveResult> =>
+    invokePicker("save-story", "save-path-picked", onPicked, storyJson, filePath),
 
-  saveStoryAs: async (storyJson: string): Promise<SaveResult> => {
-    return await ipcRenderer.invoke("save-story-as", storyJson);
-  },
+  saveStoryAs: (storyJson: string, onPicked?: () => void): Promise<SaveResult> =>
+    invokePicker("save-story-as", "save-path-picked", onPicked, storyJson),
 
   autosaveStory: async (storyJson: string, filePath: string): Promise<string | null> => {
     return await ipcRenderer.invoke("autosave-story", storyJson, filePath);

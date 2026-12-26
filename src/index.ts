@@ -716,26 +716,27 @@ const saveTo = async (filePath: unknown, storyJson: string): Promise<SaveResult>
   }
 };
 
-const askSavePath = async (storyJson: string): Promise<string | null> => {
+const askSavePath = async (sender: WebContents, storyJson: string): Promise<string | null> => {
   const result = await dialog.showSaveDialog({
     filters: storyFileFilters(),
     defaultPath: dialogPath(getSuggestedFileName(storyJson)),
   });
   if (result.canceled || !result.filePath) return null;
   rememberDialogFolder(result.filePath);
+  if (!sender.isDestroyed()) sender.send("save-path-picked");
   return chooseFile(result.filePath);
 };
 
 handleIpc(
   "save-story",
-  async (_event, storyJson: string, filePath?: unknown): Promise<SaveResult> => {
-    const target = filePath ?? (await askSavePath(storyJson));
+  async (event, storyJson: string, filePath?: unknown): Promise<SaveResult> => {
+    const target = filePath ?? (await askSavePath(event.sender, storyJson));
     return target ? saveTo(target, storyJson) : null;
   },
 );
 
-handleIpc("save-story-as", async (_event, storyJson: string): Promise<SaveResult> => {
-  const target = await askSavePath(storyJson);
+handleIpc("save-story-as", async (event, storyJson: string): Promise<SaveResult> => {
+  const target = await askSavePath(event.sender, storyJson);
   return target ? saveTo(target, storyJson) : null;
 });
 

@@ -191,11 +191,10 @@ export const useStoryFileHandlers = () => {
 
   // Serialize Save and Save As so quick successive saves cannot create duplicate files.
   const saving = useRef<Promise<void>>(Promise.resolve());
-  const queueSave = useCallback((save: () => Promise<void>) => {
+  const queueSave = useCallback((save: (onPicked: () => void) => Promise<void>) => {
     const next = saving.current.then(async () => {
-      setLayout({ savingFile: true });
       try {
-        await save();
+        await save(() => setLayout({ savingFile: true }));
       } finally {
         setLayout({ savingFile: false });
       }
@@ -209,14 +208,15 @@ export const useStoryFileHandlers = () => {
   // replaced; track writes to the current file.
   const handleSave = useCallback(() => {
     const asked = useStore.getState().loadCount;
-    return queueSave(async () => {
+    return queueSave(async (onPicked) => {
       await flush();
       const { story: current, filePath: path, loadCount } = useStore.getState();
       if (loadCount !== asked) return;
+      if (path !== null) onPicked();
       const json = JSON.stringify(current, null, 2);
       const result =
         path === null
-          ? await window.menuAPI.saveStory(json)
+          ? await window.menuAPI.saveStory(json, undefined, onPicked)
           : await storyFileWrites.write(
               path,
               loadCount,
@@ -230,11 +230,12 @@ export const useStoryFileHandlers = () => {
 
   const handleSaveAs = useCallback(() => {
     const asked = useStore.getState().loadCount;
-    return queueSave(async () => {
+    return queueSave(async (onPicked) => {
       await flush();
       const { story: current, filePath: path, loadCount } = useStore.getState();
       if (loadCount !== asked) return;
-      applySave(await window.menuAPI.saveStoryAs(JSON.stringify(current, null, 2)), current, loadCount, path);
+      const result = await window.menuAPI.saveStoryAs(JSON.stringify(current, null, 2), onPicked);
+      applySave(result, current, loadCount, path);
     });
   }, [queueSave, flush, applySave]);
 

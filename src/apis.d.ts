@@ -21,8 +21,8 @@ declare global {
       fetchUserData: () => Promise<[UserData | null, boolean]>;
       saveUserData: (data: UserData) => Promise<boolean>;
       /** Saves to `filePath`, or asks where when it's absent; null when the dialog is cancelled. */
-      saveStory: (storyJson: string, filePath?: string) => Promise<SaveResult>;
-      saveStoryAs: (storyJson: string) => Promise<SaveResult>;
+      saveStory: (storyJson: string, filePath?: string, onPicked?: () => void) => Promise<SaveResult>;
+      saveStoryAs: (storyJson: string, onPicked?: () => void) => Promise<SaveResult>;
       /** Writes the story to its file without a dialog; resolves to why it failed, or null. */
       autosaveStory: (storyJson: string, filePath: string) => Promise<string | null>;
       /** Synchronous autosave for `beforeunload`; also removes the recovery copy once written. */

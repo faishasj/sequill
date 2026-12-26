@@ -63,6 +63,7 @@ export const VariableSelect: React.FC<{
 }) => {
   const { t } = useTranslation();
   const theme = useTheme();
+  const placeholder = onPickSoundAction ? t("ui.variableOrSound") : t("ui.variable");
   const linkAfter = variables.findIndex((v) => v.id === LinkResponseVariable.id);
 
   return (
@@ -118,7 +119,7 @@ export const VariableSelect: React.FC<{
                   fontStyle: selectedVariable?.isMagic ? "italic" : "normal",
                 }}
               >
-                {selectedVariable ? getVariableLabel(selectedVariable) : t("ui.variable")}
+                {selectedVariable ? getVariableLabel(selectedVariable) : placeholder}
               </Typography>
             </Box>
             <SelectCaret />
@@ -126,11 +127,13 @@ export const VariableSelect: React.FC<{
         );
       }}
     >
-      <MenuItem disabled value="">
-        <Typography variant="body2" color={theme.palette.text.disabled}>
-          {t("ui.variable")}
-        </Typography>
-      </MenuItem>
+      {!onPickSoundAction && (
+        <MenuItem disabled value="">
+          <Typography variant="body2" color={theme.palette.text.disabled}>
+            {placeholder}
+          </Typography>
+        </MenuItem>
+      )}
       {onPickSoundAction && [
         <ListSubheader key="sounds" sx={subheaderSx}>
           {t("sounds.sounds")}

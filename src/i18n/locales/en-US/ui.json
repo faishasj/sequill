@@ -19,6 +19,7 @@
   "comparison": "Comparison",
   "action": "Action",
   "variable": "Variable",
+  "variableOrSound": "Variable or sound",
   "functionRow": "ƒ Function",
   "saveStatus": {
     "saving": "Saving…",

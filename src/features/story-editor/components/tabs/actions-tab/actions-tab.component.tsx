@@ -300,6 +300,7 @@ const ActionCard: React.FC<{
           const valueVariables = variableList.filter(
             (v) => v.id !== a.variable && (v.isMagic || v.type === rightHandType),
           );
+          const isBlank = !a.variable && !a.action;
           const hasUpperEnd = a.action === ACTION.RANDOM && rightHandType === VARIABLE_TYPE.NUMBER;
           return (
             <Box key={i} sx={fieldRowSx}>
@@ -339,7 +340,7 @@ const ActionCard: React.FC<{
                   />
                 </Field>
               )}
-              {!isSoundAction(a) && (
+              {!isSoundAction(a) && !isBlank && (
                 <Field>
                   <ActionSelect
                     value={a.action}
@@ -364,7 +365,7 @@ const ActionCard: React.FC<{
                     onChange={(value) => updateAction(i, { value })}
                   />
                 </Field>
-              ) : (rightHandType || !a.action) && (
+              ) : (rightHandType || !a.action) && !isBlank && (
                 <Field>
                   <ValueSelect
                     value={a.value}

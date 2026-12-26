@@ -107,6 +107,14 @@ describe("a story with no file", () => {
     expect(clearRecovery).toHaveBeenCalledTimes(1);
   });
 
+  it("names a browser story by its title when the write fails", async () => {
+    await setup("browser:0f8e2c3a-0000-4000-8000-000000000000");
+    autosaveStory.mockResolvedValue("disk full");
+    rename("Gale");
+    await leaveWindow();
+    expect(layout().errorMessage).toBe("Couldn't save “Gale”: disk full");
+  });
+
   it("reports a recovery copy that can't be written", async () => {
     await setup(null);
     writeRecovery.mockRejectedValue(new Error("quota exceeded"));

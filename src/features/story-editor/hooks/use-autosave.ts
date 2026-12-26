@@ -162,7 +162,7 @@ export const useAutosave = () => {
         setStatus("failed");
         // Report close-time failures on Welcome instead of the unmounted editor.
         if (!fileFailed && !closing) {
-          report(t("editor.autosaveFailed", { file: storyFileName(state.filePath), reason: error }));
+          report(t("editor.autosaveFailed", { file: storyFileName(state.filePath, story.title), reason: error }));
         }
         fileFailed = true;
       } else {

@@ -4,7 +4,8 @@
 import "fake-indexeddb/auto";
 import { IDBFactory } from "fake-indexeddb";
 import JSZip from "jszip";
-import { closeIdb } from "../../web/idb";
+import { closeIdb, idbGet, idbKeys } from "../../web/idb";
+import { MAX_STORED_STRING } from "../../web/stored-text";
 import { downloadFile, pickFile, readAsDataUrl, readAsText } from "../../web/files";
 import { fireMenuAction } from "../../web/menu-events";
 import { isBrowserStoryKey } from "../../web/story-store";
@@ -493,6 +494,33 @@ describe("recovery", () => {
     expect(await openTab().readRecovery()).toBeNull();
     await next.clearRecovery();
     expect(await next.readRecovery()).toBeNull();
+  });
+
+  it("keeps a copy too large for one string, and offers it to the next tab", async () => {
+    const { structuredClone: clone, Blob: DomBlob } = globalThis;
+    const { MessageChannel, receiveMessageOnPort } = jest.requireActual("node:worker_threads");
+    globalThis.Blob = jest.requireActual("node:buffer").Blob;
+    globalThis.structuredClone = <T>(value: T): T => {
+      const { port1, port2 } = new MessageChannel();
+      port1.postMessage(value);
+      const { message } = receiveMessageOnPort(port2);
+      port1.close();
+      return message;
+    };
+    try {
+      const large = JSON.stringify({ story: "a".repeat(MAX_STORED_STRING) });
+      expect(await api.writeRecovery(large)).toBeNull();
+      const [key] = await idbKeys("app");
+      expect((await idbGet<{ json: unknown }>("app", key))?.json).toBeInstanceOf(Blob);
+      expect((await api.readRecovery()) === large).toBe(true);
+      held.clear(); // the tab closes
+      const next = openTab();
+      expect((await next.readRecovery()) === large).toBe(true);
+      expect((await next.readRecovery()) === large).toBe(true);
+    } finally {
+      globalThis.structuredClone = clone;
+      globalThis.Blob = DomBlob;
+    }
   });
 
   it("leaves a copy whose tab reopened, and takes the next one left behind", async () => {

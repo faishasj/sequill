@@ -15,9 +15,9 @@ export const fileNameOf = (filePath: string, title?: string): string =>
     ? title?.trim() || t("files.untitledStory")
     : (segments(filePath).pop() ?? filePath);
 
-export const storyFileName = (filePath: string): string =>
+export const storyFileName = (filePath: string, title?: string): string =>
   isBrowserStoryKey(filePath)
-    ? t("files.untitledStory")
+    ? title?.trim() || t("files.untitledStory")
     : (segments(filePath).pop()?.replace(/\.sequill$/, "") ?? filePath);
 
 /** Containing folder, with the home directory shortened to `~`; none for a story kept in the browser. */

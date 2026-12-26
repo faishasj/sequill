@@ -5,7 +5,7 @@ import "fake-indexeddb/auto";
 import { IDBFactory } from "fake-indexeddb";
 import JSZip from "jszip";
 import { closeIdb, idbGet, idbKeys } from "../../web/idb";
-import { MAX_STORED_STRING } from "../../web/stored-text";
+import * as storedText from "../../web/stored-text";
 import { downloadFile, pickFile, readAsDataUrl, readAsText } from "../../web/files";
 import { fireMenuAction } from "../../web/menu-events";
 import { isBrowserStoryKey } from "../../web/story-store";
@@ -509,7 +509,7 @@ describe("recovery", () => {
       return message;
     };
     try {
-      const large = JSON.stringify({ story: "a".repeat(MAX_STORED_STRING) });
+      const large = JSON.stringify({ story: "a".repeat(storedText.MAX_STORED_STRING) });
       expect(await api.writeRecovery(large)).toBeNull();
       const [key] = await idbKeys("app");
       expect((await idbGet<{ json: unknown }>("app", key))?.json).toBeInstanceOf(Blob);
@@ -521,6 +521,25 @@ describe("recovery", () => {
     } finally {
       globalThis.structuredClone = clone;
       globalThis.Blob = DomBlob;
+    }
+  });
+
+  it("passes over copies it can't read for one another tab left behind", async () => {
+    await openTab().writeRecovery('{"story":"left behind"}');
+    await openTab().writeRecovery('{"story":"left behind"}');
+    await openTab().writeRecovery('{"story":"mine"}');
+    held.clear(); // the tabs close
+    const log = jest.spyOn(console, "error").mockImplementation(() => undefined);
+    const gone = new DOMException("gone", "NotReadableError");
+    const read = jest.spyOn(storedText, "readStoredText").mockRejectedValueOnce(gone).mockRejectedValueOnce(gone);
+    try {
+      const reloaded = createWebMenuAPI();
+      expect(await reloaded.readRecovery()).toBe('{"story":"left behind"}');
+      expect(await reloaded.readRecovery()).toBe('{"story":"left behind"}');
+      expect(await openTab().readRecovery()).toBe('{"story":"left behind"}');
+    } finally {
+      read.mockRestore();
+      log.mockRestore();
     }
   });
 

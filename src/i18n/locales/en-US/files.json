@@ -19,7 +19,7 @@
     "EISDIR": "a folder has that name"
   },
   "browserFull": "the browser has no room left for it",
-  "browserTooLarge": "it's too large for this browser to keep. Use Download to save a copy",
+  "browserTooLarge": "it's too large for this browser to keep",
   "changedInAnotherTab": "another tab changed or deleted it since. Use Save as… to keep this version",
   "notAStory": "it isn't a Sequill story",
   "importGone": "the file is no longer waiting to be kept. Open it again",

@@ -124,7 +124,10 @@ const readStoredRecovery = async (value: unknown): Promise<Recovery | null> => {
   if (typeof value === "string") return { json: value };
   if (typeof value !== "object" || value === null) return null;
   const { json: stored, base } = value as Partial<StoredRecovery>;
-  const json = await readStoredText(stored);
+  const json = await readStoredText(stored).catch((error: unknown): null => {
+    console.error("Couldn't read a recovery copy:", error);
+    return null;
+  });
   if (json === null) return null;
   return typeof base?.key === "string" && Number.isInteger(base.rev)
     ? { json, base }
@@ -170,8 +173,8 @@ const startSession = async (): Promise<string> => {
 };
 
 /**
- * Move orphaned recovery under this session only while holding the old session's lock; skip live or
- * missing copies.
+ * Move orphaned recovery under this session only while holding the old session's lock; skip live,
+ * missing or unreadable copies.
  */
 const takeOrphanedRecovery = async (own: string): Promise<Recovery | null> => {
   const prefix = `${RECOVERY_PREFIX}:`;
@@ -180,7 +183,12 @@ const takeOrphanedRecovery = async (own: string): Promise<Recovery | null> => {
     const taken = await navigator.locks.request(
       `${SESSION_LOCK_PREFIX}${key.slice(prefix.length)}`,
       { ifAvailable: true },
-      async (lock) => (lock ? readStoredRecovery(await idbMove("app", key, own)) : null),
+      async (lock) => {
+        if (!lock) return null;
+        const recovery = await readStoredRecovery(await idbGet("app", key));
+        if (recovery) await idbMove("app", key, own);
+        return recovery;
+      },
     );
     if (taken) return taken;
   }

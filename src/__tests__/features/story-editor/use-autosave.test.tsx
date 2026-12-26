@@ -3,6 +3,7 @@
  */
 import { act, renderHook } from "@testing-library/react";
 import { autosaveSettled, forgetUnkeptStory, getUnkeptStory, useAutosave } from "../../../features/story-editor/hooks/use-autosave";
+import * as platform from "../../../platform";
 import { useStore } from "@store";
 import { sound } from "../../fixtures/storyBuilder";
 import { installEditorDom, openStory, undo } from "../../helpers/editor";
@@ -121,6 +122,18 @@ describe("a story with no file", () => {
     rename("Gale");
     await leaveWindow();
     expect(layout().errorMessage).toBe("Couldn't save a recovery copy: quota exceeded");
+  });
+
+  it("suggests Download on the web when a recovery copy can't be written", async () => {
+    const web = jest.replaceProperty(platform, "IS_WEB", true);
+    await setup(null);
+    writeRecovery.mockResolvedValue("it's too large for this browser to keep");
+    rename("Gale");
+    await leaveWindow();
+    web.restore();
+    expect(layout().errorMessage).toBe(
+      "Couldn't save a recovery copy: it's too large for this browser to keep. Use Download in the menu to keep your changes.",
+    );
   });
 });
 

@@ -16,9 +16,7 @@ export const fileNameOf = (filePath: string, title?: string): string =>
     : (segments(filePath).pop() ?? filePath);
 
 export const storyFileName = (filePath: string, title?: string): string =>
-  isBrowserStoryKey(filePath)
-    ? title?.trim() || t("files.untitledStory")
-    : (segments(filePath).pop()?.replace(/\.sequill$/, "") ?? filePath);
+  isBrowserStoryKey(filePath) ? fileNameOf(filePath, title) : fileNameOf(filePath).replace(/\.sequill$/, "");
 
 /** Containing folder, with the home directory shortened to `~`; none for a story kept in the browser. */
 export const storyDirectory = (filePath: string): string =>

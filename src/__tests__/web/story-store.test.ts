@@ -1,5 +1,5 @@
 import "fake-indexeddb/auto";
-import { IDBFactory } from "fake-indexeddb";
+import { IDBFactory, IDBObjectStore } from "fake-indexeddb";
 import { closeIdb, idbGet, idbKeys, idbPut } from "../../web/idb";
 import { MAX_STORED_STRING } from "../../web/stored-text";
 import {
@@ -106,6 +106,21 @@ describe("browser stories", () => {
     expect((await idbGet<StoredStory>("stories", key))?.json).toBe("{}");
   });
 
+  it("rejects with the browser's own error when it refuses the story, keeping the last version", async () => {
+    const key = newBrowserStoryKey();
+    await writeBrowserStory(key, '{"title":"A"}', null);
+    const refusal = new DOMException("BlobURLs are not yet supported.", "DataCloneError");
+    const put = jest.spyOn(IDBObjectStore.prototype, "put").mockImplementation(() => {
+      throw refusal;
+    });
+    try {
+      await expect(writeBrowserStory(key, '{"title":"B"}', 1)).rejects.toBe(refusal);
+    } finally {
+      put.mockRestore();
+    }
+    expect(await readBrowserStory(key)).toEqual({ json: '{"title":"A"}', rev: 1 });
+  });
+
   it("reads null for a story it doesn't hold or a key that isn't a browser key", async () => {
     expect(await readBrowserStory(newBrowserStoryKey())).toBeNull();
     expect(await readBrowserStory("/tmp/a.sequill")).toBeNull();
@@ -133,7 +148,7 @@ describe("describeStorageError", () => {
     ["DataCloneError", "BlobURLs are not yet supported."],
   ])("says the story is too large when the browser refuses it with a %s", (name, message) => {
     expect(describeStorageError(new DOMException(message, name))).toBe(
-      "it's too large for this browser to keep. Use Download to save a copy",
+      "it's too large for this browser to keep",
     );
   });
 

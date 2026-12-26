@@ -3,7 +3,7 @@
  */
 import React from "react";
 import { act, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, Route, Routes } from "react-router";
 import { OpeningStory, StoryErrorBoundary } from "@features/story-editor";
 import { pickStory, readStory, SLOW_STORY_SIZE } from "@features/story-editor/hooks/opening-story";
 import { useStore } from "@store";
@@ -105,24 +105,33 @@ describe("the notice", () => {
     expect(screen.getByRole("dialog", { name: "Opening “Storm”…" })).toHaveAttribute("aria-busy", "true");
   });
 
-  it("goes once the story is drawn, and also when it can't be", async () => {
+  it("goes once the story is drawn, and also when Welcome replaces one that can't be", async () => {
     const Broken = (): React.ReactElement => {
       if (useStore((state) => state.loadCount) > 1) throw new Error("bad story");
       return <p>drawn</p>;
     };
     const error = jest.spyOn(console, "error").mockImplementation(() => undefined);
     renderWithTheme(
-      <MemoryRouter>
-        <StoryErrorBoundary>
-          <Broken />
-        </StoryErrorBoundary>
+      <MemoryRouter initialEntries={["/edit/storm"]}>
+        <Routes>
+          <Route path="/" element={<p>welcome</p>} />
+          <Route
+            path="/edit/:storyId"
+            element={
+              <StoryErrorBoundary>
+                <Broken />
+              </StoryErrorBoundary>
+            }
+          />
+        </Routes>
       </MemoryRouter>,
     );
     show("Storm");
     await waitFor(() => expect(notice()).toBeNull());
     show("Gale");
     load();
-    await waitFor(() => expect(notice()).toBeNull());
+    expect(await screen.findByText("welcome")).toBeInTheDocument();
+    expect(notice()).toBeNull();
     error.mockRestore();
   });
 });

@@ -101,8 +101,9 @@ export const StoryErrorBoundary: React.FC<{ children: React.ReactNode }> = ({ ch
   const onRecover = useCallback(() => {
     const { filePath, story } = useStore.getState();
     const file = filePath ? fileNameOf(filePath, story?.title) : String(story?.title ?? "");
+    setLayout({ openingTitle: null });
     setOpenError(t("mainMenu.unreadable", { file }));
-  }, [t]);
+  }, [setLayout, t]);
 
   useEffect(() => {
     if (openError === null) return;

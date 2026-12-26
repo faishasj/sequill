@@ -505,6 +505,17 @@ describe("an exported story with sounds", () => {
     expect(audio.playing()).toEqual(["door"]);
   });
 
+  it("starts when the reader's mute can't be read", async () => {
+    const storage = memoryStorage();
+    storage.getItem = () => {
+      throw new Error("SecurityError");
+    };
+    const audio = installAudio();
+    expect(playExport(soundStory, { storage }).output()).toEqual(["node: Rain."]);
+    await decoded();
+    expect(audio.playing()).toEqual(["rain"]);
+  });
+
   it("remembers the reader's mute, whether or not it remembers progress", async () => {
     const storage = memoryStorage();
     const audio = installAudio();

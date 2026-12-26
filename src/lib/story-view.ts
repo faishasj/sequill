@@ -684,6 +684,13 @@ export const playStory = (
       console.error("Sequill: can't load the meaning model: " + (e instanceof Error ? e.message : String(e)));
     }
   }
+  const loadMuted = () => {
+    try {
+      return !!storage && storage.getItem(mutedKey) === "1";
+    } catch (e) {
+      return false;
+    }
+  };
   const saveMuted = (muted: boolean) => {
     if (!storage) return;
     try {
@@ -696,7 +703,7 @@ export const playStory = (
   const player = assemble(parts, doc, Math.random, save, report, restart, () => meaning, saveMuted);
   if (sounds) {
     player.sound.load(sounds);
-    player.sound.setMuted(!!storage && storage.getItem(mutedKey) === "1");
+    player.sound.setMuted(loadMuted());
   }
   doc.addEventListener(
     "DOMContentLoaded",

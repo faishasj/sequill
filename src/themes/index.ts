@@ -1283,6 +1283,7 @@ a.link[href]:hover, a.link[href]:focus-visible { background: #3a3220; outline: n
 #restart:hover::before, #restart:focus-visible::before { color: #15151b; }
 #sound { position: absolute; top: 44px; left: 18px; z-index: 20; width: 32px; height: 32px; border-radius: 50%; background: rgba(16, 18, 25, 0.72); color: #ffffff; }
 #sound:hover, #sound:focus-visible { background: #f2c14e; color: #15151b; outline: none; }
+#title:has(~ #sound) { max-width: calc(100% - 112px); overflow: hidden; text-overflow: ellipsis; }
 body[data-state="ended"] #restart { position: absolute; width: auto; height: auto; padding: 14px 40px; border: 3px solid #3a3a46; border-radius: 18px; background: #f2c14e; color: #15151b; font: inherit; font-weight: 900; white-space: nowrap; box-shadow: 0 5px 0 #a8822a; }
 body[data-state="ended"] #restart::before { content: none; }
 

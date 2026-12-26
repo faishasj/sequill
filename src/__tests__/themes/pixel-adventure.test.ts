@@ -9,13 +9,12 @@ const error = (text: string) => `<div class="node errorMessage"><p>${text}</p></
 
 describe.each([["bitquest"], ["gloam"]])("%s", (id) => {
   const css = getThemeCss(id);
-  const [, hideSelectors] = css.match(/\n((?:#output > :has\(~ .+\),?\s)+)\{[^}]*visibility: hidden;/) ?? [];
+  const [selectors, declarations] = css.slice(css.indexOf("#output > :has(~ ")).split("}")[0].split(" {");
 
   const isHidden = (entry: Element, entries: Element[]) => {
     const later = document.createElement("div");
     later.append(...entries.slice(entries.indexOf(entry) + 1).map((sibling) => sibling.cloneNode(true)));
-    return hideSelectors
-      .trim()
+    return selectors
       .split(",\n")
       .some((selector) => later.querySelector(`:scope > ${selector.slice("#output > :has(~ ".length, -1)}`));
   };
@@ -30,6 +29,11 @@ describe.each([["bitquest"], ["gloam"]])("%s", (id) => {
     document.body.innerHTML = html.join("");
     const entries = Array.from(document.body.children);
     expect(entries.filter((entry) => !isHidden(entry, entries)).map((entry) => entry.textContent)).toEqual(visible);
+  });
+
+  it("hides earlier entries without removing their pictures", () => {
+    expect(declarations).toContain("visibility: hidden;");
+    expect(declarations).not.toContain("display: none;");
   });
 
   it("positions entries, so custom CSS can anchor to them", () => {

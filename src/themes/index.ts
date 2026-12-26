@@ -930,8 +930,8 @@ body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
 .node.current,
 .node.current ~ *,
 .previousResponse:has(+ .node.current),
-#output:not(:has(.current)) > .node:not(:has(~ .node)),
-#output:not(:has(.current)) > .node:not(:has(~ .node)) ~ * { position: relative; visibility: visible; }
+#output:not(:has(.current)) > .node:nth-last-child(1 of .node),
+#output:not(:has(.current)) > .node:nth-last-child(1 of .node) ~ * { position: relative; visibility: visible; }
 
 .node p, .previousResponse p { margin: 0; }
 .node p + p { margin-top: 0.5em; }

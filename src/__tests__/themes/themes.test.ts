@@ -75,6 +75,15 @@ describe("built-in themes", () => {
     expect(getThemeCss(id)).not.toMatch(/:has\([^)]*~[^)]*~/);
   });
 
+  it.each([["spotlight"], ["rosewater"], ["pocket"], ["letterbox"]])(
+    "%s finds the latest node without searching every node's siblings",
+    (id) => {
+      const css = getThemeCss(id);
+      expect(css).toContain("#output:not(:has(.current)) > .node:nth-last-child(1 of .node)");
+      expect(css).not.toContain(":has(~ .node)");
+    },
+  );
+
   it.each([["spotlight"], ["rosewater"], ["pocket"], ["letterbox"], ["bitquest"], ["gloam"]])(
     "%s shows only the pictures of the latest node that has any",
     (id) => {

@@ -478,6 +478,21 @@ describe("an exported story", () => {
         expect(shownPictures()).toEqual([url("hall"), url("attic")]);
       });
 
+      it("tells pictures of the same size apart", () => {
+        const storage = memoryStorage();
+        const rooms = story(
+          [
+            blocksNode("a", [picture("hall"), paragraph("Name?")]),
+            blocksNode("b", [picture("bath"), paragraph("Age?")]),
+            node("c", "Bye", { isEndNode: true }),
+          ],
+          [path("a", "b"), path("b", "c")],
+        );
+        playExport(rooms, { storage }).type("Ada");
+        playExport(rooms, { storage });
+        expect(shownPictures()).toEqual([url("hall"), url("bath")]);
+      });
+
       it("resumes a save that holds copies of the pictures", () => {
         const storage = memoryStorage();
         playExport(illustrated, { storage });

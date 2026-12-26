@@ -2,6 +2,7 @@
  * @jest-environment jsdom
  */
 import { ACTION, COMPARATOR, PATH_TYPE } from "@models";
+import { decoded, installAudio, uninstallAudio } from "../fixtures/audio";
 import { memoryStorage, playExport } from "../fixtures/playExport";
 import {
   add,
@@ -15,9 +16,13 @@ import {
   numberVariable,
   paragraph,
   path,
+  playMusic,
+  playSound,
+  stopMusic,
   portalRef,
   responseIs,
   responseMeans,
+  sound,
   story,
   textVariable,
 } from "../fixtures/storyBuilder";
@@ -388,6 +393,14 @@ describe("an exported story", () => {
       expect(again.shown()).toEqual(["Name?", "Ada", "Hi Ada", "Bye"]);
       expect(document.querySelector(".typing")).toBeNull();
     });
+
+    it("types at the story's speed", () => {
+      const play = playExport({ ...typed, typewriterSpeed: 20 });
+      play.wait(50);
+      expect(play.shown()).toEqual(["N"]);
+      play.wait(150);
+      expect(play.shown()).toEqual(["Name"]);
+    });
   });
 
   describe("saving progress", () => {
@@ -527,5 +540,103 @@ describe("an exported story", () => {
       play.type("Ada");
       expect(play.current()).toEqual(["Hi Ada. Age?"]);
     });
+  });
+});
+
+describe("an exported story with sounds", () => {
+  afterEach(uninstallAudio);
+
+  const soundStory = story(
+    [node("a", "Rain.", { onEnter: playMusic("rain") }), node("b", "Bang.", { onEnter: playSound("door") })],
+    [path("a", "b")],
+    { sounds: [sound("rain", { volume: 40 }), sound("door")] },
+  );
+
+  it("plays them, and carries the music on without repeating the last sound after a reload", async () => {
+    const storage = memoryStorage();
+    const audio = installAudio();
+    const play = playExport(soundStory, { storage });
+    await decoded();
+    expect(audio.playing()).toEqual(["rain"]);
+    expect(audio.played[0].volume()).toBe(0.4);
+    play.type("in");
+    await decoded();
+    expect(audio.playing()).toEqual(["rain", "door"]);
+
+    const reloaded = installAudio();
+    playExport(soundStory, { storage });
+    await decoded();
+    expect(reloaded.playing()).toEqual(["rain"]);
+  });
+
+  it("plays what the script asks for, from the first render on", async () => {
+    const audio = installAudio();
+    const script = `sequill.on("render", ({ nodeId }) => {
+      if (nodeId === "a") sequill.play("door");
+      if (nodeId === "a") sequill.playMusic("rain");
+      else sequill.stopMusic();
+    });`;
+    const silent = { ...soundStory, nodes: [node("a", "Rain."), node("b", "Quiet.")], script };
+    const play = playExport(silent);
+    await decoded();
+    expect(audio.playing()).toEqual(["door", "rain"]);
+    play.type("in");
+    await decoded();
+    expect(audio.playing()).toEqual(["door"]);
+  });
+
+  it("keeps the music and repeats no sounds after a reload when the script's entry handlers play them", async () => {
+    const storage = memoryStorage();
+    const scripted = story(
+      [node("a", "Dusk."), node("b", "Storm."), node("c", "Calm.", { onEnter: [...stopMusic(), ...playMusic("calm")] })],
+      [path("a", "b"), path("b", "c")],
+      {
+        sounds: [sound("ding"), sound("storm"), sound("calm")],
+        script: `sequill.on("entry", (_, { nodeId }) => {
+          sequill.play("ding");
+          if (nodeId === "b") sequill.playMusic("storm");
+        });`,
+      },
+    );
+    const savedMusic = () => JSON.parse(storage.getItem("sequill:a")).state.music.map((track: { id: string }) => track.id);
+    installAudio();
+    const play = playExport(scripted, { storage });
+    play.type("on");
+    expect(savedMusic()).toEqual(["storm"]);
+    play.type("on");
+    expect(savedMusic()).toEqual(["calm"]);
+
+    const reloaded = installAudio();
+    playExport(scripted, { storage });
+    await decoded();
+    expect(reloaded.playing()).toEqual(["calm"]);
+    expect(savedMusic()).toEqual(["calm"]);
+  });
+
+  it("starts when the reader's mute can't be read", async () => {
+    const storage = memoryStorage();
+    storage.getItem = () => {
+      throw new Error("SecurityError");
+    };
+    const audio = installAudio();
+    expect(playExport(soundStory, { storage }).output()).toEqual(["node: Rain."]);
+    await decoded();
+    expect(audio.playing()).toEqual(["rain"]);
+  });
+
+  it("remembers the reader's mute, whether or not it remembers progress", async () => {
+    const storage = memoryStorage();
+    const audio = installAudio();
+    const forgetful = { ...soundStory, rememberProgress: false as const };
+    playExport(forgetful, { storage });
+    await decoded();
+    document.getElementById("sound").click();
+    expect(audio.master()).toBe(0);
+
+    const reloaded = installAudio();
+    playExport(forgetful, { storage });
+    await decoded();
+    expect(reloaded.master()).toBe(0);
+    expect(document.getElementById("sound").getAttribute("aria-pressed")).toBe("true");
   });
 });

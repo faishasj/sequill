@@ -3,9 +3,10 @@ import {
   getChoiceDeletionWarning,
   getPathlessWarning,
   getPathTypeWarning,
+  getSoundDeletionWarning,
   getVariableDeletionWarning,
 } from "@utils";
-import { link, linkNode, node, numberVariable, path, responseIs, story } from "../fixtures/storyBuilder";
+import { link, linkNode, node, numberVariable, path, playMusic, playSound, responseIs, setMusicVolume, sound, stopMusic, story } from "../fixtures/storyBuilder";
 
 const choiceNode = (labels: string[]) =>
   node("a", "Pick one", {
@@ -113,5 +114,43 @@ describe("getVariableDeletionWarning", () => {
   it("needs no confirmation for an unused variable", () => {
     const s = story([node("a", "Hi")], [], { variables: [numberVariable("score")] });
     expect(getVariableDeletionWarning(s, "score")).toBeNull();
+  });
+});
+
+describe("getSoundDeletionWarning", () => {
+  const s = story(
+    [node("a", "Hi", { onEnter: playMusic("rain") }), node("b", "Bye", { onExit: playSound("rain") }), node("c", "End")],
+    [path("a", "b"), path("b", "c")],
+    { sounds: [sound("rain"), sound("door")] },
+  );
+
+  it("counts the nodes using the sound, and is null for an unused one", () => {
+    expect(getSoundDeletionWarning(s, "rain")).toBe("2 nodes still use it. Those actions will stop working.");
+    expect(getSoundDeletionWarning(s, "door")).toBeNull();
+  });
+
+  it("counts nodes that only stop the sound or set its volume", () => {
+    const nodes = [
+      node("a", "Hi", { onEnter: stopMusic("rain") }),
+      node("b", "Bye", { onEnter: setMusicVolume("rain", "5"), onExit: stopMusic("rain") }),
+      node("c", "End", { onEnter: stopMusic() }),
+    ];
+    expect(getSoundDeletionWarning({ ...s, nodes: [nodes[0], nodes[2]] }, "rain")).toBe(
+      "1 node still uses it. Those actions will stop working.",
+    );
+    expect(getSoundDeletionWarning({ ...s, nodes }, "rain")).toBe("2 nodes still use it. Those actions will stop working.");
+  });
+
+  it("counts a script that names the sound", () => {
+    const script = 'sequill.play("door"); sequill.playMusic("rain");';
+    expect(getSoundDeletionWarning({ ...s, script }, "door")).toBe("The script may still use it. Those calls will stop working.");
+    expect(getSoundDeletionWarning({ ...s, script }, "rain")).toBe(
+      "2 nodes still use it. Those actions will stop working. The script may still use it. Those calls will stop working.",
+    );
+  });
+
+  it("counts a script that escapes the sound's name", () => {
+    const named = { ...s, sounds: [sound("bark", { name: "dog's bark" })], script: "sequill.play('dog\\'s bark');" };
+    expect(getSoundDeletionWarning(named, "bark")).toBe("The script may still use it. Those calls will stop working.");
   });
 });

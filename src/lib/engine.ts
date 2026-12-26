@@ -7,6 +7,8 @@ import {
   getListFormat,
   getMapFormat,
   getNumberFormat,
+  getSoundVolume,
+  getTypewriterSpeed,
   NodeButton,
   PathOptions,
   Story,
@@ -27,6 +29,7 @@ import { getProseResolver } from "../utils/highlightVariables";
 import { isBranch, isConditional } from "../utils/withConditionals";
 import { getPageVariables } from "../utils/pageHooks";
 import { getMeaningModelInfo } from "../meaning-models";
+import { isSoundData } from "../sound-files";
 
 // Compiled story
 
@@ -54,6 +57,13 @@ export interface RunNode {
   delay?: number;
 }
 
+export interface RunSound {
+  id: string;
+  name: string;
+  /** In percent. */
+  volume: number;
+}
+
 /** JSON-only compiled story, shared by Run and exports. */
 export interface RunStory {
   nodes: Record<string, RunNode>;
@@ -66,11 +76,14 @@ export interface RunStory {
   variableNames: Record<string, { id: string; magic?: boolean }>;
   replaceNode: boolean;
   typewriter: boolean;
+  typewriterSpeed: number;
   /** How values read in prose and link labels: the story's list, number and map formats with their defaults filled in. */
   display: RuntimeDisplay;
   /** How similar in meaning, in percent, a reply must be to a `means` phrase (the story's, else its model's), unless a Text node's `pathOptions` says. */
   meaningThreshold: number;
   errorMessages: string[];
+  /** Without their data, which the page gets separately. */
+  sounds: RunSound[];
 }
 
 export const DEFAULT_ERROR_MESSAGES = ["Sorry, I didn't get that."];
@@ -195,9 +208,13 @@ export const buildRunStory = (story: Story): RunStory => {
     }, {}),
     replaceNode: story.replaceNode ?? false,
     typewriter: story.typewriter === true,
+    typewriterSpeed: getTypewriterSpeed(story.typewriterSpeed),
     display: getRunDisplay(story),
     meaningThreshold: story.meaningThreshold ?? getMeaningModelInfo(story.meaningModel).threshold,
     errorMessages: story.errorMessages?.length ? story.errorMessages : DEFAULT_ERROR_MESSAGES,
+    sounds: (story.sounds ?? [])
+      .filter((sound) => isSoundData(sound.data))
+      .map((sound) => ({ id: sound.id, name: sound.name, volume: getSoundVolume(sound) })),
   };
 };
 
@@ -228,8 +245,22 @@ export interface RunState {
     delay: number;
     then: Exclude<InputMode, "pending">;
     buttons: NodeButton[];
+    cues?: string[];
   };
+  music?: MusicTrack[];
+  /** Ids of the one-off sounds this step played, each once. */
+  cues?: string[];
 }
+
+/** `volume` is the percentage it was set to while playing, in place of the sound's own. */
+export type MusicTrack = { id: string; volume?: number };
+
+/** `sound` is an id; `STOP_MUSIC` without one stops all music. */
+export type MusicChange = {
+  action: "PLAY_MUSIC" | "STOP_MUSIC" | "SET_MUSIC_VOLUME";
+  sound?: string;
+  volume?: number;
+};
 
 export type Engine = ReturnType<typeof createEngine>;
 
@@ -262,6 +293,7 @@ export const createEngine = (rt: ReturnType<typeof createRuntimeScope>) => {
       buttons: state.buttons,
       callStack: state.callStack.slice(),
       pending: state.pending,
+      music: state.music,
     };
   };
 
@@ -273,9 +305,46 @@ export const createEngine = (rt: ReturnType<typeof createRuntimeScope>) => {
     return result.replace(/\s+/g, " ").trim();
   };
 
-  const runActions = (story: RunStory, groups: ActionGroup[] | undefined, s: RunState) => {
-    (groups || []).forEach((group) => rt.executeActionGroup(group, s.variables, story.bounds));
+  const hasSound = (story: RunStory, id?: string) => story.sounds.some((sound) => sound.id === id);
+
+  /** The tracks after `change`: the same array when it changes nothing. */
+  const withMusic = (music: MusicTrack[], change: MusicChange): MusicTrack[] => {
+    const track = music.filter((m) => m.id === change.sound)[0];
+    if (change.action === "PLAY_MUSIC") return track ? music : music.concat({ id: change.sound });
+    if (change.action === "STOP_MUSIC") {
+      if (change.sound === undefined) return music.length ? [] : music;
+      return track ? music.filter((m) => m !== track) : music;
+    }
+    if (!track || !isFinite(change.volume)) return music;
+    const volume = Math.min(100, Math.max(0, change.volume));
+    return track.volume === volume ? music : music.map((m) => (m === track ? { id: m.id, volume } : m));
   };
+
+  /** Returns the ids of the one-off sounds the actions play. */
+  const runActions = (story: RunStory, groups: ActionGroup[] | undefined, s: RunState): string[] => {
+    const cues: string[] = [];
+    (groups || []).forEach((group) =>
+      rt.executeActionGroup(group, s.variables, story.bounds, (a) => {
+        if (a.action === "PLAY_SOUND") {
+          if (hasSound(story, a.sound)) cues.push(a.sound);
+          return;
+        }
+        if (a.action === "PLAY_MUSIC" && !hasSound(story, a.sound)) return;
+        if (a.action === "SET_MUSIC_VOLUME" && a.value === "") return;
+        s.music = withMusic(s.music || [], {
+          action: a.action as MusicChange["action"],
+          sound: a.sound,
+          volume: a.action === "SET_MUSIC_VOLUME" ? rt.trueValue(a.value, "NUMBER", s.variables) : undefined,
+        });
+      }),
+    );
+    return cues;
+  };
+
+  const cue = (s: RunState, ids: string[]) =>
+    ids.forEach((id) => {
+      if ((s.cues || []).indexOf(id) < 0) s.cues = (s.cues || []).concat(id);
+    });
 
   /** The distinct phrases of `node`'s `means` conditions on `response`, filled in, in path order. */
   const nodePhrases = (node: RunNode, s: RunState): string[] => {
@@ -395,21 +464,45 @@ export const createEngine = (rt: ReturnType<typeof createRuntimeScope>) => {
     s.outputLog = [];
   };
 
-  const show = (story: RunStory, s: RunState, node: RunNode, then: Exclude<InputMode, "pending">): RunState => {
+  const show = (
+    story: RunStory,
+    s: RunState,
+    node: RunNode,
+    then: Exclude<InputMode, "pending">,
+    cues: string[],
+  ): RunState => {
     const content = rt.renderContent(node.content, s.variables, story.display);
     const buttons =
       then === "button" && node.pathOptions && node.pathOptions.buttons ? node.pathOptions.buttons : [];
     if (node.delay && node.delay > 0) {
       s.inputMode = "pending";
       s.buttons = [];
-      s.pending = { content, nodeId: node.id, delay: node.delay, then, buttons };
+      s.pending = { content, nodeId: node.id, delay: node.delay, then, buttons, cues };
       return s;
     }
+    cue(s, cues);
     s.outputLog.push({ type: "node-content", content, nodeId: node.id });
     s.inputMode = then;
     s.buttons = buttons;
     s.pending = undefined;
     return s;
+  };
+
+  /** What the story waits for once `node` is shown; null for a node that only routes on. */
+  const getShownMode = (node: RunNode): Exclude<InputMode, "pending"> | null => {
+    if (node.isPortalRef || node.isForkNode) return null;
+    if (node.isEndNode) return "ended";
+    if (node.isPortalExit) return "auto";
+    switch (node.pathType) {
+      case "BUTTON":
+        return "button";
+      case "AUTO":
+        return "auto";
+      case "CONDITION":
+        return null;
+      default:
+        return "text";
+    }
   };
 
   /** Runs `node`'s On enter and shows it, or routes on through it when it has no content. */
@@ -418,8 +511,11 @@ export const createEngine = (rt: ReturnType<typeof createRuntimeScope>) => {
     if (hops > MAX_HOPS) return end(s);
     s.currentNodeId = node.id;
     countVisit(s, node);
-    runActions(story, node.onEnter, s);
+    const cues = runActions(story, node.onEnter, s);
+    const mode = getShownMode(node);
+    if (mode) return show(story, s, node, mode, cues);
 
+    cue(s, cues);
     if (node.isPortalRef) {
       const entry = node.portalEntryId ? story.nodes[node.portalEntryId] : undefined;
       if (!entry) return end(s);
@@ -428,21 +524,7 @@ export const createEngine = (rt: ReturnType<typeof createRuntimeScope>) => {
       s.variables["nextNode"].value = entry.id;
       return arrive(story, s, entry);
     }
-    if (node.isPortalExit && node.isForkNode) return returnFrom(story, s, node);
-    if (node.isForkNode) return leave(story, s, node);
-
-    if (node.isEndNode) return show(story, s, node, "ended");
-    if (node.isPortalExit) return show(story, s, node, "auto");
-    switch (node.pathType) {
-      case "BUTTON":
-        return show(story, s, node, "button");
-      case "AUTO":
-        return show(story, s, node, "auto");
-      case "CONDITION":
-        return leave(story, s, node);
-      default:
-        return show(story, s, node, "text");
-    }
+    return node.isPortalExit ? returnFrom(story, s, node) : leave(story, s, node);
   };
 
   const leave = (story: RunStory, s: RunState, node: RunNode): RunState => {
@@ -450,7 +532,7 @@ export const createEngine = (rt: ReturnType<typeof createRuntimeScope>) => {
     if (!next) return end(s);
     s.variables["lastNode"].value = node.id;
     s.variables["nextNode"].value = next.id;
-    runActions(story, node.onExit, s);
+    cue(s, runActions(story, node.onExit, s));
     return arrive(story, s, next);
   };
 
@@ -463,7 +545,7 @@ export const createEngine = (rt: ReturnType<typeof createRuntimeScope>) => {
     if (!next) return end(s);
     s.variables["lastNode"].value = exit.id;
     s.variables["nextNode"].value = next.id;
-    runActions(story, ref.onExit, s);
+    cue(s, runActions(story, ref.onExit, s));
     return arrive(story, s, next);
   };
 
@@ -520,7 +602,7 @@ export const createEngine = (rt: ReturnType<typeof createRuntimeScope>) => {
     s.variables["turns"].value += 1;
     s.variables["lastNode"].value = node.id;
     s.variables["nextNode"].value = next.id;
-    runActions(story, node.onExit, s);
+    cue(s, runActions(story, node.onExit, s));
     s.variables["response"].value = label;
     return arrive(story, s, next);
   };
@@ -543,6 +625,7 @@ export const createEngine = (rt: ReturnType<typeof createRuntimeScope>) => {
     s.inputMode = pending.then;
     s.buttons = pending.buttons;
     s.pending = undefined;
+    cue(s, pending.cues || []);
     return s;
   };
 
@@ -551,6 +634,14 @@ export const createEngine = (rt: ReturnType<typeof createRuntimeScope>) => {
     const s = clone(state);
     const variable = s.variables[id];
     return variable && rt.assign(variable, value, story.bounds) ? s : null;
+  };
+
+  const changeMusic = (state: RunState, change: MusicChange): RunState => {
+    const music = withMusic(state.music || [], change);
+    if (music === state.music || (!state.music && !music.length)) return state;
+    const s = clone(state);
+    s.music = music;
+    return s;
   };
 
   /**
@@ -568,6 +659,7 @@ export const createEngine = (rt: ReturnType<typeof createRuntimeScope>) => {
       buttons: saved.buttons,
       callStack: saved.callStack,
       pending: saved.pending,
+      music: saved.music && saved.music.filter((m) => hasSound(story, m.id)),
     });
     Object.keys(s.variables).forEach((id) => {
       const variable = s.variables[id];
@@ -604,7 +696,7 @@ export const createEngine = (rt: ReturnType<typeof createRuntimeScope>) => {
     return [typed].concat(phrases);
   };
 
-  return { start, submit, advance, reveal, setVariable, choiceId, restore, transformResponse, meaningTexts };
+  return { start, submit, advance, reveal, setVariable, changeMusic, choiceId, restore, transformResponse, meaningTexts };
 };
 
 export const engine = createEngine(createRuntimeScope());

@@ -34,10 +34,12 @@ export interface PlayExportOptions {
  * scripts.
  */
 export const playExport = (s: Story, options: PlayExportOptions = {}) => {
-  const { html, js, script, meaning } = compileStory(s, { embedJs: false, embedCss: false }, options.meaningModel);
+  const { html, js, script, meaning, sounds } = compileStory(s, { embedJs: false, embedCss: false }, options.meaningModel);
   document.documentElement.innerHTML = html.replace(/^<html[^>]*>|<\/html>$/g, "");
   delete (window as { sequillMeaningModel?: string }).sequillMeaningModel;
   if (meaning) new Function(meaning)();
+  delete (window as { sequillSounds?: unknown }).sequillSounds;
+  if (sounds) new Function(sounds)();
   const storage = options.storage === undefined ? memoryStorage() : options.storage;
   new Function("localStorage", "location", js)(storage, options.location ?? { reload: jest.fn() });
   if (script) {

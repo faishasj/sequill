@@ -4,7 +4,7 @@ Reference for changes to engine behaviour, player, meaning matching, scripts, th
 
 ## Player ownership
 
-`createPlayer` is the only scheduler: typewriter ticks (`view.type(3)` every 16 ms), then `pending` → `reveal` after its delay or `auto` → `advance` after 0 ms. Both exports and the Run frame execute the player. `reduceRunHistory` records only reply-waiting states. See the [runtime rules](../.claude/rules/runtime.md) for embedding restrictions.
+`createPlayer` is the only scheduler: typewriter ticks (every 16 ms, or one character's time when `RunStory.typewriterSpeed` is slower than one a tick), then `pending` → `reveal` after its delay or `auto` → `advance` after 0 ms. Both exports and the Run frame execute the player. `reduceRunHistory` records only reply-waiting states. See the [runtime rules](../.claude/rules/runtime.md) for embedding restrictions.
 
 ## Semantics
 - A reply is a step; so is an Auto node or a portal exit moving on. With replace-node, the output clears once at the start of each step, before its first entry
@@ -55,17 +55,27 @@ Reference for changes to engine behaviour, player, meaning matching, scripts, th
 - The reply field and choices show at once. A step's delay or Auto timer starts once its text has typed, so replace-node never clears text mid-type
 - A click anywhere or any key but a lone modifier (`skip`, in the capture phase, so before the click or key acts) shows all untyped text and starts the step's timer; typing a reply is never blocked. Any render that inserts entries first shows leftover text whole
 
+## Sounds
+- `RunState.music` lists the sounds looping as music, each once, with the volume a track was set to while playing, if any; it's in the run state, so it rewinds with step back, is saved, and carries on across nodes, portals and delays until a stop. Setting the volume of a sound that isn't playing as music does nothing. `RunState.cues` lists the one-off sounds of the latest step only, each once. A delayed node's On enter sounds wait in `pending.cues` and play with its text
+- The run state and `RunStory.sounds` (id, name, volume) never hold the audio. Exports get it in `window.sequillSounds`, set by a script before the player (`js/sounds.js` in a ZIP) and only when the story has sounds; the Run frame by the `sounds` `FrameCommand`
+- `createSoundPlayer` (`src/lib/sound.ts`) follows each new state: it fades out the tracks the state has dropped, fades in its new ones, leaves the others playing, fading them to their volume, and plays the cues unless the cause is `resume`. `start` begins the music again, and `start` and `resume` cut off one-off sounds still playing
+- It uses Web Audio, not `<audio>`, whose loops leave a gap, which the editor's CSP blocks for `data:` URLs and which a page opened from a file can't route through a gain
+- Browsers hold sound until the reader clicks or presses a key: music waits for that, a one-off sound is dropped after 500 ms. The Run frame needs `allow="autoplay"` to be allowed sound at all. A hidden page is silent
+- A sound the browser can't decode is reported through `onError` and the story plays on
+- Mute silences the page without stopping anything. Exports keep it under `sequill-muted:<startNodeId>`, whether or not the story remembers progress; the Run tab keeps it in user data (`runMuted`)
+
 ## Scripts
 - A story has one script (`Story.script`). It runs on the story page before the story starts: in exports as its own `<script>` after the player's (or `js/script.js`), so a syntax error loses only the script; the player starts on `DOMContentLoaded`
 - `sequill.define(name, fn)` registers a function for expressions, set by function and function conditions; names are what the expression parser reads (`[A-Za-z_]\w*`). Functions are pure: `set` and `reply` throw inside one, and arguments and results are copied as JSON
 - `sequill.on("render" | "entry", fn)`: `render` after each render with the current node and `data-state` name, `entry` with each node entry's element as it's inserted (again after a redraw), before the typewriter empties it, so handlers see the whole text and what they add types out too; `render` fires while text may still be typing, and no event marks the end of typing. Handler errors are reported, not thrown
-- `sequill.get(name)` copies a variable by name (`RunStory.variableNames`); inside a call it reads the step in progress. `sequill.set(name, value)` makes a new state through `engine.setVariable` (type-checked, clamped; magic variables are read-only) that history doesn't record; `sequill.reply(text)` is a reply, matching a choice by its shown label (`engine.choiceId`); `sequill.restart()` is the page's Restart. All three wait until a render in progress finishes, and a set keeps the step's timer
+- `sequill.get(name)` copies a variable by name (`RunStory.variableNames`); inside a call it reads the step in progress. `sequill.set(name, value)` makes a new state through `engine.setVariable` (type-checked, clamped; magic variables are read-only) that history doesn't record; `sequill.reply(text)` is a reply, matching a choice by its shown label (`engine.choiceId`); `sequill.restart()` is the page's Restart. All three wait until a render in progress finishes, and a set keeps the step's timer. When an edit in the Run tab redraws the page, whatever `render` and `entry` handlers ask for this way is dropped, sounds included. When a run resumes, `play` and music calls from handlers are dropped, since the resumed state holds the music
+- `sequill.play(name)` plays a sound once, `sequill.playMusic(name)`, `sequill.stopMusic(name?)` and `sequill.setMusicVolume(name, volume)` change the run's music, by the sound's name; they wait for a render in progress and throw inside a function. Changing the music makes a new state without a render, so no `render` event
 - State a script keeps in its own variables doesn't rewind with step back; only the run state does
 - Errors go to `console.error` in exports and to the Script pane in the Run tab
 
 ## Run frame
 - The Run tab plays in an opaque-origin `sandbox="allow-scripts"` iframe (`PreviewOutput`), so a story script can't reach the editor or `menuAPI`. Its document comes from `compileRunFrame(story.script)`; the editor and the frame talk only by `postMessage`, checking `event.source`
-- `style` carries the page's shell: theme and custom CSS, title, blurb, and `page` (`lang`, `dir`, the Restart label), which the frame writes to `<html>` and `#restart`
+- `style` carries the page's shell: theme and custom CSS, title, blurb, and `page` (`lang`, `dir`, the Restart and Mute labels), which the frame writes to `<html>`, `#restart` and `#sound`
 - `RunProvider` owns the connection: on `ready` (the frame's `load`) it sends `style` and `focus`, then `start` or `resume`; `story` and `style` follow edits; step back sends `resume`. The frame reloads, running the script again, on Restart, Go to, a committed script change or a remount (dock, pop-out, the panel shown again), and resumes the current state unless asked to start
 - The frame reports `state` with its cause (`start`, `resume`, `reply`, `advance`, `reveal`, `script`), `error`, `restart` (the page's Restart, which `RunProvider` answers as its own Restart), and every keydown as a `FrameKey` for `routeCommandKey`, which runs only `fromRunFrame` commands and only while the frame has focus. It focuses its reply field only while `focus` allows, which the editor withholds while an editable outside the frame has focus
 - The frame inherits the editor's CSP, so its scripts can't reach the network, and its opaque origin throws on `localStorage`; exports have neither limit
@@ -88,6 +98,7 @@ Themes and custom CSS write against what `getStoryBodyHtml` and `createStoryView
 - While text types, one empty `<span class="caret" aria-hidden="true">` sits right after the last character shown (before the next hidden span), for themes to draw a caret; it leaves the page when typing ends, is skipped or a redraw drops it
 - `#blurb` holds the story's description as HTML, each line break in its text written as `<br>` (those in tags, comments, scripts, styles, raw text and `pre` stay) (`getBlurbHtml`)
 - `#restart` is the page's Restart button, after `#blurb`; its label is the story's `restartLabel` (plain text), else `Restart`
+- `#sound`, before `#restart`, is the page's mute button, there only when the story has sounds. Its `aria-pressed` is `true` while muted, it holds an SVG drawn in `currentColor`, and its `aria-label` is the story's `muteLabel`, else `Mute`
 - `<html>` carries `lang`, the story's `language` or `en`, and `dir="rtl"` only for a language written right to left (`getPageLanguageAttributes`)
 - `#cursor`, before the reply field, is always empty, and a reply's echo is `<div class="previousResponse"><p>reply</p></div>` with no prefix: a theme that wants a prompt draws it with `#cursor::before` and `.previousResponse p::before`
 - Tags are classes on entries only, never on `<body>`, so a tag can't take on theme rules for the page's own classes

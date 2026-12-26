@@ -8,6 +8,8 @@ describe("built-in themes", () => {
     expect(css).toContain('body[data-state="delay"] #output::after');
     expect(css).toContain('body[data-state="ended"] #output');
     expect(css).toContain('body[data-state="ended"] #restart');
+    expect(css).toMatch(/\n#sound \{ position:/);
+    expect(css).toMatch(/#sound:focus-visible|\nbutton:focus-visible/);
     expect(css).toContain(".caret");
     expect(css).toContain(":focus-visible");
   });
@@ -79,6 +81,12 @@ describe("built-in themes", () => {
 
   it("falls back to Inkwell when no theme is given", () => {
     expect(getThemeCss()).toBe(getThemeCss("inkwell"));
+  });
+});
+
+describe("Spotlight", () => {
+  it("moves the mute button to the corner at the end, clear of the centred Restart", () => {
+    expect(getThemeCss("spotlight")).toMatch(/body\[data-state="ended"\] #sound \{ left: auto; right: \d+px;/);
   });
 });
 

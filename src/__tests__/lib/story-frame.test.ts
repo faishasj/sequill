@@ -8,8 +8,10 @@ import { createRuntimeScope } from "../../lib/runtime";
 import { createScriptHost } from "../../lib/script-host";
 import { createPictureStore } from "../../lib/picture-store";
 import { createMeaningModel, decodeMeaningModel } from "../../lib/meaning";
+import { createSoundPlayer, getSoundIconHtml } from "../../lib/sound";
 import { compileRunFrame } from "../../utils/compileStory";
-import { node, numberVariable, path, responseMeans, story } from "../fixtures/storyBuilder";
+import { node, numberVariable, path, playMusic, responseMeans, sound, story } from "../fixtures/storyBuilder";
+import { decoded, installAudio, uninstallAudio } from "../fixtures/audio";
 import { readMeaningModel } from "../fixtures/meaning";
 
 const parts = {
@@ -21,6 +23,8 @@ const parts = {
   createPictureStore,
   createMeaningModel,
   decodeMeaningModel,
+  createSoundPlayer,
+  getSoundIconHtml,
 };
 
 const runStory = buildRunStory(
@@ -130,9 +134,103 @@ describe("runStoryFrame", () => {
     expect(states()).toEqual(["start"]);
   });
 
+  describe("sounds", () => {
+    afterEach(uninstallAudio);
+
+    const soundStory = buildRunStory(
+      story([node("a", "Rain.", { onEnter: playMusic("rain") })], [], { sounds: [sound("rain")] }),
+    );
+    const style = { type: "style" as const, themeCss: "", customCss: "", title: "", blurb: "" };
+    const page = { lang: "en", dir: "ltr" as const, restart: "Restart" };
+
+    it("plays once it has the files, and follows an edited volume", async () => {
+      const audio = installAudio();
+      const { send } = setup();
+      send({ type: "start", story: soundStory });
+      send({ type: "sounds", sounds: { rain: sound("rain").data } });
+      await decoded();
+      expect(audio.playing()).toEqual(["rain"]);
+      send({ type: "story", story: { ...soundStory, sounds: [{ ...soundStory.sounds[0], volume: 20 }] } });
+      expect(audio.played[0].volume()).toBe(0.2);
+    });
+
+    it("drops what a render handler asks for when an edit redraws the page", async () => {
+      const audio = installAudio();
+      const { send, states } = setup();
+      send({ type: "sounds", sounds: { door: sound("door").data } });
+      const edited = buildRunStory(
+        story([node("a", "Start"), node("b", "End")], [path("a", "b")], {
+          sounds: [sound("door")],
+          variables: [numberVariable("hp", 5)],
+        }),
+      );
+      const sequill = (window as unknown as { sequill: ReturnType<typeof createScriptHost>["sequill"] }).sequill;
+      let redraws = 0;
+      sequill.on("render", ({ nodeId }: { nodeId: string }) => {
+        if (nodeId !== "a") return;
+        sequill.play("door");
+        if (redraws++) sequill.set("hp", redraws);
+      });
+      send({ type: "start", story: edited });
+      await decoded();
+      expect(audio.played).toHaveLength(1);
+      for (let i = 0; i < 10; i++) send({ type: "story", story: edited });
+      const text = document.getElementById("text") as HTMLInputElement;
+      text.value = "go";
+      text.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+      await decoded();
+      expect(redraws).toBe(11);
+      expect(audio.played).toHaveLength(1);
+      expect(states()).toEqual(["start", "reply"]);
+    });
+
+    it("steps back without repeating the sounds entry handlers play", async () => {
+      const audio = installAudio();
+      const { send, reports } = setup();
+      const steps = buildRunStory(
+        story([node("a", "One"), node("b", "Two"), node("c", "Three")], [path("a", "b"), path("b", "c")], {
+          sounds: [sound("ding")],
+        }),
+      );
+      send({ type: "sounds", sounds: { ding: sound("ding").data } });
+      const sequill = (window as unknown as { sequill: ReturnType<typeof createScriptHost>["sequill"] }).sequill;
+      sequill.on("entry", () => sequill.play("ding"));
+      const reply = () => {
+        const text = document.getElementById("text") as HTMLInputElement;
+        text.value = "go";
+        text.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+      };
+      send({ type: "start", story: steps });
+      reply();
+      await decoded();
+      expect(audio.played).toHaveLength(2);
+      const [first] = reports.flatMap((r) => (r.type === "state" ? [r.state] : []));
+      send({ type: "resume", story: steps, state: JSON.parse(JSON.stringify(first)) });
+      await decoded();
+      expect(audio.played).toHaveLength(2);
+      reply();
+      await decoded();
+      expect(audio.played).toHaveLength(3);
+    });
+
+    it("shows the sound button only for a story with sounds, and reports the author's click", () => {
+      const { send, reports } = setup();
+      send({ ...style, page: { ...page, mute: null } });
+      expect(document.getElementById("sound")).toBeNull();
+      send({ ...style, page: { ...page, mute: "Muet" } });
+      send({ type: "mute", muted: true });
+      const button = document.getElementById("sound");
+      expect(button.getAttribute("aria-label")).toBe("Muet");
+      expect(button.getAttribute("aria-pressed")).toBe("true");
+      expect(reports).toEqual([]);
+      button.click();
+      expect(reports).toEqual([{ type: "muted", muted: false }]);
+    });
+  });
+
   it("fills in the theme, custom CSS, title, blurb, language and Restart label", () => {
     const { send } = setup();
-    const page = { lang: "fr", dir: "ltr" as const, restart: "<Recommencer>" };
+    const page = { lang: "fr", dir: "ltr" as const, restart: "<Recommencer>", mute: null as string | null };
     send({ type: "style", themeCss: "body{}", customCss: ".x{}", title: "<b>T</b>", blurb: "B", page });
     expect(document.getElementById("theme-css").textContent).toBe("body{}");
     expect(document.getElementById("custom-css").textContent).toBe(".x{}");
@@ -146,9 +244,9 @@ describe("runStoryFrame", () => {
   it("writes right-to-left languages right to left, and drops dir again for one that isn't", () => {
     const { send } = setup();
     const style = { type: "style" as const, themeCss: "", customCss: "", title: "", blurb: "" };
-    send({ ...style, page: { lang: "ar", dir: "rtl", restart: "إعادة" } });
+    send({ ...style, page: { lang: "ar", dir: "rtl", restart: "إعادة", mute: null } });
     expect(document.documentElement.dir).toBe("rtl");
-    send({ ...style, page: { lang: "en", dir: "ltr", restart: "Restart" } });
+    send({ ...style, page: { lang: "en", dir: "ltr", restart: "Restart", mute: null } });
     expect(document.documentElement.hasAttribute("dir")).toBe(false);
     expect(document.documentElement.lang).toBe("en");
   });

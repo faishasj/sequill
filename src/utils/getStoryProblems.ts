@@ -18,7 +18,11 @@ import {
   VARIABLE_TYPE,
   VisitsVariable,
   isFunctionCondition,
+  isSoundAction,
+  LARGE_SOUND_BYTES,
+  LARGE_SOUNDS_BYTES,
 } from "@models";
+import { getSoundBytes } from "../sound-files";
 import { getExpressionError } from "../lib/runtime";
 import { getPathLabel, getTargetType, isRandomFork } from "./getPathLabel";
 import { getContentLinks } from "./getNodeChoices";
@@ -29,6 +33,8 @@ import { t } from "@i18n";
 import { getCssHookProblems } from "./getCssHooks";
 import { getScriptFunctions } from "./getScriptFunctions";
 import { getScriptProblems } from "./getScriptProblems";
+import { getScriptStrings } from "./getScriptStrings";
+import { formatFileSize } from "./sounds";
 
 export type ProblemSeverity = "error" | "warning";
 
@@ -38,7 +44,8 @@ export type ProblemSubject =
   | { kind: "script" }
   | { kind: "node"; nodeId: string }
   | { kind: "portal"; portalId: string }
-  | { kind: "variable"; variableId: string };
+  | { kind: "variable"; variableId: string }
+  | { kind: "sound"; soundId: string };
 
 export interface Problem {
   severity: ProblemSeverity;
@@ -59,7 +66,7 @@ export interface ProblemCounts {
   warnings: number;
 }
 
-type CheckedStory = Pick<Story, "nodes" | "paths" | "variables" | "startNodeId" | "portals" | "customCss" | "script">;
+type CheckedStory = Pick<Story, "nodes" | "paths" | "variables" | "startNodeId" | "portals" | "customCss" | "script" | "sounds">;
 
 const MAGIC_IDS = new Set([
   ResponseVariable.id,
@@ -183,7 +190,15 @@ type Where = "path" | "content" | "onEnter" | "onExit";
 
 const severityOrder = (p: Problem) => (p.severity === "error" ? 0 : 1);
 
-export type VariableUses = Map<string, Set<string>>;
+/** Ids of the nodes using each variable or sound, by its id. */
+export type NodeUses = Map<string, Set<string>>;
+
+/** Whether the script writes a sound's name as a string, as `sequill.play` takes it. */
+export const getSoundNameCheck = (script: string | undefined): ((name: string) => boolean) => {
+  const strings = getScriptStrings(script);
+  if (strings) return (name) => strings.some((s) => s.value === name);
+  return (name) => ['"', "'", "`"].some((quote) => script?.includes(quote + name + quote));
+};
 
 const analyseStory = ({
   nodes,
@@ -193,7 +208,8 @@ const analyseStory = ({
   portals = [],
   customCss,
   script,
-}: CheckedStory): { groups: ProblemGroup[]; uses: VariableUses } => {
+  sounds = [],
+}: CheckedStory): { groups: ProblemGroup[]; uses: NodeUses; soundUses: NodeUses } => {
   const functionNames = Array.from(new Set(getScriptFunctions(script).map((f) => f.name)));
   const nodeById = new Map(nodes.map((n) => [n.id, n]));
   const outgoing = new Map<string, Path[]>();
@@ -208,9 +224,13 @@ const analyseStory = ({
   );
   const variableIds = new Set(variables.map((v) => v.id));
   const resolve = getProseResolver(variables);
-  const uses: VariableUses = new Map();
+  const uses: NodeUses = new Map();
+  const soundIds = new Set(sounds.map((s) => s.id));
+  const soundUses: NodeUses = new Map();
+  const playedSounds = new Set<string>();
   let checking: string;
-  const use = (id: string) => uses.set(id, (uses.get(id) ?? new Set()).add(checking));
+  const addUse = (to: NodeUses, id: string) => to.set(id, (to.get(id) ?? new Set()).add(checking));
+  const use = (id: string) => addUse(uses, id);
   /** Marks what a `{{…}}` names as used: an id (as the inspector stores it) or a prose reference. */
   const useReference = (ref: string): boolean => {
     if (variableIds.has(ref)) {
@@ -310,6 +330,29 @@ const analyseStory = ({
       checkConditions(group.conditions, where, "actions", add);
       const at = { where: t(`problems.where.${where}`) };
       group.actions.forEach((a) => {
+        if (isSoundAction(a)) {
+          if (a.action === ACTION.STOP_MUSIC && a.sound === undefined) return;
+          if (a.action === ACTION.SET_MUSIC_VOLUME) {
+            placeholders(a.value).forEach(useReference);
+            if (a.value === "") add({ severity: "warning", message: t("problems.actionNoVolume", at), tab: "actions" });
+            else if (getExpressionError(String(a.value), functionNames) !== null)
+              add({
+                severity: "warning",
+                message: t("problems.actionInvalidVolume", { ...at, value: String(a.value) }),
+                tab: "actions",
+              });
+          }
+          if (!a.sound) add({ severity: "warning", message: t("problems.actionNoSound", at), tab: "actions" });
+          else if (!soundIds.has(a.sound))
+            add({ severity: "error", message: t("problems.actionDeletedSound", at), tab: "actions" });
+          else {
+            addUse(soundUses, a.sound);
+            if (a.action === ACTION.PLAY_MUSIC || a.action === ACTION.PLAY_SOUND) playedSounds.add(a.sound);
+            if (a.action === ACTION.PLAY_SOUND && where === "onEnter" && checking === startNodeId)
+              add({ severity: "warning", message: t("problems.startNodeSound"), tab: "actions" });
+          }
+          return;
+        }
         [...placeholders(a.value), ...placeholders(a.key), ...placeholders(a.to)].forEach(useReference);
         if (!a.variable) add({ severity: "warning", message: t("problems.actionNoVariable", at), tab: "actions" });
         else if (!MAGIC_IDS.has(a.variable) && !variableIds.has(a.variable))
@@ -490,11 +533,17 @@ const analyseStory = ({
     return { key: `portal:${portalId}`, subject: { kind: "portal", portalId }, problems };
   };
 
+  const soundBytes = sounds.reduce((total, sound) => total + getSoundBytes(sound.data), 0);
   const groups: ProblemGroup[] = [
     {
       key: "story",
       subject: { kind: "story" },
-      problems: startNode ? [] : [{ severity: "error", message: t("problems.noStartNode") }],
+      problems: [
+        ...(startNode ? [] : [{ severity: "error" as const, message: t("problems.noStartNode") }]),
+        ...(soundBytes > LARGE_SOUNDS_BYTES
+          ? [{ severity: "warning" as const, message: t("problems.soundsLarge", { size: formatFileSize(soundBytes) }) }]
+          : []),
+      ],
     },
     {
       key: "css",
@@ -507,7 +556,7 @@ const analyseStory = ({
     {
       key: "script",
       subject: { kind: "script" },
-      problems: getScriptProblems(script).map((p) => ({
+      problems: getScriptProblems(script, sounds.map((s) => s.name)).map((p) => ({
         severity: p.severity,
         message: t("problems.atLine", { line: p.line, message: p.message }),
       })),
@@ -516,7 +565,7 @@ const analyseStory = ({
     ...portals.flatMap((portal) => [portalGroup(portal.id), ...nodeGroups(membersOf(portal.id))]),
   ];
 
-  // Usage is collected while checking nodes, so variables come last.
+  // Usage is collected while checking nodes, so variables and sounds come last.
   variables.forEach((v) => {
     if (v.isMagic || uses.has(v.id)) return;
     groups.push({
@@ -526,19 +575,33 @@ const analyseStory = ({
     });
   });
 
+  const scriptNames = getSoundNameCheck(script);
+  sounds.forEach((sound) => {
+    const bytes = getSoundBytes(sound.data);
+    const problems: Problem[] = [];
+    if (!playedSounds.has(sound.id) && !scriptNames(sound.name))
+      problems.push({ severity: "warning", message: t("problems.soundNeverUsed") });
+    if (bytes > LARGE_SOUND_BYTES)
+      problems.push({ severity: "warning", message: t("problems.soundLarge", { size: formatFileSize(bytes) }) });
+    groups.push({ key: `sound:${sound.id}`, subject: { kind: "sound", soundId: sound.id }, problems });
+  });
+
   return {
     groups: groups
       .filter((g) => g.problems.length > 0)
       .map((g) => ({ ...g, problems: [...g.problems].sort((a, b) => severityOrder(a) - severityOrder(b)) })),
     uses,
+    soundUses,
   };
 };
 
-/** Problems grouped by story, CSS, graph, portal, then variables. Ignore nodes of deleted portals. */
+/** Problems grouped by story, CSS, graph, portal, variables, then sounds. Ignore nodes of deleted portals. */
 export const getStoryProblems = (story: CheckedStory): ProblemGroup[] => analyseStory(story).groups;
 
 /** Variable usage for the Never used warning; ignore nodes of deleted portals. */
-export const getVariableUses = (story: CheckedStory): VariableUses => analyseStory(story).uses;
+export const getVariableUses = (story: CheckedStory): NodeUses => analyseStory(story).uses;
+
+export const getSoundUses = (story: CheckedStory): NodeUses => analyseStory(story).soundUses;
 
 export const countProblems = (groups: ProblemGroup[]): ProblemCounts =>
   groups.reduce(

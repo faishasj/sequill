@@ -32,6 +32,7 @@ export const getActionRightHandType = (
   action: ACTION,
   valueType?: MapValueType,
 ): RightHandType | null => {
+  if (action === ACTION.SET_MUSIC_VOLUME) return VARIABLE_TYPE.NUMBER;
   if (!leftHandType || !action || !getActions(leftHandType, valueType).includes(action)) {
     return null;
   }

@@ -25,6 +25,8 @@ import {
   SlidersIcon,
   StripToggle,
   UndoIcon,
+  VolumeIcon,
+  VolumeMutedIcon,
 } from "@ui";
 import { getNodeKind, getNodeLabel } from "@utils";
 import { commandSpec } from "@features/commands/command-specs";
@@ -113,6 +115,18 @@ export const RunControls: React.FC<RunControlsProps> = ({ onPopOut, onDock }) =>
               </IconButton>
             </span>
           </Tooltip>
+          {run.hasSounds && (
+            <Tooltip title={t(run.muted ? "run.unmute" : "run.mute")}>
+              <IconButton
+                aria-label={t("run.mute")}
+                aria-pressed={run.muted}
+                onClick={() => run.setMuted(!run.muted)}
+                sx={stripButtonSx}
+              >
+                {run.muted ? <VolumeMutedIcon sx={{ fontSize: "12px" }} /> : <VolumeIcon sx={{ fontSize: "12px" }} />}
+              </IconButton>
+            </Tooltip>
+          )}
           <Autocomplete
             size="small"
             options={nodes}

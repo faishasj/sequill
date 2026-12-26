@@ -27,6 +27,12 @@ export enum ACTION {
 
   /** Sets the variable to what the script function named in `value` returns, given its current value. */
   CALL = "CALL",
+
+  PLAY_MUSIC = "PLAY_MUSIC",
+  PLAY_SOUND = "PLAY_SOUND",
+  STOP_MUSIC = "STOP_MUSIC",
+  /** `value` is a percentage. */
+  SET_MUSIC_VOLUME = "SET_MUSIC_VOLUME",
 }
 
 export const ACTION_LABEL = messageRecord(
@@ -52,6 +58,10 @@ export const ACTION_SHORTHAND: Record<ACTION, string> = {
   [ACTION.SHUFFLE]: "⇄",
   [ACTION.UNSET]: "∅",
   [ACTION.CALL]: "ƒ",
+  [ACTION.PLAY_MUSIC]: "♫",
+  [ACTION.PLAY_SOUND]: "♪",
+  [ACTION.STOP_MUSIC]: "♫",
+  [ACTION.SET_MUSIC_VOLUME]: "♫",
 };
 
 export const TextActions = [ACTION.SET, ACTION.APPEND, ACTION.RANDOM, ACTION.CALL];
@@ -70,9 +80,14 @@ export const BooleanActions = [ACTION.SET, ACTION.AND, ACTION.OR, ACTION.NOT, AC
 
 export const ListActions = [ACTION.SET, ACTION.APPEND, ACTION.REMOVE, ACTION.SHUFFLE, ACTION.CALL];
 
+export const SoundActions = [ACTION.PLAY_MUSIC, ACTION.PLAY_SOUND, ACTION.STOP_MUSIC, ACTION.SET_MUSIC_VOLUME];
+
 export interface Action {
   action: ACTION;
+  /** Blank on a sound action. */
   variable: string;
+  /** Sound actions only: the sound's id, blank until one is picked. `STOP_MUSIC` without it stops all music. */
+  sound?: string;
   /** Set on an action on a map: the entry's key, with `{{id}}` placeholders filled in at run time. */
   key?: string;
   value: Value;
@@ -101,6 +116,15 @@ export const getActions = (type: VARIABLE_TYPE, valueType?: MapValueType): ACTIO
       ? [...Actions[valueType], ACTION.UNSET]
       : []
     : (Actions[type as keyof typeof Actions] ?? []);
+
+export const isSoundAction = ({ action }: Pick<Action, "action">): boolean => SoundActions.includes(action);
+
+export const newSoundAction = (action: ACTION, sound?: string): Action => ({
+  action,
+  variable: "",
+  value: "",
+  sound: sound ?? "",
+});
 
 export const newAction = (variable: Variable): Action => {
   return {

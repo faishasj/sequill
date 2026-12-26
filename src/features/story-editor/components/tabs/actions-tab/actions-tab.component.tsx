@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { t as translate } from "@i18n";
-import React, { useCallback, useMemo } from "react";
+import React, { useCallback, useEffect, useMemo, useRef } from "react";
 import { Box, Button, IconButton, Typography } from "@mui/material";
 import {
   DragDropContext,
@@ -12,7 +12,11 @@ import {
 import {
   selectScriptFunctionNames,
   selectSelectedNode,
+  selectSounds,
   selectVariables,
+  doAddSound,
+  doBeginBatch,
+  doCommitBatch,
   doUpdateNode,
 } from "@features/story-editor/store";
 import { useStore } from "@store";
@@ -21,13 +25,16 @@ import {
   Action,
   ActionGroup,
   Condition,
+  isSoundAction,
+  newSoundAction,
   NodeButton,
   PATH_TYPE,
   Variable,
   VARIABLE_TYPE,
 } from "@models";
-import { ActionSelect, FunctionSelect, Hint, Section, TrashIcon, ValueSelect, VariableSelect } from "@ui";
-import { getActionRightHandType, getActionVariables, getContentLinks, getNodeChoices, isPathless } from "@utils";
+import { ActionSelect, FunctionSelect, Hint, Section, SoundSelect, TrashIcon, ValueSelect, VariableSelect } from "@ui";
+import { getActionRightHandType, getActionVariables, getContentLinks, getNewSoundName, getNodeChoices, isPathless } from "@utils";
+import { useSoundPicker } from "../../../hooks/use-sound-picker";
 import {
   ConditionList,
   Field,
@@ -213,6 +220,11 @@ const ActionCard: React.FC<{
   const { t } = useTranslation();
   const variables = useStore(selectVariables);
   const functions = useStore(selectScriptFunctionNames);
+  const sounds = useStore(selectSounds);
+  const addSound = useStore(doAddSound);
+  const beginBatch = useStore(doBeginBatch);
+  const commitBatch = useStore(doCommitBatch);
+  const pickSound = useSoundPicker();
   const conditions = group.conditions ?? [];
 
   const updateAction = useCallback(
@@ -222,6 +234,29 @@ const ActionCard: React.FC<{
         t("undo.updateAction"),
       ),
     [setGroup, t],
+  );
+
+  const latest = useRef({ group, updateAction });
+  latest.current = { group, updateAction };
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  const addSoundTo = useCallback(
+    async (i: number, action: Action) => {
+      const picked = await pickSound();
+      if (!picked) return;
+      const id = crypto.randomUUID();
+      beginBatch(t("undo.addSound"));
+      addSound({ id, name: getNewSoundName(picked.file, useStore.getState().story.sounds ?? []), ...picked });
+      if (mounted.current && latest.current.group.actions[i] === action) latest.current.updateAction(i, { sound: id });
+      commitBatch();
+    },
+    [pickSound, beginBatch, commitBatch, addSound, t],
   );
 
   const deleteAction = useCallback(
@@ -264,6 +299,7 @@ const ActionCard: React.FC<{
           const valueVariables = variableList.filter(
             (v) => v.id !== a.variable && (v.isMagic || v.type === rightHandType),
           );
+          const isBlank = !a.variable && !a.action;
           const hasUpperEnd = a.action === ACTION.RANDOM && rightHandType === VARIABLE_TYPE.NUMBER;
           return (
             <Box key={i} sx={fieldRowSx}>
@@ -272,8 +308,18 @@ const ActionCard: React.FC<{
                   variables={variables}
                   value={a.variable}
                   onChange={(id) =>
-                    updateAction(i, { variable: id, key: keyFor(id, variables), action: "" as ACTION, value: "" })
+                    updateAction(i, {
+                      variable: id,
+                      key: keyFor(id, variables),
+                      action: "" as ACTION,
+                      value: "",
+                      sound: undefined,
+                    })
                   }
+                  onPickSoundAction={(action) =>
+                    updateAction(i, { key: undefined, to: undefined, sound: undefined, ...newSoundAction(action, a.sound) })
+                  }
+                  soundAction={isSoundAction(a) ? a.action : undefined}
                 />
               </Field>
               {variable?.type === VARIABLE_TYPE.MAP && (
@@ -283,21 +329,39 @@ const ActionCard: React.FC<{
                   onChange={(key) => updateAction(i, { key })}
                 />
               )}
-              <Field>
-                <ActionSelect
-                  value={a.action}
-                  onChange={(action) =>
-                    updateAction(i, {
-                      action,
-                      to: undefined,
-                      // A function name and a value don't carry over into each other.
-                      ...((action === ACTION.CALL) !== (a.action === ACTION.CALL) && { value: "" }),
-                    })
-                  }
-                  leftHandType={variable?.type}
-                  valueType={variable?.valueType}
-                />
-              </Field>
+              {isSoundAction(a) && (
+                <Field grow={1.3}>
+                  <SoundSelect
+                    sounds={sounds}
+                    value={a.sound ?? ""}
+                    onChange={(sound) => updateAction(i, { sound })}
+                    onAdd={
+                      a.action === ACTION.PLAY_MUSIC || a.action === ACTION.PLAY_SOUND ? () => addSoundTo(i, a) : undefined
+                    }
+                    onPickAll={
+                      a.action === ACTION.STOP_MUSIC ? () => updateAction(i, { sound: undefined }) : undefined
+                    }
+                    isAll={a.action === ACTION.STOP_MUSIC && a.sound === undefined}
+                  />
+                </Field>
+              )}
+              {!isSoundAction(a) && !isBlank && (
+                <Field>
+                  <ActionSelect
+                    value={a.action}
+                    onChange={(action) =>
+                      updateAction(i, {
+                        action,
+                        to: undefined,
+                        // A function name and a value don't carry over into each other.
+                        ...((action === ACTION.CALL) !== (a.action === ACTION.CALL) && { value: "" }),
+                      })
+                    }
+                    leftHandType={variable?.type}
+                    valueType={variable?.valueType}
+                  />
+                </Field>
+              )}
               {rightHandType === "FUNCTION" ? (
                 <Field>
                   <FunctionSelect
@@ -306,14 +370,20 @@ const ActionCard: React.FC<{
                     onChange={(value) => updateAction(i, { value })}
                   />
                 </Field>
-              ) : (rightHandType || !a.action) && (
+              ) : (rightHandType || !a.action) && !isBlank && (
                 <Field>
                   <ValueSelect
                     value={a.value}
                     disabled={!a.action}
                     variables={valueVariables}
                     type={rightHandType}
-                    placeholder={hasUpperEnd ? t("inspector.actions.from") : undefined}
+                    placeholder={
+                      hasUpperEnd
+                        ? t("inspector.actions.from")
+                        : a.action === ACTION.SET_MUSIC_VOLUME
+                          ? "0–100"
+                          : undefined
+                    }
                     multiline
                     functions={functions}
                     onChange={(value) => updateAction(i, { value })}

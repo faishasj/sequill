@@ -21,7 +21,7 @@ import { tags } from "@lezer/highlight";
 
 export interface CodeCompletions {
   from: number;
-  options: { label: string; detail?: string; type?: string }[];
+  options: { label: string; displayLabel?: string; detail?: string; type?: string }[];
 }
 
 export interface CodeDiagnostic {

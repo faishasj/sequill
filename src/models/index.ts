@@ -5,5 +5,6 @@ export * from "./conditions.model";
 export * from "./paths.model";
 export * from "./nodes.model";
 export * from "./slate.model";
+export * from "./sounds.model";
 export * from "./story.model";
 export * from "./variables.model";

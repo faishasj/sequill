@@ -62,7 +62,6 @@ export const getPageLanguageAttributes = (story: Pick<Story, "language">): strin
 
 export const getRestartLabel = (story: Pick<Story, "restartLabel">): string => story.restartLabel || DEFAULT_RESTART_LABEL;
 
-/** Null when the story has no sounds, and so no button. */
 export const getMuteLabel = (story: Pick<Story, "muteLabel" | "sounds">): string | null =>
   story.sounds?.some((sound) => isSoundData(sound.data)) ? story.muteLabel || DEFAULT_MUTE_LABEL : null;
 

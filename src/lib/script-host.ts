@@ -88,7 +88,6 @@ export const createScriptHost = (random: () => number, onError: (message: string
       outsideCall("restart()");
       if (player) player.restart();
     },
-    /** Plays a sound once. */
     play: (name: string) => {
       const id = lookupSound(name, "play()");
       outsideCall("play()");
@@ -100,13 +99,11 @@ export const createScriptHost = (random: () => number, onError: (message: string
       outsideCall("playMusic()");
       player.changeMusic({ action: "PLAY_MUSIC", sound: id });
     },
-    /** Stops one sound's music, or all of it without a name. */
     stopMusic: (name?: string) => {
       const id = name === undefined ? undefined : lookupSound(name, "stopMusic()");
       outsideCall("stopMusic()");
       if (player) player.changeMusic({ action: "STOP_MUSIC", sound: id });
     },
-    /** Sets the volume of music that's playing, from 0 to 100. */
     setMusicVolume: (name: string, volume: number) => {
       const id = lookupSound(name, "setMusicVolume()");
       if (typeof volume !== "number" || !isFinite(volume))

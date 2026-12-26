@@ -12,11 +12,7 @@ export const getSoundIconHtml = (muted: boolean): string =>
 
 export type SoundPlayer = ReturnType<typeof createSoundPlayer>;
 
-/**
- * Plays the run's music and one-off sounds with Web Audio, whose loops leave no gap. Browsers hold sound
- * until the reader clicks or types: music waits for that, one-off sounds are dropped. Embedded via
- * `.toString()`.
- */
+/** Plays the run's music and one-off sounds. Embedded via `.toString()`. */
 export const createSoundPlayer = (
   doc: Document,
   iconHtml: typeof getSoundIconHtml,
@@ -60,7 +56,6 @@ export const createSoundPlayer = (
 
   const level = (sound: RunSound) => sound.volume / 100;
 
-  /** A track's own volume once set, else its sound's. */
   const trackLevel = (track: MusicTrack) => (track.volume === undefined ? level(find(track.id)) : track.volume / 100);
 
   const drop = (voice: Voice) => {
@@ -129,7 +124,6 @@ export const createSoundPlayer = (
     voice.source.stop(context.currentTime + seconds * 5);
   };
 
-  /** Hands over `voice`'s start once its sound is decoded, unless the voice has been ended meanwhile. */
   const prepare = (voice: Voice, sound: RunSound, loop: boolean, onReady: (start: () => void) => void) => {
     decode(voice.id).then(
       (buffer) => {
@@ -156,10 +150,7 @@ export const createSoundPlayer = (
     music = music.filter((v) => v !== voice);
   };
 
-  /**
-   * Fades out the music no longer wanted, or whose sound the story no longer has, and starts what's missing.
-   * The rest plays on, reaching its volume over `seconds`.
-   */
+  /** Music already playing reaches its volume over `seconds`. */
   const syncMusic = (seconds: number) => {
     const tracks = wanted.filter((track) => data[track.id] && find(track.id));
     music.filter((voice) => !tracks.some((track) => track.id === voice.id)).forEach(endMusic);
@@ -242,7 +233,6 @@ export const createSoundPlayer = (
       music.filter((voice) => previous[voice.id] !== next[voice.id]).forEach(endMusic);
       syncMusic(QUICK_FADE);
     },
-    /** Follows a new run state: its music, and the one-off sounds its step cued, which a resumed step doesn't repeat. */
     update: (tracks: MusicTrack[], cues: string[], cause: StateCause) => {
       wanted = tracks;
       if (cause === "start") music.forEach(endMusic);

@@ -6,10 +6,6 @@ import { getSoundDuration } from "@utils";
 
 export type PickedSound = Pick<Sound, "file" | "data" | "duration">;
 
-/**
- * Picks a sound file; null when none is picked, another story opens meanwhile, or it can't be
- * read or played, which it reports.
- */
 export const useSoundPicker = (): (() => Promise<PickedSound | null>) => {
   const setLayout = useStore(selectSetLayout);
   return useCallback(async () => {

@@ -243,7 +243,6 @@ export interface RunState {
     then: Exclude<InputMode, "pending">;
     buttons: NodeButton[];
   };
-  /** The sounds looping as music. */
   music?: MusicTrack[];
   /** Ids of the one-off sounds this step played, each once. */
   cues?: string[];

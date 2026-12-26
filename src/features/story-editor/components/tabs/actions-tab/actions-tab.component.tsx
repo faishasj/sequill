@@ -253,7 +253,6 @@ const ActionCard: React.FC<{
       const id = crypto.randomUUID();
       beginBatch(t("undo.addSound"));
       addSound({ id, name: getNewSoundName(picked.file, useStore.getState().story.sounds ?? []), ...picked });
-      // The action may have been changed or deleted while the file was open.
       if (mounted.current && latest.current.group.actions[i] === action) latest.current.updateAction(i, { sound: id });
       commitBatch();
     },

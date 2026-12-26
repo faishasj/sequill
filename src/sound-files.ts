@@ -1,4 +1,3 @@
-/** The sound files a story can hold, by extension. */
 export const SOUND_MIME_TYPES: Readonly<Record<string, string>> = {
   mp3: "audio/mpeg",
   m4a: "audio/mp4",
@@ -16,7 +15,6 @@ export interface SoundFile {
 
 export type SoundFileRead = SoundFile | { name: string; error: string };
 
-/** Null when `fileName` isn't a sound file. */
 export const toSoundFile = (fileName: string, base64: string): SoundFile | null => {
   const extension = fileName.slice(fileName.lastIndexOf(".") + 1).toLowerCase();
   if (!SOUND_EXTENSIONS.includes(extension)) return null;

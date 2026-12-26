@@ -10,7 +10,6 @@ import { formatFileSize } from "./sounds";
 import { getLanguageName } from "./storyLanguage";
 
 export interface ExportSummaryRow {
-  /** Where the row goes: a Story settings field, or the Explorer's sounds. */
   field: SettingsField | "sounds";
   label: string;
   value: string;

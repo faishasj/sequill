@@ -5,7 +5,6 @@ export interface ExplorerPane {
 
 interface ExplorerPanesOptions {
   bodyHeight: number;
-  /** The smallest height the node list and each open pane can be resized to. */
   minPane: number;
   headerHeight: number;
   /** Shares of the body height, 0–1; `null` for a collapsed pane. */

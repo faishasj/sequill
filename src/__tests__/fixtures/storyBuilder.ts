@@ -154,7 +154,6 @@ export const playMusic = (id: string): ActionGroup[] => [{ actions: [newSoundAct
 
 export const playSound = (id: string): ActionGroup[] => [{ actions: [newSoundAction(ACTION.PLAY_SOUND, id)] }];
 
-/** Stops all music without an id. */
 export const stopMusic = (id?: string): ActionGroup[] => [
   { actions: [{ ...newSoundAction(ACTION.STOP_MUSIC), sound: id }] },
 ];

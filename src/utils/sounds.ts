@@ -5,7 +5,6 @@ export type SoundDraft = Required<Sound>;
 
 export const toSoundDraft = (sound: Sound): SoundDraft => ({ ...sound, volume: getSoundVolume(sound) });
 
-/** The sound to save, or why it can't be: names must be unique, as scripts play sounds by name. */
 export const fromSoundDraft = (draft: SoundDraft, sounds: Sound[]): { sound: Sound } | { error: string } => {
   const name = draft.name.trim();
   if (!name) return { error: t("sounds.nameEmpty") };
@@ -13,7 +12,6 @@ export const fromSoundDraft = (draft: SoundDraft, sounds: Sound[]): { sound: Sou
   return { sound: { ...draft, name, volume: draft.volume === DEFAULT_SOUND_VOLUME ? undefined : draft.volume } };
 };
 
-/** The file's name without its extension, numbered when another sound has it. */
 export const getNewSoundName = (file: string, sounds: Pick<Sound, "name">[]): string => {
   const base = file.replace(/\.[^.]*$/, "").trim() || t("sounds.sound");
   const names = new Set(sounds.map((s) => s.name));

@@ -135,6 +135,62 @@ describe("a run in progress", () => {
   });
 });
 
+describe("the page on screen", () => {
+  const frames = () => [...document.querySelectorAll("iframe")];
+  const shown = () => frames().filter((f) => f.style.opacity === "1");
+
+  it("appears once the run is drawn", () => {
+    open();
+    const { frame, load, report } = renderRun();
+    load();
+    expect(shown()).toEqual([]);
+    report({ type: "drawn" });
+    expect(shown()).toEqual([frame()]);
+  });
+
+  it("stays, stopped, through a restart until the new one is drawn", () => {
+    open();
+    const { frame, load, report, sent } = renderRun();
+    load();
+    report({ type: "drawn" });
+    const before = frame();
+    report({ type: "restart" });
+    expect(sent("stop")).toHaveLength(1);
+    expect(frame()).not.toBe(before);
+    expect(shown()).toEqual([before]);
+    load();
+    report({ type: "drawn" }, before.contentWindow);
+    expect(shown()).toEqual([before]);
+    report({ type: "drawn" });
+    expect(frames()).toEqual([frame()]);
+    expect(shown()).toEqual([frame()]);
+  });
+
+  it("keeps its own document when the script changes", () => {
+    open({ script: "sequill.stopMusic();" });
+    const { frame, load, report } = renderRun();
+    load();
+    report({ type: "drawn" });
+    const before = frame();
+    update({ script: "sequill.restart();" });
+    expect(before.srcdoc).toContain("sequill.stopMusic();");
+    expect(frame().srcdoc).toContain("sequill.restart();");
+  });
+
+  it("is the last one drawn when restarted twice in a row", () => {
+    open();
+    const { frame, load, report } = renderRun();
+    load();
+    report({ type: "drawn" });
+    const before = frame();
+    report({ type: "restart" });
+    load();
+    report({ type: "restart" });
+    expect(frames()).toEqual([before, frame()]);
+    expect(shown()).toEqual([before]);
+  });
+});
+
 describe("the meaning model", () => {
   const reads: Record<string, (bytes: Uint8Array | null) => void> = {};
   const finishReading = (id: string, bytes: Uint8Array | null) => act(async () => reads[id]?.(bytes));

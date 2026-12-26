@@ -134,8 +134,45 @@ describe("runStoryFrame", () => {
     expect(states()).toEqual(["start"]);
   });
 
+  it("says once that the run is on screen, after the first step is painted", () => {
+    const { reports, send } = setup();
+    const drawn = () => reports.filter((r) => r.type === "drawn").length;
+    send({ type: "start", story: runStory });
+    expect(drawn()).toBe(0);
+    jest.advanceTimersByTime(100);
+    expect(drawn()).toBe(1);
+    send({ type: "resume", story: runStory, state: engine.start(runStory) });
+    jest.advanceTimersByTime(100);
+    expect(drawn()).toBe(1);
+  });
+
+  it("goes no further once stopped", () => {
+    const { send, states, output } = setup();
+    const delayed = buildRunStory(story([node("a", "Late", { delay: 500 })], []));
+    send({ type: "start", story: delayed });
+    send({ type: "stop" });
+    jest.advanceTimersByTime(1000);
+    expect(states()).toEqual(["start"]);
+    expect(output()).toEqual([]);
+    const { sequill } = window as unknown as { sequill: ReturnType<typeof createScriptHost>["sequill"] };
+    sequill.reply("go");
+    expect(states()).toEqual(["start"]);
+  });
+
   describe("sounds", () => {
     afterEach(uninstallAudio);
+
+    it("fall silent when the run stops", async () => {
+      const audio = installAudio();
+      const { send } = setup();
+      send({ type: "sounds", sounds: { rain: sound("rain").data } });
+      send({ type: "start", story: soundStory });
+      await decoded();
+      expect(audio.playing()).toEqual(["rain"]);
+      send({ type: "stop" });
+      jest.advanceTimersByTime(2000);
+      expect(audio.playing()).toEqual([]);
+    });
 
     const soundStory = buildRunStory(
       story([node("a", "Rain.", { onEnter: playMusic("rain") })], [], { sounds: [sound("rain")] }),

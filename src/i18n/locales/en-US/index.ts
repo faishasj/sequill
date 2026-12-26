@@ -23,6 +23,7 @@ import problemsMessages from "./problems.json";
 import runMessages from "./run.json";
 import scriptProblemsMessages from "./scriptProblems.json";
 import settingsMessages from "./settings.json";
+import soundsMessages from "./sounds.json";
 import splashMessages from "./splash.json";
 import storySettingsMessages from "./storySettings.json";
 import textEditorMessages from "./textEditor.json";
@@ -63,6 +64,7 @@ export const enUS = {
   run: runMessages,
   scriptProblems: scriptProblemsMessages,
   settings: settingsMessages,
+  sounds: soundsMessages,
   splash: splashMessages,
   storySettings: storySettingsMessages,
   textEditor: textEditorMessages,

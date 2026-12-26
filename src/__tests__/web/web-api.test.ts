@@ -568,6 +568,29 @@ describe("selectImageFile", () => {
   });
 });
 
+describe("selectSoundFile", () => {
+  it("reads a picked sound under the type of its extension, whatever the browser calls it", async () => {
+    mocked(pickFile).mockResolvedValue(new File(["x"], "Rain.OGG", { type: "video/ogg" }));
+    mocked(readAsDataUrl).mockResolvedValue("data:video/ogg;base64,eA==");
+    expect(await api.selectSoundFile()).toEqual({ name: "Rain.OGG", data: "data:audio/ogg;base64,eA==" });
+    expect(pickFile).toHaveBeenLastCalledWith(".mp3,.m4a,.ogg,.wav");
+  });
+
+  it("says why a file can't be read", async () => {
+    mocked(pickFile).mockResolvedValue(new File(["x"], "rain.mp3"));
+    mocked(readAsDataUrl).mockRejectedValueOnce(new Error("the file changed"));
+    expect(await api.selectSoundFile()).toEqual({ name: "rain.mp3", error: "the file changed" });
+  });
+
+  it("returns a file it can't use without data, and null when none is picked", async () => {
+    mocked(pickFile).mockResolvedValueOnce(new File(["x"], "notes.txt", { type: "text/plain" }));
+    mocked(readAsDataUrl).mockResolvedValue("data:text/plain;base64,eA==");
+    expect(await api.selectSoundFile()).toEqual({ name: "notes.txt", data: "" });
+    mocked(pickFile).mockResolvedValueOnce(null);
+    expect(await api.selectSoundFile()).toBeNull();
+  });
+});
+
 describe("readMeaningModel", () => {
   afterEach(() => {
     delete (globalThis as { fetch?: unknown }).fetch;

@@ -11,14 +11,23 @@ import React, {
 import { useTranslation } from "react-i18next";
 import { Story } from "@models";
 import { useStore } from "@store";
-import { getBlurbHtml, getPageLanguage, getRestartLabel, isEditableTarget, loadMeaningModel, usesMeaning, usesMeaningBeforeReply } from "@utils";
+import {
+  getBlurbHtml,
+  getMuteLabel,
+  getPageLanguage,
+  getRestartLabel,
+  isEditableTarget,
+  loadMeaningModel,
+  usesMeaning,
+  usesMeaningBeforeReply,
+} from "@utils";
 import { selectStory } from "@features/story-editor/store/selectors";
 import { doUpdateStory } from "@features/story-editor/store/actions";
 import { routeCommandKey } from "@features/commands/use-command-shortcuts";
 import { buildRunStory, RunState, RunStory } from "../../../../../lib/engine";
 import { EMPTY_RUN_HISTORY, reduceRunHistory } from "../../../../../lib/run-history";
 import { FrameCommand, FrameReport } from "../../../../../lib/story-frame";
-import { compileRunFrame } from "../../../../../utils/compileStory";
+import { compileRunFrame, getSoundData } from "../../../../../utils/compileStory";
 import { getThemeCss } from "../../../../../themes";
 import { IS_WEB } from "../../../../../platform";
 import { getMeaningModelInfo } from "../../../../../meaning-models";
@@ -42,6 +51,9 @@ export interface RunSession {
   restart: () => void;
   stepBack: () => void;
   jumpTo: (nodeId: string) => void;
+  hasSounds: boolean;
+  muted: boolean;
+  setMuted: (muted: boolean) => void;
 }
 
 const DRAFT_COMMIT_DELAY = 1000;
@@ -91,6 +103,15 @@ const useStoryDraft = (field: "customCss" | "script", undoName: string) => {
   return [draft, setDraft, commit] as const;
 };
 
+/** Stays the same object until a file changes, since sending it to the frame copies megabytes. */
+const useSoundData = (sounds: Story["sounds"]) => {
+  const next = useMemo(() => getSoundData({ sounds }), [sounds]);
+  const ref = useRef(next);
+  const ids = Object.keys(next);
+  if (ids.length !== Object.keys(ref.current).length || ids.some((id) => next[id] !== ref.current[id])) ref.current = next;
+  return ref.current;
+};
+
 /** Whether the frame may focus its reply field: not while the author is typing elsewhere. */
 const focusAllowed = () => {
   const active = document.activeElement;
@@ -126,22 +147,27 @@ export const RunProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const runStory = useMemo(() => buildRunStory(story), [story]);
   const srcdoc = useMemo(() => compileRunFrame(story.script), [story.script]);
-  const { blurb, language, restartLabel } = story;
+  const { blurb, language, restartLabel, muteLabel, sounds } = story;
+  const soundData = useSoundData(sounds);
+  const hasSounds = Object.keys(soundData).length > 0;
+  const muted = useStore((s) => s.userData.runMuted);
+  const mute = getMuteLabel({ muteLabel, sounds });
   const style = useMemo(
     () => ({
       themeCss: getThemeCss(story.theme),
       customCss: draftCss,
       title: story.title,
       blurb: getBlurbHtml({ blurb }),
-      page: { ...getPageLanguage({ language }), restart: getRestartLabel({ restartLabel }) },
+      page: { ...getPageLanguage({ language }), restart: getRestartLabel({ restartLabel }), mute },
     }),
-    [story.theme, draftCss, story.title, blurb, language, restartLabel],
+    [story.theme, draftCss, story.title, blurb, language, restartLabel, mute],
   );
   const meaningId = usesMeaning(story) ? getMeaningModelInfo(story.meaningModel).id : null;
   const meaningModel = meaning && meaning.id === meaningId ? meaning.bytes : null;
   const needsMeaningToStart = usesMeaningBeforeReply(story);
-  const latest = useRef({ state, runStory, style, meaningId, meaningModel, needsMeaningToStart, srcdoc });
-  latest.current = { state, runStory, style, meaningId, meaningModel, needsMeaningToStart, srcdoc };
+  const snapshot = { state, runStory, style, meaningId, meaningModel, needsMeaningToStart, srcdoc, soundData, muted };
+  const latest = useRef(snapshot);
+  latest.current = snapshot;
 
   const send = useCallback((command: FrameCommand) => frameRef.current?.postMessage(command, "*"), []);
   /** Sends a frame the same model once: another copy would embed every text again. */
@@ -176,6 +202,12 @@ export const RunProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [reload],
   );
 
+  const setMuted = useCallback((runMuted: boolean) => {
+    const { userData, setUserData } = useStore.getState();
+    setUserData({ runMuted });
+    void window.menuAPI.saveUserData({ ...userData, runMuted });
+  }, []);
+
   const stepBack = useCallback(() => {
     const target = past[past.length - 1];
     if (!target) return;
@@ -199,6 +231,8 @@ export const RunProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           send({ type: "focus", allowed: focusAllowed() });
           sentMeaningRef.current = null;
           if (latest.current.meaningModel) sendMeaning(latest.current.meaningModel);
+          send({ type: "sounds", sounds: latest.current.soundData });
+          send({ type: "mute", muted: latest.current.muted });
           const begin = () => {
             const { state: current, runStory: playing } = latest.current;
             const start = startRef.current;
@@ -227,6 +261,9 @@ export const RunProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         case "restart":
           restart();
           break;
+        case "muted":
+          setMuted(report.muted);
+          break;
         case "key": {
           if (!hasFocus(frameRef.current)) break;
           const { editable, ...chord } = report.key;
@@ -237,7 +274,7 @@ export const RunProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [send, sendMeaning, restart]);
+  }, [send, sendMeaning, restart, setMuted]);
 
   useEffect(() => {
     const onFocus = () => send({ type: "focus", allowed: focusAllowed() });
@@ -266,6 +303,8 @@ export const RunProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (meaningModel) sendMeaning(meaningModel);
   }, [meaningModel, sendMeaning]);
   useEffect(() => send({ type: "style", ...style }), [style, send]);
+  useEffect(() => send({ type: "sounds", sounds: soundData }), [soundData, send]);
+  useEffect(() => send({ type: "mute", muted }), [muted, send]);
 
   const handledRequest = useRef(runRequest);
   useEffect(() => {
@@ -303,6 +342,9 @@ export const RunProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       restart,
       stepBack,
       jumpTo,
+      hasSounds,
+      muted,
+      setMuted,
     }),
     [
       state,
@@ -321,6 +363,9 @@ export const RunProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       restart,
       stepBack,
       jumpTo,
+      hasSounds,
+      muted,
+      setMuted,
     ],
   );
 

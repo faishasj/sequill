@@ -43,6 +43,7 @@ import {
   selectNodeLabels,
   selectPortals,
   selectSelectedNodeIds,
+  selectSounds,
   selectVariables,
   doUpdateNode,
 } from "@features/story-editor/store";
@@ -99,6 +100,7 @@ export const GraphNode: React.FC<NodeProps<Node>> = ({
   const paths = useFlowStore((s) => s.edges as Path[]);
   const portals = useStore(selectPortals);
   const variables = useStore(selectVariables);
+  const sounds = useStore(selectSounds);
   const nodeLabels = useStore(useShallow(selectNodeLabels));
   const selectedNodeIds = useStore(selectSelectedNodeIds);
   const imagePosition = useStore(selectImagePosition);
@@ -148,10 +150,10 @@ export const GraphNode: React.FC<NodeProps<Node>> = ({
     : null;
 
   const actionRows = useMemo(
-    () => getActionRows(data, variables, nodeLabels),
+    () => getActionRows(data, variables, nodeLabels, sounds),
     // Rows are labelled in the editor's language, so a switch rebuilds them.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [data, variables, nodeLabels, translate],
+    [data, variables, nodeLabels, sounds, translate],
   );
   const enterRows = actionRows.filter((row) => row.phase === "enter");
   const exitRows = actionRows.filter((row) => row.phase === "exit");

@@ -1,88 +1,192 @@
 /**
  * @jest-environment jsdom
  */
-import React, { useEffect } from "react";
-import { act, render } from "@testing-library/react";
-import { RunProvider, useRun } from "@features/story-editor/components/preview/run-provider";
-import { Path } from "@models";
+import { act, screen } from "@testing-library/react";
 import { useStore } from "@store";
-import type { FrameCommand } from "../../../lib/story-frame";
 import { readMeaningModel } from "../../fixtures/meaning";
-import { fork, node, path, responseMeans, story, textMeans, textVariable } from "../../fixtures/storyBuilder";
+import { fork, node, path, playMusic, responseMeans, sound, textMeans, textVariable } from "../../fixtures/storyBuilder";
+import { installEditorDom, openStory } from "../../helpers/editor";
+import { renderRun } from "../../helpers/runFrame";
 
-const newFrame = () => {
-  const commands: FrameCommand[] = [];
-  return {
-    commands,
-    types: () => commands.map((c) => c.type).filter((type) => ["meaning", "start", "resume"].includes(type)),
-    window: {
-      postMessage: (command: FrameCommand) => {
-        commands.push(command);
-      },
-    } as unknown as Window,
-  };
-};
+beforeAll(() => installEditorDom());
 
-const Frame: React.FC<{ window: Window }> = ({ window: win }) => {
-  const { attachFrame } = useRun();
-  useEffect(() => attachFrame(win), [attachFrame, win]);
-  return null;
-};
+const bell = sound("bell");
+const rain = sound("rain");
 
-const ready = (source: Window) =>
-  act(async () => {
-    const event = new MessageEvent("message", { data: { type: "ready" } });
-    Object.defineProperty(event, "source", { value: source });
-    window.dispatchEvent(event);
+const open = (story: Parameters<typeof openStory>[0] = {}) =>
+  openStory({
+    nodes: [node("start", "Start", { onEnter: playMusic("bell") }), node("hall", "Hall")],
+    paths: [path("start", "hall")],
+    sounds: [bell],
+    ...story,
   });
 
-let finishReading: (bytes: Uint8Array | null) => void;
+const update = (story: Partial<ReturnType<typeof useStore.getState>["story"]>) =>
+  act(() => useStore.getState().updateStory(story, "change"));
 
-const run = (paths: Path[]) => {
-  const s = story([fork("f"), node("a", "A"), node("b", "B")], paths, { variables: [textVariable("mood", "glad")] });
-  act(() => useStore.getState().loadStory(s));
-  const frame = newFrame();
-  render(
-    <RunProvider>
-      <Frame window={frame.window} />
-    </RunProvider>,
-  );
-  return frame;
-};
+describe("the Run frame", () => {
+  it("may play sound but not reach the editor", () => {
+    open();
+    const { frame } = renderRun();
+    expect(frame()).toHaveAttribute("allow", "autoplay");
+    expect(frame()).toHaveAttribute("sandbox", "allow-scripts");
+  });
 
-beforeEach(() => {
-  Object.assign(window, {
-    menuAPI: {
-      updateUndoLabel: jest.fn(),
-      updateRedoLabel: jest.fn(),
-      readMeaningModel: () => new Promise((resolve) => (finishReading = resolve)),
-    },
+  it("gets the sounds and mute setting before the story starts", () => {
+    open();
+    act(() => useStore.getState().setUserData({ runMuted: true }));
+    const { load, commands } = renderRun();
+    load();
+    expect(commands.map((command) => command.type)).toEqual(["style", "focus", "sounds", "mute", "start"]);
+    expect(commands).toContainEqual({ type: "sounds", sounds: { bell: bell.data } });
+    expect(commands).toContainEqual({ type: "mute", muted: true });
+  });
+
+  it("gets the sounds again only when a file changes", () => {
+    open();
+    const { load, sent } = renderRun();
+    load();
+    update({ sounds: [{ ...bell, name: "chime", volume: 20 }] });
+    expect(sent("sounds")).toHaveLength(1);
+    update({ sounds: [bell, rain] });
+    expect(sent("sounds").pop().sounds).toEqual({ bell: bell.data, rain: rain.data });
+    update({ sounds: [{ ...bell, data: rain.data }] });
+    expect(sent("sounds").pop().sounds).toEqual({ bell: rain.data });
+  });
+
+  it("shows the story's Mute label once the story has sounds", () => {
+    open({ sounds: [], muteLabel: "Hush" });
+    const { load, sent } = renderRun();
+    load();
+    expect(sent("style").pop().page.mute).toBeFalsy();
+    update({ sounds: [bell] });
+    expect(sent("style").pop().page.mute).toBe("Hush");
+  });
+
+  it("starts nothing without a start node", () => {
+    open({ nodes: [], startNodeId: "" });
+    const { load, sent } = renderRun();
+    load();
+    expect(sent("start")).toEqual([]);
+  });
+
+  it("ignores messages from anywhere else", () => {
+    open();
+    const { load, report } = renderRun();
+    load();
+    report({ type: "muted", muted: true }, window);
+    expect(useStore.getState().userData.runMuted).toBe(false);
   });
 });
 
-describe("RunProvider and the meaning model", () => {
-  it("starts anyway when the model can't be read", async () => {
-    const frame = run([path("f", "a", [textMeans("mood", "happy")]), path("f", "b")]);
-    await ready(frame.window);
-    expect(frame.types()).toEqual([]);
-    await act(async () => finishReading(null));
-    expect(frame.types()).toEqual(["start"]);
+describe("muting on the story page", () => {
+  it("is remembered and sent back to the frame", () => {
+    open();
+    const { load, report, sent } = renderRun();
+    load();
+    report({ type: "muted", muted: true });
+    expect(useStore.getState().userData.runMuted).toBe(true);
+    expect(window.menuAPI.saveUserData).toHaveBeenLastCalledWith(expect.objectContaining({ runMuted: true }));
+    expect(sent("mute").pop()).toEqual({ type: "mute", muted: true });
+  });
+});
+
+describe("a run in progress", () => {
+  it("follows an edit without starting again", () => {
+    open();
+    const { load, sent } = renderRun();
+    load();
+    update({ title: "Renamed" });
+    act(() => useStore.getState().updateNode("hall", { data: { ...node("hall", "Great hall").data } }, "edit"));
+    expect(sent("style").pop().title).toBe("Renamed");
+    expect(JSON.stringify(sent("story").pop().story.nodes.hall)).toContain("Great hall");
+    expect(sent("start")).toHaveLength(1);
   });
 
-  it("starts at once when only typed replies match by meaning, then starts others once the model is there", async () => {
-    const replies = run([path("f", "a"), path("a", "b", [responseMeans("go")])]);
-    await ready(replies.window);
-    expect(replies.types()).toEqual(["start"]);
+  it("carries on where it was when its script changes", () => {
+    open();
+    const { frame, load, reply, sent } = renderRun();
+    load();
+    reply("go");
+    const before = frame();
+    update({ script: "sequill.stopMusic();" });
+    expect(frame()).not.toBe(before);
+    expect(frame().srcdoc).toContain("sequill.stopMusic();");
+    load();
+    expect(sent("start")).toHaveLength(1);
+    expect(sent("resume").pop().state.currentNodeId).toBe("hall");
+  });
 
-    const variables = run([path("f", "a", [textMeans("mood", "happy")]), path("f", "b")]);
-    await ready(variables.window);
-    expect(variables.types()).toEqual([]);
+  it("starts again when asked, on the page or in the app, or when its node is deleted", () => {
+    open();
+    const { load, reply, report, sent } = renderRun();
+    load();
+    report({ type: "restart" });
+    load();
+    expect(sent("start")).toHaveLength(2);
+    act(() => useStore.getState().setLayout({ runRequest: useStore.getState().layout.runRequest + 1 }));
+    load();
+    expect(sent("start")).toHaveLength(3);
+    reply("go");
+    act(() => useStore.getState().deleteNode("hall"));
+    load();
+    expect(sent("start")).toHaveLength(4);
+    expect(screen.getByTitle("Run output")).toBeInTheDocument();
+  });
+});
 
+describe("the meaning model", () => {
+  let finishReading: (bytes: Uint8Array | null) => void;
+
+  beforeEach(() => {
+    window.menuAPI.readMeaningModel = () => new Promise((resolve) => (finishReading = resolve));
+  });
+
+  const nodes = [fork("fork"), node("happy", "Happy"), node("else", "Else")];
+  const onVariable = {
+    nodes,
+    paths: [path("fork", "happy", [textMeans("mood", "happy")]), path("fork", "else")],
+    variables: [textVariable("mood", "glad")],
+    startNodeId: "fork",
+  };
+  const run = () => {
+    const view = renderRun();
+    const types = () =>
+      view.commands.map((command) => command.type).filter((type) => type === "meaning" || type === "start");
+    return { ...view, types };
+  };
+
+  it("is waited for when a variable needs it, and the story starts anyway if it can't be read", async () => {
+    open(onVariable);
+    const { load, types } = run();
+    load();
+    expect(types()).toEqual([]);
+    await act(async () => finishReading(null));
+    expect(types()).toEqual(["start"]);
+  });
+
+  it("is sent once to each frame, before a story whose variables need it", async () => {
+    open(onVariable);
+    const { load, report, types } = run();
+    load();
     await act(async () => finishReading(readMeaningModel()));
-    expect(replies.types()).toEqual(["start", "meaning"]);
-    expect(variables.types()).toEqual(["meaning", "start"]);
+    expect(types()).toEqual(["meaning", "start"]);
+    report({ type: "restart" });
+    load();
+    expect(types()).toEqual(["meaning", "start", "meaning", "start"]);
+  });
 
-    await ready(variables.window);
-    expect(variables.types()).toEqual(["meaning", "start", "meaning", "start"]);
+  it("doesn't hold up a story that only matches replies", async () => {
+    open({
+      nodes,
+      paths: [path("fork", "happy"), path("happy", "else", [responseMeans("go")])],
+      startNodeId: "fork",
+      meaningModel: "mdbr-leaf-mt",
+    });
+    const { load, types } = run();
+    load();
+    expect(types()).toEqual(["start"]);
+    await act(async () => finishReading(readMeaningModel()));
+    expect(types()).toEqual(["start", "meaning"]);
   });
 });

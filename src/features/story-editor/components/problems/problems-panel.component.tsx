@@ -11,6 +11,7 @@ import {
   CollapseIcon,
   CountBadge,
   ExpandIcon,
+  MusicIcon,
   NodeKindIcon,
   SeverityIcon,
   StripToggle,
@@ -32,6 +33,7 @@ import {
   selectPortals,
   selectProblemCounts,
   selectProblemGroups,
+  selectSounds,
   selectStartNodeId,
   selectVariables,
 } from "@features/story-editor/store";
@@ -52,6 +54,7 @@ const useSubjectLabel = () => {
   const nodes = useStore(selectNodes);
   const portals = useStore(selectPortals);
   const variables = useStore(selectVariables);
+  const sounds = useStore(selectSounds);
   const startNodeId = useStore(selectStartNodeId);
 
   return useCallback(
@@ -95,9 +98,19 @@ const useSubjectLabel = () => {
             tagColor: "text.secondary",
           };
         }
+        case "sound": {
+          const sound = sounds.find((s) => s.id === subject.soundId);
+          if (!sound) return null;
+          return {
+            icon: <MusicIcon sx={{ fontSize: "12px", color: "tokens.cyan" }} />,
+            label: sound.name,
+            tag: translate("problems.panel.soundTag"),
+            tagColor: "text.secondary",
+          };
+        }
       }
     },
-    [nodes, portals, variables, startNodeId],
+    [nodes, portals, variables, sounds, startNodeId],
   );
 };
 
@@ -124,7 +137,10 @@ const useGoToSubject = () => {
           clearSelectedNode();
           return;
         case "variable":
-          setLayout({ sidebarView: "explorer" });
+          setLayout({ sidebarView: "explorer", explorerFocus: "variables" });
+          return;
+        case "sound":
+          setLayout({ sidebarView: "explorer", explorerFocus: "sounds" });
           return;
         case "story":
           setActivePortalId(null);

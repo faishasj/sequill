@@ -11,6 +11,7 @@ import {
   useRowMenu,
 } from "@ui";
 import {
+  getExplorerPanes,
   getNodeLabel,
   getRangeSelection,
   getStoryTags,
@@ -26,9 +27,11 @@ import {
 import {
   selectActivePortalId,
   selectExplorerGroups,
+  selectLoadCount,
   selectPortals,
   selectSelectedCommentIds,
   selectSelectedNodeIds,
+  selectSounds,
 } from "@features/story-editor/store/selectors";
 import {
   doRenameTag,
@@ -44,13 +47,24 @@ import {
   CommentRow,
   EmptyRow,
   NodeRow,
+  SECTION_HEADER_HEIGHT,
   SectionHeader,
 } from "./explorer-rows.component";
 import { PortalEntry, PortalsSection } from "./portals-section.component";
 import { RenameTagDialog } from "./rename-tag-dialog.component";
+import { SoundsSection } from "./sounds-section.component";
 import { VariablesSection } from "./variables-section.component";
 
 const MIN_PANE = 80;
+
+const getPaneSx = (open: boolean, fraction: number) => ({
+  flex: open ? `0 1 ${fraction * 100}%` : "0 0 auto",
+  minHeight: 0,
+  display: "flex",
+  flexDirection: "column",
+  borderTop: open ? 0 : "1px solid",
+  borderColor: "divider",
+});
 
 const IS_MAC = isMacPlatform(navigator.platform);
 
@@ -77,14 +91,17 @@ const scrollToTop = (list: HTMLElement, id: string): boolean => {
   return true;
 };
 
-export const Explorer: React.FC = () => {
+export const Explorer: React.FC = () => <StoryExplorer key={useStore(selectLoadCount)} />;
+
+const StoryExplorer: React.FC = () => {
   const { t } = useTranslation();
   const groups = useStore(selectExplorerGroups);
   const portals = useStore(selectPortals);
   const selectedNodeIds = useStore(selectSelectedNodeIds);
   const selectedCommentIds = useStore(selectSelectedCommentIds);
   const activePortalId = useStore(selectActivePortalId);
-  const { variablesFraction } = useStore(selectLayout);
+  const hasSounds = useStore(selectSounds).length > 0;
+  const { variablesFraction, soundsFraction, explorerFocus } = useStore(selectLayout);
   const setLayout = useStore(selectSetLayout);
   const setSelection = useStore(doSetSelection);
   const toggleNodeSelection = useStore(doToggleNodeSelection);
@@ -111,7 +128,9 @@ export const Explorer: React.FC = () => {
   const [filter, setFilter] = useState("");
   const [tagMenu, setTagMenu] = useState<HTMLElement | null>(null);
   const [renamingTag, setRenamingTag] = useState<string | null>(null);
-  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set(["builtIn"]));
+  const [collapsed, setCollapsed] = useState<Set<string>>(
+    () => new Set(hasSounds ? ["builtIn"] : ["builtIn", "sounds"]),
+  );
   const [bodyHeight, setBodyHeight] = useState(0);
 
   const isOpen = useCallback((key: string) => !collapsed.has(key), [collapsed]);
@@ -131,12 +150,39 @@ export const Explorer: React.FC = () => {
       return next;
     });
   }, []);
-  const resizeVariables = useCallback(
-    (height: number) => {
-      if (bodyHeight > 0) setLayout({ variablesFraction: height / bodyHeight });
-    },
-    [bodyHeight, setLayout],
-  );
+  useEffect(() => {
+    if (hasSounds) open("sounds");
+  }, [hasSounds, open]);
+  useEffect(() => {
+    if (!explorerFocus) return;
+    open(explorerFocus);
+    setLayout({ explorerFocus: null });
+  }, [explorerFocus, open, setLayout]);
+  const variablesOpen = isOpen("variables");
+  const soundsOpen = isOpen("sounds");
+  const panes = getExplorerPanes({
+    bodyHeight,
+    minPane: MIN_PANE,
+    headerHeight: SECTION_HEADER_HEIGHT,
+    variables: variablesOpen ? variablesFraction : null,
+    sounds: soundsOpen ? soundsFraction : null,
+  });
+  const resizeVariables = (height: number) => {
+    if (bodyHeight <= 0) return;
+    setLayout({
+      variablesFraction: height / bodyHeight,
+      ...(soundsOpen && { soundsFraction: panes.sounds.height / bodyHeight }),
+    });
+  };
+  const resizeSounds = (height: number) => {
+    if (bodyHeight <= 0) return;
+    setLayout({
+      soundsFraction: height / bodyHeight,
+      ...(variablesOpen && {
+        variablesFraction: (panes.variables.height + panes.sounds.height - height) / bodyHeight,
+      }),
+    });
+  };
 
   const parsed = useMemo(() => parseExplorerFilter(filter), [filter]);
   const filtering = isExplorerFilterActive(parsed);
@@ -341,7 +387,6 @@ export const Explorer: React.FC = () => {
     return () => observer.disconnect();
   }, []);
 
-  const variablesOpen = isOpen("variables");
   const mainOpen = isOpen("main");
 
   return (
@@ -486,26 +531,33 @@ export const Explorer: React.FC = () => {
           <ResizeHandle
             orientation="horizontal"
             label={t("explorer.resizeVariables")}
-            size={variablesFraction * bodyHeight}
+            size={panes.variables.height}
             onResize={resizeVariables}
             min={MIN_PANE}
-            max={Math.max(MIN_PANE, bodyHeight - MIN_PANE)}
+            max={panes.variables.max}
             invert
           />
         )}
         <Box
           component="section"
           aria-label={t("explorer.variables")}
-          sx={{
-            flex: variablesOpen ? `0 0 ${variablesFraction * 100}%` : "0 0 auto",
-            minHeight: 0,
-            display: "flex",
-            flexDirection: "column",
-            borderTop: variablesOpen ? 0 : "1px solid",
-            borderColor: "divider",
-          }}
+          sx={getPaneSx(variablesOpen, variablesFraction)}
         >
           <VariablesSection isOpen={isOpen} toggle={toggle} open={open} />
+        </Box>
+        {soundsOpen && (
+          <ResizeHandle
+            orientation="horizontal"
+            label={t("sounds.resize")}
+            size={panes.sounds.height}
+            onResize={resizeSounds}
+            min={MIN_PANE}
+            max={panes.sounds.max}
+            invert
+          />
+        )}
+        <Box component="section" aria-label={t("sounds.sounds")} sx={getPaneSx(soundsOpen, soundsFraction)}>
+          <SoundsSection isOpen={isOpen} toggle={toggle} open={open} />
         </Box>
       </Box>
       {menu}

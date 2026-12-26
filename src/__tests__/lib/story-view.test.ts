@@ -2,7 +2,7 @@
  * @jest-environment jsdom
  */
 import { COMPARATOR, PATH_TYPE } from "@models";
-import { buildRunStory, engine, OutputEntry, RunNode, RunState, RunStory } from "../../lib/engine";
+import { buildRunStory, engine, MusicChange, OutputEntry, RunNode, RunState, RunStory } from "../../lib/engine";
 import { createPlayer, createStoryView, getStoryBodyHtml, StateCause, StoryView, StoryViewEvents } from "../../lib/story-view";
 import { visibleText } from "../fixtures/playExport";
 import { node, numberVariable, path, responseMeans, story as storyOf } from "../fixtures/storyBuilder";
@@ -40,6 +40,7 @@ const story = (...nodes: RunNode[]): RunStory => ({
   bounds: {},
   replaceNode: false,
   typewriter: false,
+  typewriterSpeed: 190,
   display: {
     list: { separator: ", ", lastSeparator: ", ", empty: "" },
     number: { thousands: "", decimalMark: "." },
@@ -47,6 +48,7 @@ const story = (...nodes: RunNode[]): RunStory => ({
   },
   meaningThreshold: 25,
   errorMessages: [],
+  sounds: [],
 });
 
 /** Mounts a view on a fresh page whose reader prefers reduced motion when `reduceMotion` is set. */
@@ -540,6 +542,14 @@ describe("createStoryView typewriter", () => {
     expect(onSkip).toHaveBeenCalledTimes(2);
   });
 
+  it("doesn't ask to skip when the sound button is clicked or pressed", () => {
+    const { onSkip } = mount();
+    document.getElementById("restart").insertAdjacentHTML("beforebegin", `<button id="sound"><svg></svg></button>`);
+    document.querySelector("#sound svg").dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    document.getElementById("sound").dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true }));
+    expect(onSkip).not.toHaveBeenCalled();
+  });
+
   it("stops asking to skip once destroyed", () => {
     const { view, onSkip } = mount();
     view.destroy();
@@ -799,14 +809,17 @@ describe("createPlayer", () => {
     const causes: StateCause[] = [];
     const errors: string[] = [];
     const onRestart = jest.fn();
+    const plays: string[] = [];
     const player = createPlayer(
       engine,
       view,
       (_s, cause) => causes.push(cause),
       (m) => errors.push(m),
       onRestart,
+      undefined,
+      (id) => plays.push(id),
     );
-    return { player, causes, errors, output, onRestart };
+    return { player, causes, errors, output, onRestart, plays };
   };
   const hp = (state: RunState) => state.variables[Object.keys(state.variables).find((k) => k.endsWith("hp"))].value;
 
@@ -923,6 +936,65 @@ describe("createPlayer", () => {
     expect(causes).toEqual(["start", "reply"]);
   });
 
+  const playRain: MusicChange = { action: "PLAY_MUSIC", sound: "rain" };
+
+  it("changes the music without moving on, and not when the same one plays", () => {
+    const { player, causes } = setup({ render: () => player.changeMusic(playRain) });
+    player.start(runStory);
+    expect(player.state()).toMatchObject({ currentNodeId: "a", music: [{ id: "rain" }] });
+    player.changeMusic(playRain);
+    expect(causes).toEqual(["start", "script"]);
+    player.submit("go");
+    expect(player.state()).toMatchObject({ currentNodeId: "b", music: [{ id: "rain" }] });
+  });
+
+  it("plays a sound a render asked for once its state is reported", () => {
+    const { player, causes, plays } = setup({
+      render: () => {
+        player.play("door");
+        expect(plays).toEqual([]);
+      },
+    });
+    player.start(runStory);
+    expect(plays).toEqual(["door"]);
+    expect(causes).toEqual(["start"]);
+  });
+
+  it("leaves the music and sounds alone while handlers run for a resumed state", () => {
+    const { player, plays } = setup({
+      render: ({ nodeId }) => {
+        player.play("ding");
+        player.changeMusic(nodeId === "a" ? playRain : { action: "STOP_MUSIC" });
+        if (hp(player.state()) !== 7) player.set(runStory.variableNames.hp.id, 7, "hp");
+      },
+    });
+    player.start(runStory);
+    const saved = { ...player.state(), music: [{ id: "calm" }], variables: runStory.variables };
+    plays.length = 0;
+    player.resume(runStory, saved);
+    expect(plays).toEqual([]);
+    expect(player.state().music).toEqual([{ id: "calm" }]);
+    expect(hp(player.state())).toBe(7);
+    player.play("door");
+    expect(plays).toEqual(["door"]);
+  });
+
+  it("plays what handlers ask for when one replies to a resumed state", () => {
+    let replies = false;
+    const { player, plays } = setup({
+      render: ({ nodeId }) => {
+        if (replies && nodeId === "a") player.reply("go");
+        player.play(nodeId);
+      },
+    });
+    player.start(runStory);
+    const saved = player.state();
+    plays.length = 0;
+    replies = true;
+    player.resume(runStory, saved);
+    expect(plays).toEqual(["b"]);
+  });
+
   it("asks to restart once a render in progress finishes", () => {
     let once = true;
     const ctx = setup({
@@ -1021,6 +1093,31 @@ describe("createPlayer typewriter", () => {
     jest.advanceTimersByTime(16);
     expect(shown()).toEqual(["Hel"]);
     jest.advanceTimersByTime(16);
+    expect(shown()).toEqual(["Hello"]);
+  });
+
+  it.each([
+    [10, 100, ["H", "He", "Hel"]],
+    [60, 17, ["H", "He", "Hel"]],
+    [125, 16, ["He", "Hell", "Hello"]],
+    [100, 16, ["H", "Hel", "Hell"]],
+  ])("types %i characters a second", (typewriterSpeed, tick, steps) => {
+    const { player, shown } = setup();
+    player.start({ ...typed, typewriterSpeed });
+    steps.forEach((step) => {
+      jest.advanceTimersByTime(tick - 1);
+      expect(shown()).not.toEqual([step]);
+      jest.advanceTimersByTime(1);
+      expect(shown()).toEqual([step]);
+    });
+  });
+
+  it("types the rest at a speed changed part way", () => {
+    const { player, shown } = setup();
+    player.start({ ...typed, typewriterSpeed: 10 });
+    jest.advanceTimersByTime(100);
+    player.setStory({ ...typed, typewriterSpeed: 250 });
+    jest.advanceTimersByTime(100);
     expect(shown()).toEqual(["Hello"]);
   });
 

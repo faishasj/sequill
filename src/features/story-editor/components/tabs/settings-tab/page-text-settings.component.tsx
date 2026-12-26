@@ -14,7 +14,7 @@ import {
   parseErrorMessages,
 } from "@utils";
 import { DEFAULT_ERROR_MESSAGES } from "../../../../../lib/engine";
-import { DEFAULT_RESTART_LABEL } from "../../../../../lib/story-view";
+import { DEFAULT_MUTE_LABEL, DEFAULT_RESTART_LABEL } from "../../../../../lib/story-view";
 import { inputSx } from "../inspector-card/inspector-card.component";
 
 const filterLanguages = createFilterOptions<LanguageOption>({
@@ -119,6 +119,22 @@ export const PageTextSettings: React.FC<{ languageId: string }> = ({ languageId 
           sx={inputSx}
         />
       </LabelledField>
+      {!!story.sounds?.length && (
+        <LabelledField label={t("storySettings.muteButton")} htmlFor="story-mute-label">
+          <TextField
+            id="story-mute-label"
+            size="small"
+            fullWidth
+            value={story.muteLabel ?? ""}
+            placeholder={DEFAULT_MUTE_LABEL}
+            inputProps={{ dir: "auto" }}
+            onChange={(e) =>
+              updateStory({ muteLabel: e.target.value.trim() ? e.target.value : undefined }, t("undo.setMuteLabel"))
+            }
+            sx={inputSx}
+          />
+        </LabelledField>
+      )}
       <LabelledField label={t("storySettings.errorMessages")} htmlFor="story-error-messages">
         <TextField
           id="story-error-messages"

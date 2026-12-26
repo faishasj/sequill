@@ -1,4 +1,4 @@
-/** Models that match replies by meaning. Shared by the renderer and the main process (no renderer-only imports). */
+/** Models that match text by meaning. Shared by the renderer and the main process (no renderer-only imports). */
 
 /** Bundled model file, export licence notice and default similarity threshold (percent). */
 export interface MeaningModelInfo {

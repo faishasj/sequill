@@ -13,7 +13,7 @@
   "conditionDeletedVisitsNode": "{where} condition counts visits to a deleted node",
   "conditionDeletedNode": "{where} condition names a deleted node",
   "conditionInvalidExpression": "{where} condition has an invalid expression “{value}”",
-  "conditionMeaningNeverHolds": "{where} condition can never be met: only typed replies on Text nodes can match by meaning",
+  "conditionMeaningNeverHolds": "{where} condition can never be met: only text can match by meaning",
   "conditionNoPhrase": "{where} condition has no phrase",
   "actionNoVariable": "{where} action has no variable",
   "actionDeletedVariable": "{where} action uses a deleted variable",

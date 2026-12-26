@@ -19,6 +19,7 @@ import {
   responseIs,
   responseMeans,
   story,
+  textMeans,
   textVariable,
 } from "../fixtures/storyBuilder";
 import { readMeaningModel } from "../fixtures/meaning";
@@ -243,6 +244,18 @@ describe("an exported story", () => {
     withoutModel.type("head north");
     withoutModel.type("open the door");
     expect(withoutModel.output().slice(-1)).toEqual(["node: Door."]);
+  });
+
+  it("matches a variable by meaning from the first node, with either model", () => {
+    const s = (meaningModel?: string) =>
+      story(
+        [fork("f"), node("n", "North."), node("d", "Door.")],
+        [path("f", "n", [textMeans("plan", "go north")]), path("f", "d", [textMeans("plan", "open the door")])],
+        { variables: [textVariable("plan", "unlock the door")], meaningModel },
+      );
+    const model = (file?: string) => Buffer.from(readMeaningModel(file)).toString("base64");
+    expect(playExport(s(), { meaningModel: model() }).output()).toEqual(["node: Door."]);
+    expect(playExport(s("mdbr-leaf-mt"), { meaningModel: model("mdbr-leaf-mt.bin") }).output()).toEqual(["node: Door."]);
   });
 
   it("matches replies with a transformer model, once it has embedded them", () => {

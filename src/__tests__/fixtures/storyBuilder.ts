@@ -102,6 +102,12 @@ export const responseMeans = (value: string): Condition => ({
   value,
 });
 
+export const textMeans = (variable: string, value: string): Condition => ({
+  variable,
+  comparator: COMPARATOR.MEANS,
+  value,
+});
+
 export const textVariable = (name: string, initialValue = ""): Variable => ({
   id: name,
   name,

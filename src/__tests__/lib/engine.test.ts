@@ -22,6 +22,7 @@ import {
   responseMeans,
   set,
   story,
+  textMeans,
   textVariable,
 } from "../fixtures/storyBuilder";
 import { log, playWith, seededEngine, settle } from "../fixtures/run";
@@ -1331,13 +1332,145 @@ describe("means conditions", () => {
     expect(errors).toEqual(["model broke"]);
   });
 
-  it("is false outside matching a reply", () => {
+  it("matches the last reply on a fork, at the story's threshold rather than the Text node's", () => {
     const s = story(
-      [node("a", "A"), fork("f"), node("b", "B"), node("c", "C")],
-      [path("a", "f"), path("f", "b", [responseMeans("hello")]), path("f", "c")],
+      [node("a", "A", { pathOptions: { meaningThreshold: 90 } }), fork("f"), node("b", "B"), node("c", "C")],
+      [path("a", "f"), path("f", "b", [responseMeans("greet them")]), path("f", "c")],
+      { meaningThreshold: 50 },
     );
-    const { engine: eng } = scoredEngine({ hello: { hello: 1 } });
-    expect(playWith(eng, s, "hello").state.currentNodeId).toBe("c");
+    const { engine: eng } = scoredEngine({ hello: { "greet them": 0.5 }, bye: { "greet them": 0.49 } });
+    expect(playWith(eng, s, "hello").state.currentNodeId).toBe("b");
+    expect(playWith(eng, s, "bye").state.currentNodeId).toBe("c");
+  });
+
+  it("never holds on a Choice node's response, which is the choice's ID", () => {
+    const s = story(
+      [
+        node("a", "A", { pathType: PATH_TYPE.BUTTON, pathOptions: { buttons: [{ id: "n", label: "North" }] } }),
+        node("b", "B"),
+        node("c", "C"),
+      ],
+      [path("a", "b", [responseMeans("go north")]), path("a", "c")],
+    );
+    const { engine: eng, calls } = scoredEngine({ n: { "go north": 1 } });
+    expect(playWith(eng, s, "n").state.currentNodeId).toBe("c");
+    expect(calls).toEqual([]);
+  });
+
+  describe("on a variable", () => {
+    const moods = { glad: { happy: 0.5, relieved: 0.8 }, meh: { happy: 0.1, relieved: 0.2 } };
+    const forked = (mood: string, extra: Partial<Story> = {}) =>
+      story(
+        [fork("f"), node("happy", "Happy"), node("relieved", "Relieved"), node("else", "Else")],
+        [
+          path("f", "happy", [textMeans("mood", "happy")]),
+          path("f", "relieved", [textMeans("mood", "relieved")]),
+          path("f", "else"),
+        ],
+        { variables: [textVariable("mood", mood)], ...extra },
+      );
+
+    it("follows the path whose phrase is closest, or the next that holds when none reaches the threshold", () => {
+      const { engine: eng, calls } = scoredEngine(moods);
+      expect(playWith(eng, forked("glad")).state.currentNodeId).toBe("relieved");
+      expect(playWith(eng, forked("meh")).state.currentNodeId).toBe("else");
+      expect(playWith(eng, forked("glad", { meaningThreshold: 81 })).state.currentNodeId).toBe("else");
+      expect(calls[0]).toEqual(["glad", ["happy", "relieved"]]);
+    });
+
+    it("scores nothing until a means condition is reached, then its phrases once", () => {
+      const s = forked("glad");
+      const { engine: eng, calls } = scoredEngine(moods);
+      const early = { ...s, paths: [path("f", "else"), ...s.paths] };
+      const blocked = {
+        ...s,
+        paths: [
+          path("f", "happy", [
+            { variable: "mood", comparator: COMPARATOR.EQUAL_TO, value: "x" },
+            textMeans("mood", "happy"),
+          ]),
+          path("f", "else"),
+        ],
+      };
+      playWith(eng, early);
+      playWith(eng, blocked);
+      expect(calls).toEqual([]);
+      playWith(eng, s);
+      expect(calls).toHaveLength(1);
+    });
+
+    it("never matches blank text", () => {
+      const { engine: eng, calls } = scoredEngine({ "": { happy: 1, relieved: 1 } });
+      expect(playWith(eng, forked("  ")).state.currentNodeId).toBe("else");
+      expect(calls).toEqual([]);
+    });
+
+    it("matches like = without a model", () => {
+      expect(play(forked("relieved")).state.currentNodeId).toBe("relieved");
+      expect(play(forked("Relieved")).state.currentNodeId).toBe("else");
+    });
+
+    it("competes only with phrases for the same variable or map entry", () => {
+      const s = story(
+        [node("a", "A"), node("b", "B"), node("c", "C")],
+        [
+          path("a", "b", [responseMeans("go north"), textMeans("mood", "happy"), { ...textMeans("notes", "danger"), key: "{{door}}" }]),
+          path("a", "c", [responseMeans("go south"), textMeans("mood", "sad"), { ...textMeans("notes", "safety"), key: "yard" }]),
+        ],
+        {
+          variables: [
+            textVariable("mood", "glad"),
+            textVariable("door", "cellar"),
+            mapVariable("notes", VARIABLE_TYPE.TEXT, { cellar: "keep out", yard: "all clear" }),
+          ],
+        },
+      );
+      const { engine: eng, calls } = scoredEngine({
+        "head north": { "go north": 0.7 },
+        glad: { happy: 0.7 },
+        "keep out": { danger: 0.7 },
+      });
+      expect(playWith(eng, s, "head north").state.currentNodeId).toBe("b");
+      expect(calls).toEqual([
+        ["head north", ["go north", "go south"]],
+        ["glad", ["happy", "sad"]],
+        ["keep out", ["danger"]],
+      ]);
+    });
+
+    it("shows the closest branch of a conditional", () => {
+      const s = story(
+        [
+          blocksNode("a", [
+            conditional(
+              branch([textMeans("mood", "happy")], paragraph("You smile.")),
+              branch([textMeans("mood", "relieved")], paragraph("You breathe out.")),
+            ),
+          ]),
+        ],
+        [],
+        { variables: [textVariable("mood", "glad")] },
+      );
+      expect(log(playWith(scoredEngine(moods).engine, s).state)[0]).toContain("You breathe out.");
+    });
+
+    it("tests each group of actions on its own", () => {
+      const group = (phrase: string) => ({
+        actions: [{ variable: "hp", action: ACTION.ADD, value: 1 }],
+        conditions: [textMeans("mood", phrase)],
+      });
+      const s = story([node("a", "A", { onEnter: [group("happy"), group("relieved"), group("angry")] })], [], {
+        variables: [textVariable("mood", "glad"), numberVariable("hp")],
+      });
+      expect(vars(playWith(scoredEngine(moods).engine, s).state, "hp")).toBe(2);
+    });
+
+    it("is false on a variable that isn't text", () => {
+      const s = { ...forked("glad"), variables: [numberVariable("mood", 1)] };
+      const { engine: eng, calls } = scoredEngine({ 1: { happy: 1 } });
+      expect(playWith(eng, s).state.currentNodeId).toBe("else");
+      expect(calls).toEqual([]);
+    });
   });
 
   it("matches sample replies with the shipped model", () => {

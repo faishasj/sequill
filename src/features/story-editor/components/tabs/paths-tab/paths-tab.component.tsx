@@ -302,7 +302,6 @@ export const PathsTab = () => {
                           variableList={variableList}
                           buttons={pathType === PATH_TYPE.TEXT ? undefined : choices}
                           links={pathType === PATH_TYPE.TEXT ? links : undefined}
-                          meaning={matchesReplies}
                           chance={chances?.[index]}
                           dragHandleProps={draggable.dragHandleProps}
                           isDragging={snapshot.isDragging}
@@ -406,7 +405,6 @@ const PathCard: React.FC<{
   variableList: Variable[];
   buttons?: NodeButton[];
   links?: NodeButton[];
-  meaning?: boolean;
   /** On a random fork: the path's percentage when every path matches; shows the Weight row. */
   chance?: number;
   dragHandleProps?: DraggableProvidedDragHandleProps | null;
@@ -422,7 +420,6 @@ const PathCard: React.FC<{
   variableList,
   buttons,
   links,
-  meaning,
   chance,
   dragHandleProps,
   isDragging,
@@ -582,7 +579,6 @@ const PathCard: React.FC<{
             variableList={variableList}
             buttons={buttons}
             links={links}
-            meaning={meaning}
             onUpdate={updateCondition}
             onDelete={deleteCondition}
           />

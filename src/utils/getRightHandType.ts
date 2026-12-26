@@ -6,7 +6,6 @@ export const getComparatorRightHandType = (
   comparator: COMPARATOR,
   valueType?: MapValueType,
 ): VARIABLE_TYPE | null => {
-  if (comparator === COMPARATOR.MEANS) return leftHandType === VARIABLE_TYPE.TEXT ? VARIABLE_TYPE.TEXT : null;
   if (!leftHandType || !comparator || !getComparators(leftHandType, valueType).includes(comparator)) {
     return null;
   }

@@ -1,6 +1,7 @@
 import {
   PROSE_MAGIC_VARIABLES,
   ActionGroup,
+  COMPARATOR,
   Condition,
   CustomElement,
   CustomText,
@@ -68,7 +69,7 @@ export interface RunStory {
   typewriter: boolean;
   /** How values read in prose and link labels: the story's list, number and map formats with their defaults filled in. */
   display: RuntimeDisplay;
-  /** How similar in meaning, in percent, a reply must be to a `means` phrase (the story's, else its model's), unless a Text node's `pathOptions` says. */
+  /** How similar in meaning, in percent, text must be to a `means` phrase (the story's, else its model's), unless a Text node's `pathOptions` says for its replies. */
   meaningThreshold: number;
   errorMessages: string[];
 }
@@ -108,11 +109,16 @@ export const buildRunStory = (story: Story): RunStory => {
     ...(item.key !== undefined && { key: toVariableIds(item.key) }),
     ...(item.to !== undefined && { to: idsIn(item.to) }),
   });
+  const meaningThreshold = story.meaningThreshold ?? getMeaningModelInfo(story.meaningModel).threshold;
+  const toRunCondition = (condition: Condition): Condition & { threshold?: number } => ({
+    ...withVariableIds(condition),
+    ...(condition.comparator === COMPARATOR.MEANS && { threshold: meaningThreshold }),
+  });
   const actionGroupIds = (groups?: ActionGroup[]) =>
     groups?.map((g) => ({
       ...g,
       actions: g.actions.map(withVariableIds),
-      conditions: g.conditions?.map(withVariableIds),
+      conditions: g.conditions?.map(toRunCondition),
     }));
   /** Adjacent blocks join into one HTML run; a conditional becomes its branches. */
   const toContent = (blocks: (CustomElement | CustomText)[]): RuntimeContent =>
@@ -120,7 +126,7 @@ export const buildRunStory = (story: Story): RunStory => {
       if (isConditional(block)) {
         content.push({
           branches: block.children.filter(isBranch).map((b) => ({
-            requires: (b.conditions ?? []).map(withVariableIds),
+            requires: (b.conditions ?? []).map(toRunCondition),
             content: toContent(b.children),
           })),
           ...(block.random && { random: true }),
@@ -165,7 +171,7 @@ export const buildRunStory = (story: Story): RunStory => {
               .filter((p) => p.source === node.id)
               .map((p) => ({
                 to: p.target,
-                requires: (p.data?.conditions ?? []).map(withVariableIds),
+                requires: (p.data?.conditions ?? []).map(toRunCondition),
                 ...(data.isForkNode && data.random && p.data?.weight !== undefined && { weight: p.data.weight }),
               })),
     };
@@ -196,7 +202,7 @@ export const buildRunStory = (story: Story): RunStory => {
     replaceNode: story.replaceNode ?? false,
     typewriter: story.typewriter === true,
     display: getRunDisplay(story),
-    meaningThreshold: story.meaningThreshold ?? getMeaningModelInfo(story.meaningModel).threshold,
+    meaningThreshold,
     errorMessages: story.errorMessages?.length ? story.errorMessages : DEFAULT_ERROR_MESSAGES,
   };
 };
@@ -279,41 +285,21 @@ export const createEngine = (rt: ReturnType<typeof createRuntimeScope>) => {
 
   /** The distinct phrases of `node`'s `means` conditions on `response`, filled in, in path order. */
   const nodePhrases = (node: RunNode, s: RunState): string[] => {
-    const phrases: string[] = [];
+    const means: Condition[] = [];
     node.transitions.forEach((t) =>
       t.requires.forEach((c) => {
-        if (c.variable === "response" && c.comparator === "MEANS" && !c.choice && typeof c.value === "string") {
-          const phrase = rt.getContent(c.value, s.variables).replace(/\s+/g, " ").trim();
-          if (phrase && phrases.indexOf(phrase) < 0) phrases.push(phrase);
-        }
+        if (c.variable === "response" && c.comparator === "MEANS" && !c.choice) means.push(c);
       }),
     );
-    return phrases;
+    return rt.getPhrases(means, s.variables);
   };
 
-  /**
-   * Closest filled-in `means` phrase above the node or story threshold; without a model, the first
-   * exact match after reply normalisation.
-   */
+  /** The `means` phrase a typed reply matches, by the node's threshold or else the story's. */
   const closestPhrase = (story: RunStory, node: RunNode, s: RunState, typed: string): string | null => {
-    const phrases = nodePhrases(node, s);
-    if (!phrases.length) return null;
-    const scores = rt.similarity(typed, phrases);
-    if (!scores) {
-      const reply = transformResponse(typed, node.pathOptions);
-      for (let i = 0; i < phrases.length; i++) {
-        if (transformResponse(phrases[i], node.pathOptions) === reply) return phrases[i];
-      }
-      return null;
-    }
     const options = node.pathOptions;
     const threshold =
       options && typeof options.meaningThreshold === "number" ? options.meaningThreshold : story.meaningThreshold;
-    let best = -1;
-    for (let i = 0; i < phrases.length; i++) {
-      if (scores[i] * 100 >= threshold && (best < 0 || scores[i] > scores[best])) best = i;
-    }
-    return best < 0 ? null : phrases[best];
+    return rt.closestPhrase(typed, nodePhrases(node, s), threshold, (text) => transformResponse(text, options));
   };
 
   /**
@@ -324,7 +310,7 @@ export const createEngine = (rt: ReturnType<typeof createRuntimeScope>) => {
   const replyConditions = (
     conditions: Condition[],
     s: RunState,
-    reply: "text" | "link",
+    reply: "text" | "link" | "button",
     pathOptions?: PathOptions,
     phrase?: string | null,
   ): RuntimeCondition[] => {
@@ -332,11 +318,11 @@ export const createEngine = (rt: ReturnType<typeof createRuntimeScope>) => {
     return conditions.map((c) => {
       if (c.variable !== "response") return c;
       const never = { connective: c.connective, holds: false };
+      if (reply === "button") return c.comparator === "MEANS" ? never : c;
       if (reply === "link") return c.choice ? c : never;
       if (c.choice) return never;
       if (c.comparator === "MEANS") {
-        const own = typeof c.value === "string" ? rt.getContent(c.value, s.variables).replace(/\s+/g, " ").trim() : "";
-        return { connective: c.connective, holds: !!phrase && own === phrase };
+        return { connective: c.connective, holds: !!phrase && rt.getPhrase(c, s.variables) === phrase };
       }
       return transform && typeof c.value === "string"
         ? Object.assign({}, c, { value: transformResponse(rt.getContent(c.value, s.variables), pathOptions) })
@@ -349,10 +335,11 @@ export const createEngine = (rt: ReturnType<typeof createRuntimeScope>) => {
     story: RunStory,
     node: RunNode,
     s: RunState,
-    reply?: "text" | "link",
+    reply?: "text" | "link" | "button",
     typed?: string,
   ): RunNode | undefined => {
     const phrase = reply === "text" ? closestPhrase(story, node, s, typed || "") : null;
+    const isMeant = rt.createMeaningTest(node.transitions.map((t) => t.requires), s.variables);
     const matching: { to: string; weight: number }[] = [];
     let total = 0;
     for (let i = 0; i < node.transitions.length; i++) {
@@ -360,7 +347,7 @@ export const createEngine = (rt: ReturnType<typeof createRuntimeScope>) => {
       const requires = reply
         ? replyConditions(transition.requires, s, reply, node.pathOptions, phrase)
         : transition.requires;
-      if (!rt.meets(requires, s.variables)) continue;
+      if (!rt.meets(requires, s.variables, isMeant)) continue;
       if (!node.random) return story.nodes[transition.to];
       const weight = transition.weight || 1;
       matching.push({ to: transition.to, weight });
@@ -502,7 +489,7 @@ export const createEngine = (rt: ReturnType<typeof createRuntimeScope>) => {
     const isTyped = state.inputMode === "text" && !link;
 
     s.variables["response"].value = isTyped ? transformResponse(typed, node.pathOptions) : typed;
-    const next = findNext(story, node, s, state.inputMode === "text" ? (link ? "link" : "text") : undefined, typed);
+    const next = findNext(story, node, s, state.inputMode === "button" ? "button" : link ? "link" : "text", typed);
     s.variables["response"].value = typed;
 
     if (!next) {

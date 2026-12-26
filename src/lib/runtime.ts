@@ -18,6 +18,8 @@ export type RuntimeCondition = {
   function?: string;
   /** A Text node's condition on `response` selecting a link: only a click on that link holds it. */
   choice?: boolean;
+  /** `MEANS` only: how similar in meaning, in percent, the text must be to the phrase. */
+  threshold?: number;
   /** Set by the engine while it matches a reply: the condition holds or not without being evaluated. */
   holds?: boolean;
   connective?: string;
@@ -55,7 +57,7 @@ export type RuntimeHost = {
   random?: () => number;
   call?: (name: string, args: any[], variables: RuntimeVariableMap) => any;
   onError?: (message: string) => void;
-  similarity?: (reply: string, phrases: string[]) => number[] | null;
+  similarity?: (text: string, phrases: string[]) => number[] | null;
 };
 
 /** HTML runs with variable placeholders and first-match (or random) conditional branches. */
@@ -417,11 +419,84 @@ export const createRuntimeScope = (host?: RuntimeHost) => {
     return result;
   };
 
+  /** How similar `text` is to each phrase in meaning (-1 to 1), or null when there's no model. */
+  const similarity = (text: string, phrases: string[]): number[] | null => {
+    if (!host || !host.similarity) return null;
+    try {
+      return host.similarity(text, phrases);
+    } catch (e) {
+      report(e instanceof Error ? e.message : String(e));
+      return null;
+    }
+  };
+
+  const collapse = (text: string): string => text.replace(/\s+/g, " ").trim();
+
+  const getPhrase = (condition: RuntimeCondition, variables: RuntimeVariableMap): string =>
+    typeof condition.value === "string" ? collapse(getContent(condition.value, variables)) : "";
+
+  const getPhrases = (conditions: RuntimeCondition[], variables: RuntimeVariableMap): string[] => {
+    const phrases: string[] = [];
+    conditions.forEach((c) => {
+      const phrase = getPhrase(c, variables);
+      if (phrase && phrases.indexOf(phrase) < 0) phrases.push(phrase);
+    });
+    return phrases;
+  };
+
+  /**
+   * The closest phrase that reaches `threshold` percent; without a model, the first equal once
+   * normalised. Blank text matches none, though a transformer scores it above its threshold.
+   */
+  const closestPhrase = (
+    text: string,
+    phrases: string[],
+    threshold: number,
+    normalise: (text: string) => string = collapse,
+  ): string | null => {
+    if (!text || !phrases.length) return null;
+    const scores = similarity(text, phrases);
+    if (!scores) {
+      const same = phrases.filter((phrase) => normalise(phrase) === normalise(text));
+      return same.length ? same[0] : null;
+    }
+    let best = -1;
+    for (let i = 0; i < phrases.length; i++) {
+      if (scores[i] * 100 >= threshold && (best < 0 || scores[i] > scores[best])) best = i;
+    }
+    return best < 0 ? null : phrases[best];
+  };
+
+  /**
+   * `means` conditions on the same variable or entry compete across `alternatives`; only the closest
+   * phrase's hold. Scores nothing until one is reached.
+   */
+  const createMeaningTest = (alternatives: RuntimeCondition[][], variables: RuntimeVariableMap) => {
+    const closest: Record<string, string | null> = {};
+    const targetOf = (c: RuntimeCondition): string =>
+      JSON.stringify([c.variable, c.key === undefined ? "" : getContent(c.key, variables)]);
+    return (condition: RuntimeCondition, text: string): boolean => {
+      const target = targetOf(condition);
+      if (closest[target] === undefined) {
+        const rivals: RuntimeCondition[] = [];
+        alternatives.forEach((conditions) =>
+          (conditions || []).forEach((c) => {
+            if (c.comparator === "MEANS" && targetOf(c) === target) rivals.push(c);
+          }),
+        );
+        closest[target] = closestPhrase(collapse(text), getPhrases(rivals, variables), condition.threshold);
+      }
+      return closest[target] !== null && getPhrase(condition, variables) === closest[target];
+    };
+  };
+
   const compare = (
     target: RuntimeVariable,
     condition: RuntimeCondition,
     variables: RuntimeVariableMap,
+    isMeant: (condition: RuntimeCondition, text: string) => boolean,
   ): boolean => {
+    if (condition.comparator === "MEANS") return target.type === "TEXT" && isMeant(condition, target.value);
     let v1 = target.value;
     let v2 = trueValue(condition.value, target.type, variables);
     // A reply has its whitespace collapsed, so a newline in the value matches a space in the reply.
@@ -481,6 +556,7 @@ export const createRuntimeScope = (host?: RuntimeHost) => {
   const met = (
     condition: RuntimeCondition,
     variables: RuntimeVariableMap,
+    isMeant = createMeaningTest([[condition]], variables),
   ): boolean => {
     if (condition.holds !== undefined) return condition.holds;
     if (condition.function !== undefined) {
@@ -491,18 +567,19 @@ export const createRuntimeScope = (host?: RuntimeHost) => {
     }
     const variable = variables[condition.variable];
     if (!variable) return false;
-    if (variable.type !== "MAP") return compare(variable, condition, variables);
+    if (variable.type !== "MAP") return compare(variable, condition, variables, isMeant);
     if (condition.key === undefined) return false;
     const key = getContent(condition.key, variables);
     if (condition.comparator === "EXISTS") return hasEntry(variable.value, key);
     if (condition.comparator === "NOT_EXISTS") return !hasEntry(variable.value, key);
-    return compare(getEntry(variable, key), condition, variables);
+    return compare(getEntry(variable, key), condition, variables, isMeant);
   };
 
   /** AND binds more tightly than OR. */
   const meets = (
     conditions: RuntimeCondition[],
     variables: RuntimeVariableMap,
+    isMeant = createMeaningTest([conditions], variables),
   ): boolean => {
     if (!conditions || conditions.length === 0) return true;
     const groups: RuntimeCondition[][] = [[conditions[0]]];
@@ -514,7 +591,7 @@ export const createRuntimeScope = (host?: RuntimeHost) => {
       }
     }
     for (const group of groups) {
-      if (group.every((c: RuntimeCondition) => met(c, variables))) return true;
+      if (group.every((c: RuntimeCondition) => met(c, variables, isMeant))) return true;
     }
     return false;
   };
@@ -524,9 +601,10 @@ export const createRuntimeScope = (host?: RuntimeHost) => {
     content
       .map((part) => {
         if (typeof part === "string") return getHtmlContent(part, variables, display);
+        const isMeant = createMeaningTest(part.branches.map((b) => b.requires), variables);
         const matching: { requires: RuntimeCondition[]; content: RuntimeContent }[] = [];
         for (let i = 0; i < part.branches.length; i++) {
-          if (!meets(part.branches[i].requires, variables)) continue;
+          if (!meets(part.branches[i].requires, variables, isMeant)) continue;
           if (!part.random) return renderContent(part.branches[i].content, variables, display);
           matching.push(part.branches[i]);
         }
@@ -701,20 +779,12 @@ export const createRuntimeScope = (host?: RuntimeHost) => {
     }
   };
 
-  /** How similar `reply` is to each phrase in meaning (-1 to 1), or null when there's no model. */
-  const similarity = (reply: string, phrases: string[]): number[] | null => {
-    if (!host || !host.similarity) return null;
-    try {
-      return host.similarity(reply, phrases);
-    } catch (e) {
-      report(e instanceof Error ? e.message : String(e));
-      return null;
-    }
-  };
-
   return {
     random,
-    similarity,
+    getPhrase,
+    getPhrases,
+    closestPhrase,
+    createMeaningTest,
     getContent,
     renderContent,
     formatValue,

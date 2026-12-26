@@ -29,9 +29,9 @@ export interface Story {
   rememberProgress?: false;
   /** New text types out on the story page; absent when off. */
   typewriter?: true;
-  /** The model `means` conditions compare replies with (`MEANING_MODELS` in `src/meaning-models.ts`); absent for the default. */
+  /** The model `means` conditions compare text with (`MEANING_MODELS` in `src/meaning-models.ts`); absent for the default. */
   meaningModel?: string;
-  /** How similar in meaning, in percent, a reply must be to a `means` phrase; absent for the model's own `threshold`. */
+  /** How similar in meaning, in percent, text must be to a `means` phrase; absent for the model's own `threshold`. */
   meaningThreshold?: number;
   /** List display format; absent for defaults. */
   listFormat?: ListFormat;

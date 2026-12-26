@@ -29,6 +29,7 @@ import {
   responseMeans,
   set,
   story,
+  textMeans,
   textVariable,
 } from "../fixtures/storyBuilder";
 
@@ -306,22 +307,55 @@ describe("getStoryProblems", () => {
       expect(problemsOf(s, "node:a")).toEqual(["Path condition has no phrase"]);
     });
 
-    it("reports means where no typed reply is matched: a Choice node, a fork, a link's condition", () => {
+    it("accepts means on any text: a variable, a map's entry, the last reply on a fork", () => {
       const s = story(
-        [choice("a", ["North"]), fork("f"), linkNode("t", [link("l", "go")], text), end("z")],
+        [fork("f", { onEnter: [{ ...set("mood", "glad")[0], conditions: [textMeans("mood", "sad")] }] }), end("z")],
+        [
+          path("f", "z", [textMeans("mood", "happy")]),
+          path("f", "z", [{ ...textMeans("notes", "a warning"), key: "door" }]),
+          path("f", "z", [responseMeans("go north")]),
+          path("f", "z"),
+        ],
+        { variables: [textVariable("mood"), mapVariable("notes", VARIABLE_TYPE.TEXT)] },
+      );
+      expect(getStoryProblems(s)).toEqual([]);
+    });
+
+    it("reports a means condition without a phrase in actions and conditional text", () => {
+      const blank = [textMeans("mood", " ")];
+      const s = story(
+        [
+          blocksNode("a", [conditional(branch(blank, paragraph("Hi")))], {
+            isEndNode: true,
+            onEnter: [{ ...set("mood", "glad")[0], conditions: blank }],
+          }),
+        ],
+        [],
+        { variables: [textVariable("mood")] },
+      );
+      expect(problemsOf(s, "node:a")).toEqual([
+        "Content condition has no phrase",
+        "On enter condition has no phrase",
+      ]);
+    });
+
+    it("reports means on what isn't text: a Choice node's response, a link's condition, a number, the last node", () => {
+      const s = story(
+        [choice("a", ["North"]), fork("f"), fork("g"), linkNode("t", [link("l", "go")], text), end("z")],
         [
           path("a", "f", [chose("North")]),
           path("a", "z", [responseMeans("go north")]),
-          path("f", "t", [responseMeans("go north")]),
+          path("f", "g", [textMeans("hp", "healthy")]),
           path("f", "z"),
+          path("g", "t", [textMeans("lastNode", "a")]),
+          path("g", "z"),
           path("t", "z", [{ ...responseMeans("go"), choice: true }]),
           path("t", "z"),
         ],
+        { variables: [numberVariable("hp")] },
       );
-      const never = "Path condition can never be met: only typed replies on Text nodes can match by meaning";
-      expect(problemsOf(s, "node:a")).toContain(never);
-      expect(problemsOf(s, "node:f")).toContain(never);
-      expect(problemsOf(s, "node:t")).toContain(never);
+      const never = "Path condition can never be met: only text can match by meaning";
+      ["a", "f", "g", "t"].forEach((id) => expect(problemsOf(s, `node:${id}`)).toContain(never));
     });
   });
 

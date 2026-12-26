@@ -11,7 +11,7 @@ import React, {
 import { useTranslation } from "react-i18next";
 import { Story } from "@models";
 import { useStore } from "@store";
-import { getBlurbHtml, getPageLanguage, getRestartLabel, isEditableTarget, loadMeaningModel, usesMeaning } from "@utils";
+import { getBlurbHtml, getPageLanguage, getRestartLabel, isEditableTarget, loadMeaningModel, usesMeaning, usesMeaningBeforeReply } from "@utils";
 import { selectStory } from "@features/story-editor/store/selectors";
 import { doUpdateStory } from "@features/story-editor/store/actions";
 import { routeCommandKey } from "@features/commands/use-command-shortcuts";
@@ -120,6 +120,7 @@ export const RunProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [meaning, setMeaning] = useState<{ id: string; bytes: Uint8Array } | null>(null);
 
   const frameRef = useRef<Window | null>(null);
+  const sentMeaningRef = useRef<{ frame: Window; model: Uint8Array } | null>(null);
   /** What the next frame to load starts with: `null` resumes the current state. */
   const startRef = useRef<{ nodeId?: string } | null>(null);
 
@@ -138,10 +139,21 @@ export const RunProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
   const meaningId = usesMeaning(story) ? getMeaningModelInfo(story.meaningModel).id : null;
   const meaningModel = meaning && meaning.id === meaningId ? meaning.bytes : null;
-  const latest = useRef({ state, runStory, style, meaningModel, srcdoc });
-  latest.current = { state, runStory, style, meaningModel, srcdoc };
+  const needsMeaningToStart = usesMeaningBeforeReply(story);
+  const latest = useRef({ state, runStory, style, meaningId, meaningModel, needsMeaningToStart, srcdoc });
+  latest.current = { state, runStory, style, meaningId, meaningModel, needsMeaningToStart, srcdoc };
 
   const send = useCallback((command: FrameCommand) => frameRef.current?.postMessage(command, "*"), []);
+  /** Sends a frame the same model once: another copy would embed every text again. */
+  const sendMeaning = useCallback(
+    (model: Uint8Array) => {
+      const frame = frameRef.current;
+      if (sentMeaningRef.current?.frame === frame && sentMeaningRef.current.model === model) return;
+      sentMeaningRef.current = { frame, model };
+      send({ type: "meaning", model });
+    },
+    [send],
+  );
   const attachFrame = useCallback((win: Window | null) => {
     frameRef.current = win;
   }, []);
@@ -182,16 +194,28 @@ export const RunProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const report = e.data as FrameReport;
       switch (report.type) {
         case "ready": {
-          const { state: current, runStory: playing, style: styled, meaningModel: model } = latest.current;
-          send({ type: "style", ...styled });
+          const frame = frameRef.current;
+          send({ type: "style", ...latest.current.style });
           send({ type: "focus", allowed: focusAllowed() });
-          if (model) send({ type: "meaning", model });
-          const start = startRef.current;
-          startRef.current = null;
-          const nodeId = start?.nodeId ?? playing.startNodeId;
-          if (current && !start) send({ type: "resume", story: playing, state: current });
-          else if (playing.nodes[nodeId]) send({ type: "start", story: playing, nodeId });
-          else dispatch({ type: "clear" });
+          sentMeaningRef.current = null;
+          if (latest.current.meaningModel) sendMeaning(latest.current.meaningModel);
+          const begin = () => {
+            const { state: current, runStory: playing } = latest.current;
+            const start = startRef.current;
+            startRef.current = null;
+            const nodeId = start?.nodeId ?? playing.startNodeId;
+            if (current && !start) send({ type: "resume", story: playing, state: current });
+            else if (playing.nodes[nodeId]) send({ type: "start", story: playing, nodeId });
+            else dispatch({ type: "clear" });
+          };
+          const { meaningId: id, meaningModel: model, needsMeaningToStart: waits } = latest.current;
+          if (!id || model || !waits) begin();
+          else
+            loadMeaningModel(id).then((loaded) => {
+              if (frameRef.current !== frame) return;
+              if (loaded) sendMeaning(loaded.bytes);
+              begin();
+            });
           break;
         }
         case "state":
@@ -213,7 +237,7 @@ export const RunProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [send, restart]);
+  }, [send, sendMeaning, restart]);
 
   useEffect(() => {
     const onFocus = () => send({ type: "focus", allowed: focusAllowed() });
@@ -227,7 +251,7 @@ export const RunProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   useEffect(() => send({ type: "story", story: runStory }), [runStory, send]);
 
-  // The meaning model loads once a path matches by meaning; a frame already playing gets it then.
+  // The meaning model loads once a condition matches by meaning; a frame already playing gets it then.
   useEffect(() => {
     if (!meaningId || meaningModel) return;
     let current = true;
@@ -239,8 +263,8 @@ export const RunProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
   }, [meaningId, meaningModel]);
   useEffect(() => {
-    if (meaningModel) send({ type: "meaning", model: meaningModel });
-  }, [meaningModel, send]);
+    if (meaningModel) sendMeaning(meaningModel);
+  }, [meaningModel, sendMeaning]);
   useEffect(() => send({ type: "style", ...style }), [style, send]);
 
   const handledRequest = useRef(runRequest);

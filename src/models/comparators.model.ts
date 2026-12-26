@@ -23,7 +23,7 @@ export enum COMPARATOR {
   EXISTS = "EXISTS",
   NOT_EXISTS = "NOT_EXISTS",
 
-  /** A Text node's paths only, on `response`: the reply is closest in meaning to this phrase. */
+  /** The text is closest in meaning to this phrase. */
   MEANS = "MEANS",
 }
 
@@ -64,14 +64,9 @@ export const CONNECTIVE_LABEL = messageRecord({
   [CONNECTIVE.OR]: "labels.connectives.OR",
 });
 
-/** Offer `means` after `is` (or last if absent). */
-export const withMeansComparator = (comparators: COMPARATOR[]): COMPARATOR[] => {
-  const at = comparators.indexOf(COMPARATOR.EQUAL_TO) + 1 || comparators.length;
-  return [...comparators.slice(0, at), COMPARATOR.MEANS, ...comparators.slice(at)];
-};
-
 export const TextComparators = [
   COMPARATOR.EQUAL_TO,
+  COMPARATOR.MEANS,
   COMPARATOR.NOT_EQUAL_TO,
   COMPARATOR.CONTAINS,
   COMPARATOR.NOT_CONTAINS,

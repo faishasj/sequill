@@ -19,7 +19,6 @@ import {
   CONNECTIVE_LABEL,
   Condition,
   LinkResponseVariable,
-  ResponseVariable,
   Connectives,
   NodeButton,
   Variable,
@@ -215,10 +214,9 @@ const VariableTestFields: React.FC<{
   variable: Variable | undefined;
   variableList: Variable[];
   buttons?: NodeButton[];
-  meaning?: boolean;
   functions: string[];
   onUpdate: (data: Partial<Condition>) => void;
-}> = ({ condition: c, variable, variableList, buttons, meaning, functions, onUpdate }) => {
+}> = ({ condition: c, variable, variableList, buttons, functions, onUpdate }) => {
   const rightHandType = getComparatorRightHandType(variable?.type, c.comparator, variable?.valueType);
   return (
     <>
@@ -239,7 +237,6 @@ const VariableTestFields: React.FC<{
           onChange={(comparator) => onUpdate({ comparator })}
           leftHandType={variable?.type}
           valueType={variable?.valueType}
-          meaning={meaning && variable?.id === ResponseVariable.id && variable.type === VARIABLE_TYPE.TEXT}
         />
       </Field>
       {rightHandType === VARIABLE_TYPE.NODE ? (
@@ -266,16 +263,15 @@ const VariableTestFields: React.FC<{
   );
 };
 
-/** Render IF/OR groups. Text-node paths support link tests on response (`choice`) and `means`. */
+/** Render IF/OR groups. Text-node paths support link tests on response (`choice`). */
 export const ConditionList: React.FC<{
   conditions: Condition[];
   variableList: Variable[];
   buttons?: NodeButton[];
   links?: NodeButton[];
-  meaning?: boolean;
   onUpdate: (index: number, data: Partial<Condition>) => void;
   onDelete: (index: number) => void;
-}> = ({ conditions, variableList, buttons, links, meaning, onUpdate, onDelete }) => {
+}> = ({ conditions, variableList, buttons, links, onUpdate, onDelete }) => {
   const { t } = useTranslation();
   const functions = useStore(selectScriptFunctionNames);
   return (
@@ -361,7 +357,6 @@ export const ConditionList: React.FC<{
                         variable={variable}
                         variableList={variableList}
                         buttons={c.choice ? links : buttons}
-                        meaning={meaning && !c.choice}
                         functions={functions}
                         onUpdate={(data) => onUpdate(i, data)}
                       />

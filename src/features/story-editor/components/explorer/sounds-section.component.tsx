@@ -103,9 +103,9 @@ export const SoundsSection: React.FC<{
     (next: SoundDraft) => {
       setDraft(next);
       setError(null);
-      setVolume(next.volume);
+      if (playingId === next.id) setVolume(next.volume);
     },
-    [setVolume],
+    [playingId, setVolume],
   );
 
   const togglePlay = useCallback(

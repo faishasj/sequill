@@ -221,6 +221,16 @@ describe("previewing a sound", () => {
     expect(audio.playing()).toEqual([]);
   });
 
+  it("leaves the volume of a sound playing from another row alone", async () => {
+    open([bell, rain]);
+    await click("Edit sound bell");
+    await click("Play rain");
+    await waitFor(() => expect(audio.playing()).toEqual(["rain"]));
+    await userEvent.type(nameField(), "s");
+    fireEvent.change(screen.getByRole("slider", { name: "Volume" }), { target: { value: 90 } });
+    expect(audio.played[0].volume()).toBe(0.4);
+  });
+
   it("goes back to Play when the file can't be decoded", async () => {
     open([sound("broken")]);
     await click("Play broken");

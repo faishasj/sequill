@@ -5,6 +5,7 @@ import React from "react";
 import { act, fireEvent } from "@testing-library/react";
 import { ReactFlow } from "@xyflow/react";
 import { GraphNode } from "@features/story-editor/components/graph/graph-node/graph-node.component";
+import { newPath, Path } from "@models";
 import { useStore } from "@store";
 import { getNodeFrameHeight, getNodeMinHeight } from "@utils";
 import { node } from "../../fixtures/storyBuilder";
@@ -23,7 +24,7 @@ beforeAll(() => {
 
 afterEach(() => jest.restoreAllMocks());
 
-const renderNode = (bodyHeight: number) => {
+const renderNode = (bodyHeight: number, paths: Path[] = []) => {
   const computed = window.getComputedStyle.bind(window);
   jest.spyOn(window, "getComputedStyle").mockImplementation((element, pseudo) =>
     (element as HTMLElement).style.height === "max-content"
@@ -35,17 +36,17 @@ const renderNode = (bodyHeight: number) => {
     useStore.getState().loadStory({
       ...useStore.getState().story,
       nodes: [story],
-      paths: [],
+      paths,
       startNodeId: "hall",
     }),
   );
   const flowNode = {
     ...story,
     type: "default",
-    height: getNodeFrameHeight(425, 0),
-    measured: { width: 352, height: getNodeFrameHeight(425, 0) },
+    height: getNodeFrameHeight(425, paths.length),
+    measured: { width: 352, height: getNodeFrameHeight(425, paths.length) },
   };
-  const { container } = renderWithTheme(<ReactFlow nodes={[flowNode]} edges={[]} nodeTypes={nodeTypes} />);
+  const { container } = renderWithTheme(<ReactFlow nodes={[flowNode]} edges={paths} nodeTypes={nodeTypes} />);
   return (edge: string) =>
     fireEvent.doubleClick(container.querySelector(`.graphNode__resizeEdge.${edge}`) as Element);
 };
@@ -62,6 +63,11 @@ describe("double-clicking an edge", () => {
     });
     act(() => useStore.getState().undo());
     expect(hall().height).toBe(425);
+  });
+
+  it("stores the height without the footer rows", () => {
+    renderNode(248, [{ ...newPath(), id: "loop", source: "hall", target: "hall" }])("bottom");
+    expect(hall().height).toBe(getNodeMinHeight(0) + 248);
   });
 
   it("stops at the minimum height", () => {

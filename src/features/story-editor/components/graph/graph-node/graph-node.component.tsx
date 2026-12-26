@@ -6,13 +6,12 @@ import {
   NodeResizeControl,
   Position,
   NodeProps,
-  ResizeParams,
   useConnection,
   useStore as useFlowStore,
   useUpdateNodeInternals,
 } from "@xyflow/react";
 import { Box, IconButton, Typography, useTheme } from "@mui/material";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CustomElement, NEW_NODE_SIZE_LIMITS, Node, Path, PATH_TYPE } from "@models";
 import {
   ActionRow,
@@ -22,10 +21,7 @@ import {
   getActionRows,
   PathLabelPart,
   getFixedNodeHeight,
-  getNodeFooterHeight,
   getNodeKind,
-  getNodeMinHeight,
-  getNodeResizeUpdate,
   getPathChances,
   getPathLabel,
   getUnwiredButtons,
@@ -45,8 +41,8 @@ import {
   selectPortals,
   selectSelectedNodeIds,
   selectVariables,
-  doUpdateNode,
 } from "@features/story-editor/store";
+import { useNodeResize } from "@features/story-editor/hooks/use-node-resize";
 import { ChevronLeftIcon, ChevronRightIcon, NodeKindIcon } from "@ui";
 import "./graph-node.component.css";
 
@@ -66,16 +62,6 @@ const RESIZE_EDGES: ControlPosition[] = [
   "bottom-right",
 ];
 const WIDTH_RESIZE_EDGES: ControlPosition[] = ["left", "right"];
-
-const measureContentHeight = (body: HTMLElement) => {
-  const { flex, height } = body.style;
-  body.style.flex = "none";
-  body.style.height = "max-content";
-  const contentHeight = Math.ceil(parseFloat(getComputedStyle(body).height));
-  body.style.flex = flex;
-  body.style.height = height;
-  return contentHeight;
-};
 
 const PATH_TYPE_TAG: Partial<Record<PATH_TYPE, string>> = messageRecord({
   [PATH_TYPE.TEXT]: "nodes.kinds.TEXT",
@@ -105,7 +91,6 @@ export const GraphNode: React.FC<NodeProps<Node>> = ({
   const { t: translate } = useTranslation();
   const theme = useTheme();
   const t = theme.palette.tokens;
-  const updateNode = useStore(doUpdateNode);
   // Flow edges arrive with the flow nodes' heights; the story's paths update a render earlier.
   const paths = useFlowStore((s) => s.edges as Path[]);
   const portals = useStore(selectPortals);
@@ -174,31 +159,10 @@ export const GraphNode: React.FC<NodeProps<Node>> = ({
   const portRowCount = unwiredButtons.length + outgoing.length;
   const rowCount = actionRows.length + portRowCount;
   const isFixedHeight = getFixedNodeHeight(data) !== undefined;
-  const minHeight = Math.max(NEW_NODE_SIZE_LIMITS.height.min, getNodeMinHeight(rowCount));
-
-  const resizeStartRef = useRef<ResizeParams | null>(null);
-  const onResizeStart = useCallback((_: unknown, params: ResizeParams) => {
-    resizeStartRef.current = params;
-  }, []);
-
-  const onResizeEnd = useCallback(
-    (_: unknown, params: ResizeParams) => {
-      const start = resizeStartRef.current;
-      const update = start && getNodeResizeUpdate(data, rowCount, start, params);
-      if (update) updateNode(id, update, translate("undo.resizeNode"));
-    },
-    [id, data, rowCount, updateNode, translate],
+  const { bodyRef, minHeight, onResizeStart, onResizeEnd, fitHeight } = useNodeResize(
+    { id, data, height },
+    rowCount,
   );
-
-  const bodyRef = useRef<HTMLDivElement>(null);
-  const fitHeight = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (!bodyRef.current) return;
-    const contentHeight = measureContentHeight(bodyRef.current);
-    const fitted = Math.max(minHeight, getNodeMinHeight(rowCount) + contentHeight);
-    if (fitted === height) return;
-    updateNode(id, { height: fitted - getNodeFooterHeight(rowCount) }, translate("undo.resizeNode"));
-  };
 
   const portBorder = (color: string) => `1px solid ${color}`;
   /** `plain` drops the variable colours, which don't hold their contrast on the selection fill. */

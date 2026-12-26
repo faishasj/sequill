@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "fs";
 import { join } from "path";
 import { COLOR_MODES, COLOR_TOKENS, ColorMode, ColorTokens } from "../color-mode";
 import { WORDMARK_PIXELS } from "../ui/wordmark/wordmark.component";
+import { SPLASH_MAX_MS, SPLASH_MS, splashDone } from "../splash";
 import { getSplashMarkup } from "../web/splash";
 
 const PUBLIC = join(__dirname, "../../public");
@@ -64,5 +65,43 @@ describe("splash", () => {
     expect(markup).toContain('<div id="version">v1.2.3</div>');
     expect(markup).toContain(`d="${WORDMARK_PIXELS}"`);
     expect(() => getSplashMarkup("<body></body>", "1.2.3")).toThrow();
+  });
+
+  describe("splashDone", () => {
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => jest.useRealTimers());
+
+    const start = (ready: Promise<unknown>[]) => {
+      const done = jest.fn();
+      splashDone(ready).then(done);
+      return done;
+    };
+
+    it("shows for the minimum time when the editor is ready early", async () => {
+      const done = start([Promise.resolve()]);
+      await jest.advanceTimersByTimeAsync(SPLASH_MS - 1);
+      expect(done).not.toHaveBeenCalled();
+      await jest.advanceTimersByTimeAsync(1);
+      expect(done).toHaveBeenCalledTimes(1);
+    });
+
+    it("waits for every signal of a slow editor", async () => {
+      let draw!: () => void;
+      const drawn = new Promise<void>((resolve) => (draw = resolve));
+      const done = start([Promise.resolve(), drawn]);
+      await jest.advanceTimersByTimeAsync(SPLASH_MS * 2);
+      expect(done).not.toHaveBeenCalled();
+      draw();
+      await jest.advanceTimersByTimeAsync(0);
+      expect(done).toHaveBeenCalledTimes(1);
+    });
+
+    it("gives up on an editor that never draws", async () => {
+      const done = start([new Promise(() => undefined)]);
+      await jest.advanceTimersByTimeAsync(SPLASH_MAX_MS - 1);
+      expect(done).not.toHaveBeenCalled();
+      await jest.advanceTimersByTimeAsync(1);
+      expect(done).toHaveBeenCalledTimes(1);
+    });
   });
 });

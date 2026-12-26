@@ -60,6 +60,8 @@ const App: React.FC = () => {
     document.documentElement.lang = locale === PSEUDO_LOCALE ? "en" : locale;
   }, [locale]);
 
+  useEffect(() => window.menuAPI.editorDrawn?.(), []);
+
   useEffect(() => floatScrollbars(document), []);
 
   useEffect(() => watchErrors(window, (error) => window.menuAPI.logError(error)), []);

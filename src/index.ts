@@ -29,7 +29,7 @@ import {
   UI_ZOOM_FACTORS,
   UiScale,
 } from "./color-mode";
-import { SPLASH_MS } from "./splash";
+import { splashDone } from "./splash";
 import { TITLE_BAR_HEIGHT } from "./window-chrome";
 import { describeReadError, describeWriteError, readSoundFile, writeFileAtomic, writeFileAtomicSync } from "./file-io";
 import { ExportFiles, ExportFormat, getExportFileName, getSuggestedFileName, getZipEntries } from "./export-files";
@@ -409,23 +409,18 @@ const createWindow = (): void => {
   mainWindow.on("session-end", () => endSession(sessionFile()));
   mainWindow.loadURL(MAIN_WINDOW_WEBPACK_ENTRY);
 
-  let mainReady = false;
-  let minTimeElapsed = false;
-  const onBothReady = () => {
-    if (mainReady && minTimeElapsed) {
-      splash.destroy();
-      mainWindow.maximize();
-      mainWindow.show();
-    }
-  };
-  mainWindow.once("ready-to-show", () => {
-    mainReady = true;
-    onBothReady();
+  const drawn = new Promise<void>((resolve) => {
+    mainWindow.webContents.ipc.on("editor-drawn", (event) => {
+      if (isEditorFrame(event)) resolve();
+    });
   });
-  setTimeout(() => {
-    minTimeElapsed = true;
-    onBothReady();
-  }, SPLASH_MS);
+  const painted = new Promise<void>((resolve) => mainWindow.once("ready-to-show", resolve));
+  splashDone([drawn, painted]).then(() => {
+    if (!splash.isDestroyed()) splash.destroy();
+    if (mainWindow.isDestroyed()) return;
+    mainWindow.maximize();
+    mainWindow.show();
+  });
 
   const isMac = process.platform === "darwin";
 

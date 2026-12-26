@@ -16,7 +16,8 @@ const rowTops = new Map<string, number>();
 
 beforeAll(() => {
   global.ResizeObserver = class {
-    observe = jest.fn();
+    constructor(private report: ResizeObserverCallback) {}
+    observe = () => this.report([{ contentRect: new DOMRect(0, 0, 100, 800) } as ResizeObserverEntry], this);
     unobserve = jest.fn();
     disconnect = jest.fn();
   };
@@ -166,6 +167,32 @@ describe("double-clicking a placed portal", () => {
     act(() => useStore.getState().deletePortal("inn"));
     await userEvent.dblClick(row("Missing portal PORTAL"));
     expect(useStore.getState()).toMatchObject({ activePortalId: null, selectedNodeIds: ["callsInn"] });
+  });
+});
+
+describe("resizing Variables and Sounds", () => {
+  const handle = (name: string) => screen.getByRole("separator", { name });
+  const height = (name: string) => Number(handle(name).getAttribute("aria-valuenow"));
+  const press = async (name: string, key: string) => {
+    act(() => handle(name).focus());
+    await userEvent.keyboard(key);
+  };
+
+  it("grows Variables alone while Sounds is collapsed", async () => {
+    expect(screen.queryByRole("separator", { name: "Resize sounds" })).not.toBeInTheDocument();
+    const before = height("Resize variables");
+    await press("Resize variables", "{ArrowUp}");
+    expect(height("Resize variables")).toBe(before + 16);
+  });
+
+  it("grows Sounds into Variables, and Variables without changing Sounds", async () => {
+    await userEvent.click(row("▸ Sounds 0"));
+    const variables = height("Resize variables");
+    const sounds = height("Resize sounds");
+    await press("Resize sounds", "{ArrowUp}");
+    expect([height("Resize variables"), height("Resize sounds")]).toEqual([variables - 16, sounds + 16]);
+    await press("Resize variables", "{ArrowUp}{ArrowUp}");
+    expect([height("Resize variables"), height("Resize sounds")]).toEqual([variables + 16, sounds + 16]);
   });
 });
 

@@ -8,6 +8,7 @@ import {
   getMapFormat,
   getNumberFormat,
   getSoundVolume,
+  getTypewriterSpeed,
   NodeButton,
   PathOptions,
   Story,
@@ -75,6 +76,7 @@ export interface RunStory {
   variableNames: Record<string, { id: string; magic?: boolean }>;
   replaceNode: boolean;
   typewriter: boolean;
+  typewriterSpeed: number;
   /** How values read in prose and link labels: the story's list, number and map formats with their defaults filled in. */
   display: RuntimeDisplay;
   /** How similar in meaning, in percent, a reply must be to a `means` phrase (the story's, else its model's), unless a Text node's `pathOptions` says. */
@@ -206,6 +208,7 @@ export const buildRunStory = (story: Story): RunStory => {
     }, {}),
     replaceNode: story.replaceNode ?? false,
     typewriter: story.typewriter === true,
+    typewriterSpeed: getTypewriterSpeed(story.typewriterSpeed),
     display: getRunDisplay(story),
     meaningThreshold: story.meaningThreshold ?? getMeaningModelInfo(story.meaningModel).threshold,
     errorMessages: story.errorMessages?.length ? story.errorMessages : DEFAULT_ERROR_MESSAGES,

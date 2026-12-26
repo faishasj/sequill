@@ -32,6 +32,8 @@ export interface Story {
   rememberProgress?: false;
   /** New text types out on the story page; absent when off. */
   typewriter?: true;
+  /** Characters the typewriter types a second; absent for `DEFAULT_TYPEWRITER_SPEED`. */
+  typewriterSpeed?: number;
   /** The model `means` conditions compare replies with (`MEANING_MODELS` in `src/meaning-models.ts`); absent for the default. */
   meaningModel?: string;
   /** How similar in meaning, in percent, a reply must be to a `means` phrase; absent for the model's own `threshold`. */
@@ -114,6 +116,15 @@ export const getMapFormat = (format?: MapFormat): Required<MapFormat> => ({
   empty: format?.empty ?? "",
 });
 
+export const DEFAULT_TYPEWRITER_SPEED = 190;
+
+export const TYPEWRITER_SPEED_LIMITS = { min: 1, max: 1000 };
+
+export const getTypewriterSpeed = (speed?: number): number =>
+  typeof speed === "number" && isFinite(speed)
+    ? Math.min(TYPEWRITER_SPEED_LIMITS.max, Math.max(TYPEWRITER_SPEED_LIMITS.min, speed))
+    : DEFAULT_TYPEWRITER_SPEED;
+
 export const MEANING_MODEL_LABEL: Readonly<Record<string, string>> = messageRecord({
   "potion-base-8M": "storySettings.meaningModelSmall",
   "mdbr-leaf-mt": "storySettings.meaningModelLarge",
@@ -127,6 +138,8 @@ export interface NewStoryDefaults {
   meaningThreshold?: number;
   /** Stored only as `true`, like `Story.typewriter`. */
   typewriter?: true;
+  /** A whole number within `TYPEWRITER_SPEED_LIMITS`. */
+  typewriterSpeed?: number;
   /** Stored only as `false`, like `Story.rememberProgress`. */
   rememberProgress?: false;
 }

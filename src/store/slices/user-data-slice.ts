@@ -11,6 +11,7 @@ import {
   NewNodeDefaults,
   NewNodePathType,
   NewStoryDefaults,
+  TYPEWRITER_SPEED_LIMITS,
 } from "@models";
 
 export type { ColorMode, ColorModeSetting, LanguageSetting, UiScale };
@@ -99,16 +100,18 @@ const normalizeNewNodes = (value: unknown): NewNodeDefaults => {
   };
 };
 
-/** Saved New stories settings, without a model this build doesn't have or a minimum out of range. */
+/** Saved New stories settings, without a model this build doesn't have or a number out of range. */
 const normalizeNewStories = (value: unknown): NewStoryDefaults => {
   const saved = (typeof value === "object" && value ? value : {}) as Partial<NewStoryDefaults>;
-  const { meaningModel, meaningThreshold, typewriter, rememberProgress } = saved;
+  const { meaningModel, meaningThreshold, typewriter, typewriterSpeed, rememberProgress } = saved;
   const known = MEANING_MODELS.slice(1).some((model) => model.id === meaningModel);
   const inRange = sizeOr(meaningThreshold, { min: 0, max: 100 }, -1) !== -1;
+  const validSpeed = sizeOr(typewriterSpeed, TYPEWRITER_SPEED_LIMITS, -1) !== -1;
   return {
     ...(known && { meaningModel }),
     ...(inRange && { meaningThreshold }),
     ...(typewriter === true && { typewriter }),
+    ...(validSpeed && { typewriterSpeed }),
     ...(rememberProgress === false && { rememberProgress }),
   };
 };

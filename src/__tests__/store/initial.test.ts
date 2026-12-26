@@ -19,14 +19,15 @@ describe("newStory", () => {
   });
 
   it("takes Typewriter and Remember progress from the New stories settings", () => {
-    const story = newStory(DEFAULT_NEW_NODE, { typewriter: true, rememberProgress: false });
+    const story = newStory(DEFAULT_NEW_NODE, { typewriter: true, typewriterSpeed: 40, rememberProgress: false });
     expect(story.typewriter).toBe(true);
+    expect(story.typewriterSpeed).toBe(40);
     expect(story.rememberProgress).toBe(false);
   });
 
   it("leaves the meaning and Reader settings out by default", () => {
     const story = newStory(DEFAULT_NEW_NODE, DEFAULT_NEW_STORY);
-    for (const key of ["meaningModel", "meaningThreshold", "typewriter", "rememberProgress", "language", "restartLabel"]) {
+    for (const key of ["meaningModel", "meaningThreshold", "typewriter", "typewriterSpeed", "rememberProgress", "language", "restartLabel"]) {
       expect(key in story).toBe(false);
     }
   });

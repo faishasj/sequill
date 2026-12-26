@@ -4,7 +4,7 @@ Reference for changes to engine behaviour, player, meaning matching, scripts, th
 
 ## Player ownership
 
-`createPlayer` is the only scheduler: typewriter ticks (`view.type(3)` every 16 ms), then `pending` → `reveal` after its delay or `auto` → `advance` after 0 ms. Both exports and the Run frame execute the player. `reduceRunHistory` records only reply-waiting states. See the [runtime rules](../.claude/rules/runtime.md) for embedding restrictions.
+`createPlayer` is the only scheduler: typewriter ticks (every 16 ms, or one character's time when `RunStory.typewriterSpeed` is slower than one a tick), then `pending` → `reveal` after its delay or `auto` → `advance` after 0 ms. Both exports and the Run frame execute the player. `reduceRunHistory` records only reply-waiting states. See the [runtime rules](../.claude/rules/runtime.md) for embedding restrictions.
 
 ## Semantics
 - A reply is a step; so is an Auto node or a portal exit moving on. With replace-node, the output clears once at the start of each step, before its first entry

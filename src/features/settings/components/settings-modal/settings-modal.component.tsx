@@ -28,6 +28,7 @@ import {
   SkipForwardSolidIcon,
   SunIcon,
   TextCursorInputGlyphIcon,
+  TypewriterSpeedField,
 } from "@ui";
 import { LANGUAGE_SETTINGS, LanguageSetting, LOCALE_NAME, MessageKey, resolveLocale } from "@i18n";
 import {
@@ -118,22 +119,24 @@ const SettingRow: React.FC<{
   htmlFor?: string;
   hint?: string;
   hintId?: string;
+  /** Lines the label up with the first line of a control taller than it. */
+  alignTop?: boolean;
   children: React.ReactNode;
-}> = ({ label, labelId, htmlFor, hint, hintId, children }) => (
+}> = ({ label, labelId, htmlFor, hint, hintId, alignTop, children }) => (
   <Box
     sx={{
       minHeight: "48px",
       py: "8px",
       boxSizing: "border-box",
       display: "flex",
-      alignItems: "center",
+      alignItems: alignTop ? "flex-start" : "center",
       justifyContent: "space-between",
       gap: "16px",
       px: "16px",
       "&:not(:last-of-type)": { borderBottom: "1px solid", borderColor: "divider" },
     }}
   >
-    <Box sx={{ minWidth: 0, display: "flex", flexDirection: "column", gap: "2px" }}>
+    <Box sx={{ minWidth: 0, display: "flex", flexDirection: "column", gap: "2px", ...(alignTop && { pt: "1px" }) }}>
       <FieldLabel id={labelId} htmlFor={htmlFor}>
         {label}
       </FieldLabel>
@@ -551,23 +554,31 @@ export const SettingsModal: React.FC = () => {
                   { value: "zip", label: t("export.zip") },
                 ]}
               />
-              <SettingRow label={t("storySettings.sections.reader")} labelId={readerId}>
+              <SettingRow label={t("storySettings.sections.reader")} labelId={readerId} alignTop>
                 <Box
                   role="group"
                   aria-labelledby={readerId}
                   sx={{
                     display: "flex",
                     flexDirection: "column",
-                    gap: "4px",
+                    gap: "12px",
                     "& .MuiFormControlLabel-root": { mr: 0 },
                   }}
                 >
-                  <Checkbox
-                    label={t("storySettings.typewriter")}
-                    hint={t("storySettings.typewriterHint")}
-                    checked={userData.newStories.typewriter === true}
-                    onChange={(checked) => updateNewStories({ typewriter: checked ? true : undefined })}
-                  />
+                  <Box sx={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                    <Checkbox
+                      label={t("storySettings.typewriter")}
+                      hint={t("storySettings.typewriterHint")}
+                      checked={userData.newStories.typewriter === true}
+                      onChange={(checked) => updateNewStories({ typewriter: checked ? true : undefined })}
+                    />
+                    {userData.newStories.typewriter && (
+                      <TypewriterSpeedField
+                        value={userData.newStories.typewriterSpeed}
+                        onChange={(typewriterSpeed) => updateNewStories({ typewriterSpeed })}
+                      />
+                    )}
+                  </Box>
                   <Checkbox
                     label={t("storySettings.rememberProgress")}
                     hint={t("storySettings.rememberProgressHint")}
@@ -620,7 +631,7 @@ export const SettingsModal: React.FC = () => {
                   />
                 </Box>
               </SettingRow>
-              <SettingRow label={t("settings.replyMatching")} labelId={replyMatchingId}>
+              <SettingRow label={t("settings.replyMatching")} labelId={replyMatchingId} alignTop>
                 <Box
                   role="group"
                   aria-labelledby={replyMatchingId}

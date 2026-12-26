@@ -138,6 +138,9 @@ describe("normalizeUserData", () => {
       // Typewriter is stored only when on, Remember progress only when off.
       { typewriter: false, rememberProgress: true },
       { typewriter: "on", rememberProgress: 0 },
+      { typewriterSpeed: 0 },
+      { typewriterSpeed: 1001 },
+      { typewriterSpeed: "40" },
       "Large",
     ]) {
       expect(normalizeUserData({ ...legacyUserData, newStories } as unknown as UserData).newStories).toEqual({});
@@ -149,6 +152,7 @@ describe("normalizeUserData", () => {
       meaningModel: "mdbr-leaf-mt",
       meaningThreshold: 0,
       typewriter: true as const,
+      typewriterSpeed: 40,
       rememberProgress: false as const,
     };
     expect(normalizeUserData({ ...legacyUserData, newStories }).newStories).toEqual(newStories);

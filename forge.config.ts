@@ -54,7 +54,7 @@ const config: ForgeConfig = {
     appBundleId: "app.sequill.desktop",
     appCopyright: COPYRIGHT,
     appCategoryType: "public.app-category.productivity",
-    // Lowercase, so the Linux packages install /usr/bin/sequill. On macOS it would also be the app's display name.
+    // Lowercase, so the Linux packages install /usr/bin/sequill.
     ...(process.platform !== "darwin" && { executableName: "sequill" }),
     // Copied beside the app's own resources: macOS reads document.icns by name from Info.plist,
     // and Squirrel's install hook points Windows at document.ico (see `getWindowsAssociation`).

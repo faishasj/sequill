@@ -227,6 +227,7 @@ const analyseStory = ({
   const uses: NodeUses = new Map();
   const soundIds = new Set(sounds.map((s) => s.id));
   const soundUses: NodeUses = new Map();
+  const playedSounds = new Set<string>();
   let checking: string;
   const addUse = (to: NodeUses, id: string) => to.set(id, (to.get(id) ?? new Set()).add(checking));
   const use = (id: string) => addUse(uses, id);
@@ -344,8 +345,9 @@ const analyseStory = ({
           if (!a.sound) add({ severity: "warning", message: t("problems.actionNoSound", at), tab: "actions" });
           else if (!soundIds.has(a.sound))
             add({ severity: "error", message: t("problems.actionDeletedSound", at), tab: "actions" });
-          else if (a.action === ACTION.PLAY_MUSIC || a.action === ACTION.PLAY_SOUND) {
+          else {
             addUse(soundUses, a.sound);
+            if (a.action === ACTION.PLAY_MUSIC || a.action === ACTION.PLAY_SOUND) playedSounds.add(a.sound);
             if (a.action === ACTION.PLAY_SOUND && where === "onEnter" && checking === startNodeId)
               add({ severity: "warning", message: t("problems.startNodeSound"), tab: "actions" });
           }
@@ -577,7 +579,7 @@ const analyseStory = ({
   sounds.forEach((sound) => {
     const bytes = getSoundBytes(sound.data);
     const problems: Problem[] = [];
-    if (!soundUses.has(sound.id) && !scriptNames(sound.name))
+    if (!playedSounds.has(sound.id) && !scriptNames(sound.name))
       problems.push({ severity: "warning", message: t("problems.soundNeverUsed") });
     if (bytes > LARGE_SOUND_BYTES)
       problems.push({ severity: "warning", message: t("problems.soundLarge", { size: formatFileSize(bytes) }) });

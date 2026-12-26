@@ -40,7 +40,12 @@ export const NumberField: React.FC<{
         onChange(isNaN(n) ? undefined : clamp(Math.round(n)));
       }}
       onKeyDown={handleKeyDown}
-      inputProps={{ ...limits, "aria-describedby": describedBy }}
+      inputProps={{
+        ...limits,
+        "aria-describedby": describedBy,
+        // The wheel steps a focused number field, and React's wheel listener can't prevent it.
+        onWheel: (e: React.WheelEvent<HTMLInputElement>) => e.currentTarget.blur(),
+      }}
       InputProps={{
         endAdornment: unit && (
           <InputAdornment position="end" sx={{ "& p": { fontSize: "12px" } }}>

@@ -69,6 +69,13 @@ describe("TypewriterSpeedField", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it("loses focus to the mouse wheel, which would step it", () => {
+    const { input } = setup();
+    input.focus();
+    fireEvent.wheel(input);
+    expect(document.activeElement).not.toBe(input);
+  });
+
   it("goes back to the default when cleared", () => {
     const { input, onChange } = setup(45);
     fireEvent.change(input, { target: { value: "" } });

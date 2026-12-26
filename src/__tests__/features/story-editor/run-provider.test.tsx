@@ -136,10 +136,11 @@ describe("a run in progress", () => {
 });
 
 describe("the meaning model", () => {
-  let finishReading: (bytes: Uint8Array | null) => void;
+  const reads: Record<string, (bytes: Uint8Array | null) => void> = {};
+  const finishReading = (id: string, bytes: Uint8Array | null) => act(async () => reads[id]?.(bytes));
 
   beforeEach(() => {
-    window.menuAPI.readMeaningModel = () => new Promise((resolve) => (finishReading = resolve));
+    window.menuAPI.readMeaningModel = (id) => new Promise((resolve) => (reads[id] = resolve));
   });
 
   const nodes = [fork("fork"), node("happy", "Happy"), node("else", "Else")];
@@ -161,15 +162,39 @@ describe("the meaning model", () => {
     const { load, types } = run();
     load();
     expect(types()).toEqual([]);
-    await act(async () => finishReading(null));
+    await finishReading("potion-base-8M", null);
     expect(types()).toEqual(["start"]);
+  });
+
+  it("holds up the story for the one last picked", async () => {
+    open(onVariable);
+    const { load, types } = run();
+    load();
+    act(() => useStore.getState().setMeaningModel("mdbr-leaf-mt"));
+    await finishReading("potion-base-8M", null);
+    expect(types()).toEqual([]);
+    await finishReading("mdbr-leaf-mt", null);
+    expect(types()).toEqual(["start"]);
+  });
+
+  it("is the one last picked when an earlier pick loads after it", async () => {
+    const large = readMeaningModel("mdbr-leaf-mt.bin");
+    open(onVariable);
+    const { load, sent, types } = run();
+    load();
+    act(() => useStore.getState().setMeaningModel("mdbr-leaf-mt"));
+    await finishReading("mdbr-leaf-mt", large);
+    await finishReading("potion-base-8M", readMeaningModel());
+    expect(types()).toEqual(["meaning", "start"]);
+    expect(sent("meaning")[0].model === large).toBe(true);
+    expect(sent("start")[0].story.meaningThreshold).toBe(65);
   });
 
   it("is sent once to each frame, before a story whose variables need it", async () => {
     open(onVariable);
     const { load, report, types } = run();
     load();
-    await act(async () => finishReading(readMeaningModel()));
+    await finishReading("potion-base-8M", readMeaningModel());
     expect(types()).toEqual(["meaning", "start"]);
     report({ type: "restart" });
     load();
@@ -186,7 +211,7 @@ describe("the meaning model", () => {
     const { load, types } = run();
     load();
     expect(types()).toEqual(["start"]);
-    await act(async () => finishReading(readMeaningModel()));
+    await finishReading("mdbr-leaf-mt", readMeaningModel());
     expect(types()).toEqual(["start", "meaning"]);
   });
 });

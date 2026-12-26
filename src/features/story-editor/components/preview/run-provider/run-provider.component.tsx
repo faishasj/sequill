@@ -242,14 +242,17 @@ export const RunProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             else if (playing.nodes[nodeId]) send({ type: "start", story: playing, nodeId });
             else dispatch({ type: "clear" });
           };
-          const { meaningId: id, meaningModel: model, needsMeaningToStart: waits } = latest.current;
-          if (!id || model || !waits) begin();
-          else
-            loadMeaningModel(id).then((loaded) => {
+          const beginWithMeaning = () => {
+            const { meaningId: id, meaningModel: model, needsMeaningToStart: waits } = latest.current;
+            if (!id || model || !waits) return begin();
+            void loadMeaningModel(id).then((loaded) => {
               if (frameRef.current !== frame) return;
+              if (latest.current.meaningId !== id) return beginWithMeaning();
               if (loaded) sendMeaning(loaded.bytes);
               begin();
             });
+          };
+          beginWithMeaning();
           break;
         }
         case "state":

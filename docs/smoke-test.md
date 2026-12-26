@@ -34,6 +34,7 @@ Use a fresh test account or virtual machine so you can check the first launch. I
 - [ ] The Run tab plays it: type a reply that matches by meaning rather than word for word (it uses the Small meaning model), and pick a choice
 - [ ] Story settings › Replies: switch the meaning model to Large, then Run again and type a reply. It matches with no "meaning model failed to load" error
 - [ ] Every other example opens and runs to its first choice or reply, with its fonts and pictures
+- [ ] Settings › Images: in all four positions, a canvas node with a photo and one with an SVG that has only a `viewBox` show their image, and double-clicking the node's bottom edge fits its height without cutting off the text
 - [ ] Save the example as a file, quit, reopen Sequill: it's under Recent on the Welcome screen and opens from there
 - [ ] macOS and Windows: a `.sequill` file shows Sequill's document icon in Finder or Explorer, and double-clicking it opens it in Sequill, both when Sequill is closed and when it's already running (one window, not two)
 - [ ] Linux: `sequill path/to/story.sequill` opens the file, in the running Sequill if there is one (the packages don't register the file type yet)

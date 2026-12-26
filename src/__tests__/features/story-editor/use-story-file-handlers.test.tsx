@@ -110,6 +110,22 @@ describe("saving", () => {
     expect(state().layout.errorMessage).toBe("Couldn't save the story: disk full");
   });
 
+  it("says it's saving until the file is written", async () => {
+    await setup();
+    let finish: (result: { filePath: string }) => void;
+    api.saveStory.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    act(() => void menu.onSave());
+    await waitFor(() => expect(api.saveStory).toHaveBeenCalled());
+    expect(state().layout.savingFile).toBe(true);
+    await act(async () => finish({ filePath: FILE }));
+    expect(state().layout.savingFile).toBe(false);
+    api.saveStoryAs.mockRejectedValue(new Error("gone"));
+    await act(async () => {
+      await expect(menu.onSaveAs() as unknown as Promise<void>).rejects.toThrow("gone");
+    });
+    expect(state().layout.savingFile).toBe(false);
+  });
+
   it("downloads the story", async () => {
     await setup();
     await choose("onDownload");

@@ -192,11 +192,18 @@ export const useStoryFileHandlers = () => {
   // Serialize Save and Save As so quick successive saves cannot create duplicate files.
   const saving = useRef<Promise<void>>(Promise.resolve());
   const queueSave = useCallback((save: () => Promise<void>) => {
-    const next = saving.current.then(save);
+    const next = saving.current.then(async () => {
+      setLayout({ savingFile: true });
+      try {
+        await save();
+      } finally {
+        setLayout({ savingFile: false });
+      }
+    });
     // A failed save is its caller's to report; the next one still runs.
     saving.current = next.catch((): void => undefined);
     return next;
-  }, []);
+  }, [setLayout]);
 
   // Wait for autosave, then read the current story and path together. Skip a save if its load was
   // replaced; track writes to the current file.

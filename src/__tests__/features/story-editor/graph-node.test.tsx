@@ -12,6 +12,7 @@ import { node } from "../../fixtures/storyBuilder";
 import { renderWithTheme } from "../../helpers/renderWithTheme";
 
 const nodeTypes = { default: GraphNode };
+const onNodeDoubleClick = jest.fn();
 
 beforeAll(() => {
   global.ResizeObserver = class {
@@ -22,7 +23,10 @@ beforeAll(() => {
   Object.assign(window, { menuAPI: { updateUndoLabel: jest.fn(), updateRedoLabel: jest.fn() } });
 });
 
-afterEach(() => jest.restoreAllMocks());
+afterEach(() => {
+  jest.restoreAllMocks();
+  onNodeDoubleClick.mockReset();
+});
 
 const renderNode = (bodyHeight: number, paths: Path[] = []) => {
   const computed = window.getComputedStyle.bind(window);
@@ -46,7 +50,14 @@ const renderNode = (bodyHeight: number, paths: Path[] = []) => {
     height: getNodeFrameHeight(425, paths.length),
     measured: { width: 352, height: getNodeFrameHeight(425, paths.length) },
   };
-  const { container } = renderWithTheme(<ReactFlow nodes={[flowNode]} edges={paths} nodeTypes={nodeTypes} />);
+  const { container } = renderWithTheme(
+    <ReactFlow
+      nodes={[flowNode]}
+      edges={paths}
+      nodeTypes={nodeTypes}
+      onNodeDoubleClick={(_, { id }) => onNodeDoubleClick(id)}
+    />,
+  );
   return (edge: string) =>
     fireEvent.doubleClick(container.querySelector(`.graphNode__resizeEdge.${edge}`) as Element);
 };
@@ -78,5 +89,18 @@ describe("double-clicking an edge", () => {
   it("leaves the height alone from a side", () => {
     renderNode(248)("right");
     expect(hall().height).toBe(425);
+  });
+
+  it("doesn't count as double-clicking the node", () => {
+    const doubleClick = renderNode(248);
+    doubleClick("bottom");
+    expect(onNodeDoubleClick).not.toHaveBeenCalled();
+    doubleClick("right");
+    expect(onNodeDoubleClick).toHaveBeenCalledWith("hall");
+  });
+
+  it("adds no undo step when the node already fits", () => {
+    renderNode(425 - getNodeMinHeight(0))("bottom");
+    expect(useStore.getState()._undoStack).toEqual([]);
   });
 });

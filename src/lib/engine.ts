@@ -699,7 +699,7 @@ export const createEngine = (rt: ReturnType<typeof createRuntimeScope>) => {
       if (!node) continue;
       if (steps[i].leaving) {
         if (node.isPortalExit) {
-          add(state.callStack[state.callStack.length - 1], true);
+          for (let r = state.callStack.length - 1; r >= 0; r--) add(state.callStack[r], true);
           continue;
         }
         node.transitions.forEach((t) => {

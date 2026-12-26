@@ -1764,6 +1764,36 @@ describe("means conditions", () => {
       expect(engine.meaningTexts(run, engine.start(run), "go")).toEqual(["go", "leave"]);
     });
 
+    it("lists what follows every portal a step can return through", () => {
+      const run = buildRunStory(
+        story(
+          [
+            portalRef("outer", "house"),
+            portalRef("inner", "room", { portalMembership: "house", isPortalEntry: true }),
+            node("in", "In", { portalMembership: "room", isPortalEntry: true }),
+            node("roomExit", "Out", { portalMembership: "room", isPortalExit: true }),
+            node("houseExit", "Out", { portalMembership: "house", isPortalExit: true }),
+            node("b", "B"),
+          ],
+          [
+            path("in", "roomExit"),
+            path("inner", "houseExit", [textMeans("mood", "leave the room")]),
+            path("outer", "b", [textMeans("mood", "leave the house")]),
+          ],
+          {
+            variables: [textVariable("mood")],
+            portals: [
+              { id: "house", name: "House" },
+              { id: "room", name: "Room" },
+            ],
+          },
+        ),
+      );
+      const state = engine.start(run);
+      expect(state.callStack).toEqual(["outer", "inner"]);
+      expect(engine.meaningTexts(run, state)).toEqual(["leave the room", "leave the house"]);
+    });
+
     it("lists what follows a choice", () => {
       const run = buildRunStory(
         story(

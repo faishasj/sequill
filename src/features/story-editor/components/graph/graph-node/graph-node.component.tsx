@@ -161,7 +161,7 @@ export const GraphNode: React.FC<NodeProps<Node>> = ({
   const portRowCount = unwiredButtons.length + outgoing.length;
   const rowCount = actionRows.length + portRowCount;
   const isFixedHeight = getFixedNodeHeight(data) !== undefined;
-  const { bodyRef, minHeight, onResizeStart, onResizeEnd, fitHeight } = useNodeResize(
+  const { bodyRef, minHeight, onResizeStart, shouldResize, onResizeEnd, fitHeight } = useNodeResize(
     { id, data, height },
     rowCount,
   );
@@ -484,6 +484,7 @@ export const GraphNode: React.FC<NodeProps<Node>> = ({
             minWidth={position === "top" || position === "bottom" ? 0 : NEW_NODE_SIZE_LIMITS.width.min}
             minHeight={position === "left" || position === "right" ? 0 : minHeight}
             onResizeStart={onResizeStart}
+            shouldResize={shouldResize}
             onResizeEnd={onResizeEnd}
           />
         </div>

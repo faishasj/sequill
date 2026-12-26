@@ -182,3 +182,31 @@ describe("double-clicking an edge", () => {
     expect(useStore.getState()._undoStack).toEqual([]);
   });
 });
+
+describe("dragging an edge", () => {
+  const drag = (edge: string, distance: number) => {
+    const handle = canvasNode().querySelector(`.graphNode__resizeEdge.${edge}`);
+    const at = (clientY: number) => ({ view: window, clientX: 50, clientY });
+    fireEvent.mouseDown(handle, at(100));
+    fireEvent.mouseMove(window, at(100 + distance));
+    fireEvent.mouseUp(window, at(100 + distance));
+  };
+  const start = () => useStore.getState().story.nodes[0];
+
+  it.each(["top", "bottom"])("ignores a tiny move of the %s edge", (edge) => {
+    setup();
+    const before = start();
+    drag(edge, 2);
+    expect(start()).toEqual(before);
+    expect(useStore.getState()._undoStack).toEqual([]);
+  });
+
+  it("resizes the node, in one undo step", () => {
+    setup();
+    const before = start();
+    drag("bottom", 40);
+    expect(start()).toMatchObject({ position: before.position, height: 140 });
+    undo();
+    expect(start()).toEqual(before);
+  });
+});

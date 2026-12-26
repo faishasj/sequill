@@ -152,6 +152,36 @@ describe("runStoryFrame", () => {
       expect(audio.played[0].volume()).toBe(0.2);
     });
 
+    it("drops what a render handler asks for when an edit redraws the page", async () => {
+      const audio = installAudio();
+      const { send, states } = setup();
+      send({ type: "sounds", sounds: { door: sound("door").data } });
+      const edited = buildRunStory(
+        story([node("a", "Start"), node("b", "End")], [path("a", "b")], {
+          sounds: [sound("door")],
+          variables: [numberVariable("hp", 5)],
+        }),
+      );
+      const sequill = (window as unknown as { sequill: ReturnType<typeof createScriptHost>["sequill"] }).sequill;
+      let redraws = 0;
+      sequill.on("render", ({ nodeId }: { nodeId: string }) => {
+        if (nodeId !== "a") return;
+        sequill.play("door");
+        if (redraws++) sequill.set("hp", redraws);
+      });
+      send({ type: "start", story: edited });
+      await decoded();
+      expect(audio.played).toHaveLength(1);
+      for (let i = 0; i < 10; i++) send({ type: "story", story: edited });
+      const text = document.getElementById("text") as HTMLInputElement;
+      text.value = "go";
+      text.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+      await decoded();
+      expect(redraws).toBe(11);
+      expect(audio.played).toHaveLength(1);
+      expect(states()).toEqual(["start", "reply"]);
+    });
+
     it("shows the sound button only for a story with sounds, and reports the author's click", () => {
       const { send, reports } = setup();
       send({ ...style, page: { ...page, mute: null } });

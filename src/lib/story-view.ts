@@ -527,6 +527,8 @@ export const createPlayer = (
       story = s;
       if (!state) return;
       draw(false);
+      // Every edit redraws the page: running what the "render" handlers queued would repeat it each time.
+      queue = [];
       warm(engine.meaningTexts(story, state), ignore);
     },
     setFocus: (allowed: boolean) => {

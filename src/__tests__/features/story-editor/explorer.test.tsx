@@ -6,7 +6,7 @@ import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ReactFlowProvider } from "@xyflow/react";
 import { Explorer } from "@features/story-editor/components";
-import { newComment } from "@models";
+import { newComment, Sound } from "@models";
 import { useStore } from "@store";
 import { node, portalRef } from "../../fixtures/storyBuilder";
 import { renderWithTheme } from "../../helpers/renderWithTheme";
@@ -166,5 +166,30 @@ describe("double-clicking a placed portal", () => {
     act(() => useStore.getState().deletePortal("inn"));
     await userEvent.dblClick(row("Missing portal PORTAL"));
     expect(useStore.getState()).toMatchObject({ activePortalId: null, selectedNodeIds: ["callsInn"] });
+  });
+});
+
+describe("the Sounds pane", () => {
+  const sound: Sound = { id: "bell", name: "bell", data: "", file: "bell.mp3", duration: 3 };
+  const load = (sounds: Sound[]) =>
+    act(() => useStore.getState().loadStory({ ...useStore.getState().story, sounds }));
+
+  it("starts collapsed in a story with no sounds", async () => {
+    expect(row("▸ Sounds 0")).toBeInTheDocument();
+    await userEvent.click(row("▸ Sounds 0"));
+    expect(screen.getByText("No sounds")).toBeInTheDocument();
+  });
+
+  it("follows the story opened next, whatever was open before", () => {
+    load([sound]);
+    expect(row("▾ Sounds 1")).toBeInTheDocument();
+    load([]);
+    expect(row("▸ Sounds 0")).toBeInTheDocument();
+  });
+
+  it("stays as it is when the last sound is deleted", () => {
+    load([sound]);
+    act(() => useStore.getState().deleteSound("bell"));
+    expect(row("▾ Sounds 0")).toBeInTheDocument();
   });
 });

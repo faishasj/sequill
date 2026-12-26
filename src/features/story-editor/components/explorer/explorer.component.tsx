@@ -27,9 +27,11 @@ import {
 import {
   selectActivePortalId,
   selectExplorerGroups,
+  selectLoadCount,
   selectPortals,
   selectSelectedCommentIds,
   selectSelectedNodeIds,
+  selectSounds,
 } from "@features/story-editor/store/selectors";
 import {
   doRenameTag,
@@ -89,7 +91,9 @@ const scrollToTop = (list: HTMLElement, id: string): boolean => {
   return true;
 };
 
-export const Explorer: React.FC = () => {
+export const Explorer: React.FC = () => <StoryExplorer key={useStore(selectLoadCount)} />;
+
+const StoryExplorer: React.FC = () => {
   const { t } = useTranslation();
   const groups = useStore(selectExplorerGroups);
   const portals = useStore(selectPortals);
@@ -123,7 +127,9 @@ export const Explorer: React.FC = () => {
   const [filter, setFilter] = useState("");
   const [tagMenu, setTagMenu] = useState<HTMLElement | null>(null);
   const [renamingTag, setRenamingTag] = useState<string | null>(null);
-  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set(["builtIn"]));
+  const [collapsed, setCollapsed] = useState<Set<string>>(
+    () => new Set(selectSounds(useStore.getState()).length ? ["builtIn"] : ["builtIn", "sounds"]),
+  );
   const [bodyHeight, setBodyHeight] = useState(0);
 
   const isOpen = useCallback((key: string) => !collapsed.has(key), [collapsed]);

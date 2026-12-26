@@ -451,6 +451,62 @@ describe("an exported story", () => {
       }
     });
 
+    describe("with embedded pictures", () => {
+      const url = (name: string) => `data:image/png;base64,${name.repeat(500)}`;
+      const picture = (name: string) => ({ type: "image" as const, url: url(name), children: [{ text: "" }] });
+      const illustrated = story(
+        [
+          blocksNode("a", [picture("hall"), paragraph("Name?")]),
+          blocksNode("b", [conditional(branch([], picture("attic"))), paragraph("Hi {{response}}.")], { delay: 500 }),
+          node("c", "Bye", { isEndNode: true }),
+        ],
+        [path("a", "b"), path("b", "c")],
+      );
+      const shownPictures = () => Array.from(document.querySelectorAll("#output img"), (img) => img.getAttribute("src"));
+
+      it("saves which pictures were shown, not copies of them, and shows them again", () => {
+        const storage = memoryStorage();
+        const play = playExport(illustrated, { storage });
+        play.type("Ada");
+        expect(storage.getItem(key)).not.toContain("data:image");
+        const delayed = playExport(illustrated, { storage });
+        expect(shownPictures()).toEqual([url("hall")]);
+        delayed.wait(500);
+        expect(storage.getItem(key)).not.toContain("data:image");
+        const again = playExport(illustrated, { storage });
+        expect(again.output()).toEqual(["node: Name?", "previousResponse: Ada", "node: Hi Ada."]);
+        expect(shownPictures()).toEqual([url("hall"), url("attic")]);
+      });
+
+      it("resumes a save that holds copies of the pictures", () => {
+        const storage = memoryStorage();
+        playExport(illustrated, { storage });
+        const save = JSON.parse(storage.getItem(key));
+        save.state.outputLog[0].content = `<img src="${url("hall")}"></img><p>Name?</p>`;
+        storage.setItem(key, JSON.stringify(save));
+        expect(playExport(illustrated, { storage }).output()).toEqual(["node: Name?"]);
+        expect(shownPictures()).toEqual([url("hall")]);
+      });
+
+      it("leaves out a saved picture the story no longer has", () => {
+        const storage = memoryStorage();
+        playExport(illustrated, { storage });
+        const edited = {
+          ...illustrated,
+          nodes: [blocksNode("a", [picture("porch"), paragraph("Name?")]), ...illustrated.nodes.slice(1)],
+        };
+        expect(playExport(edited, { storage }).output()).toEqual(["node: Name?"]);
+        expect(shownPictures()).toEqual([]);
+      });
+
+      it("keeps a reply that looks like a saved picture as typed", () => {
+        const storage = memoryStorage();
+        const reply = '<img src="sequill-picture:1">';
+        playExport(illustrated, { storage }).type(reply);
+        expect(playExport(illustrated, { storage }).output()).toContain(`previousResponse: ${reply}`);
+      });
+    });
+
     it("plays without storage", () => {
       const play = playExport(saved, { storage: null });
       play.type("Ada");

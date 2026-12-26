@@ -28,6 +28,7 @@ import {
   SkipForwardSolidIcon,
   SunIcon,
   TextCursorInputGlyphIcon,
+  TypewriterSpeedField,
 } from "@ui";
 import { LANGUAGE_SETTINGS, LanguageSetting, LOCALE_NAME, MessageKey, resolveLocale } from "@i18n";
 import {
@@ -568,6 +569,12 @@ export const SettingsModal: React.FC = () => {
                     checked={userData.newStories.typewriter === true}
                     onChange={(checked) => updateNewStories({ typewriter: checked ? true : undefined })}
                   />
+                  {userData.newStories.typewriter && (
+                    <TypewriterSpeedField
+                      value={userData.newStories.typewriterSpeed}
+                      onChange={(typewriterSpeed) => updateNewStories({ typewriterSpeed })}
+                    />
+                  )}
                   <Checkbox
                     label={t("storySettings.rememberProgress")}
                     hint={t("storySettings.rememberProgressHint")}

@@ -3,7 +3,7 @@ import { Box, FormControlLabel, Checkbox as MuiCheckbox } from "@mui/material";
 import { Hint } from "../hint/hint.component";
 
 /** Where the label's text starts: the label's -11px margin, then the box and its padding. */
-const LABEL_INSET = "31px";
+export const CHECKBOX_LABEL_INSET = "31px";
 
 export const Checkbox: React.FC<{
   checked: boolean;
@@ -35,7 +35,7 @@ export const Checkbox: React.FC<{
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: "2px" }}>
       {control}
-      <Hint id={hintId} sx={{ pl: LABEL_INSET }}>
+      <Hint id={hintId} sx={{ pl: CHECKBOX_LABEL_INSET }}>
         {hint}
       </Hint>
     </Box>

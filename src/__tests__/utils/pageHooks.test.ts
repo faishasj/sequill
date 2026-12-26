@@ -24,6 +24,7 @@ const runStory: RunStory = {
   bounds: {},
   replaceNode: false,
   typewriter: false,
+  typewriterSpeed: 190,
   display: {
     list: { separator: ", ", lastSeparator: ", ", empty: "" },
     number: { thousands: "", decimalMark: "." },

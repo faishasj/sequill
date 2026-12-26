@@ -413,6 +413,8 @@ export const createPlayer = (
   let queue: (() => void)[] = [];
   /** True while `timer` is the typewriter's tick rather than the step's delay or Auto timer. */
   let typing = false;
+  /** The fraction of a character left over from the last tick. */
+  let owed = 0;
   /** True while a reply waits for its texts to be embedded; other replies are ignored meanwhile. */
   let replying = false;
   const ignore = (): void => undefined;
@@ -436,9 +438,14 @@ export const createPlayer = (
     }
   };
 
+  const tickLength = () => Math.max(16, Math.ceil(1000 / story.typewriterSpeed));
+
   const tick = () => {
-    if (view.type(3)) {
-      timer = setTimeout(tick, 16);
+    owed += (story.typewriterSpeed * tickLength()) / 1000;
+    const count = Math.floor(owed);
+    owed -= count;
+    if (view.type(count)) {
+      timer = setTimeout(tick, tickLength());
     } else {
       typing = false;
       schedule();
@@ -454,7 +461,8 @@ export const createPlayer = (
     if (cause !== "script") {
       clearTimeout(timer);
       typing = view.typing();
-      if (typing) timer = setTimeout(tick, 16);
+      owed = 0;
+      if (typing) timer = setTimeout(tick, tickLength());
       else schedule();
     }
     const waiting = queue;

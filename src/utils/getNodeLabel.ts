@@ -21,14 +21,15 @@ export const getContentLabel = (node: Node): string => {
   return text ? truncate(text) : t("nodes.untitledNode");
 };
 
-/** One-line label for lists and headers: "Fork" (or "Exit" for a silent portal exit), the called portal's name, else the name, else the content's first line. */
+/** One-line label for lists and headers: the called portal's name, else the name, else "Fork" (or "Exit" for a silent portal exit), else the content's first line. */
 export const getNodeLabel = (node: Node, portals: Portal[] = []): string => {
-  if (node.data.isForkNode) return node.data.isPortalExit ? t("nodes.exit") : t("nodes.fork");
   if (node.data.isPortalRef) {
     const portal = portals.find((p) => p.id === node.data.portalId);
     return portal ? portal.name : t("nodes.missingPortal");
   }
 
   const name = node.data.name?.replace(/\s+/g, " ").trim();
-  return name ? truncate(name) : getContentLabel(node);
+  if (name) return truncate(name);
+  if (node.data.isForkNode) return node.data.isPortalExit ? t("nodes.exit") : t("nodes.fork");
+  return getContentLabel(node);
 };

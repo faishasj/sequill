@@ -6,7 +6,7 @@ import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ReactFlowProvider } from "@xyflow/react";
 import { Explorer } from "@features/story-editor/components";
-import { newComment, Sound } from "@models";
+import { newComment, newForkNode, Sound } from "@models";
 import { useStore } from "@store";
 import { node, portalRef } from "../../fixtures/storyBuilder";
 import { renderWithTheme } from "../../helpers/renderWithTheme";
@@ -68,6 +68,18 @@ const list = () => screen.getByRole("region", { name: "Portals" }).parentElement
 
 const nodeRow = "The Inn PORTAL";
 const portalRow = "The Inn";
+
+it("lists a fork by its name", () => {
+  const fork = newForkNode();
+  fork.data.name = "Where to?";
+  act(() =>
+    useStore.getState().loadStory({
+      ...useStore.getState().story,
+      nodes: [node("start", "Start"), fork],
+    }),
+  );
+  expect(row("Where to? FORK")).toBeInTheDocument();
+});
 
 describe("following the selection", () => {
   it("scrolls to a node or comment selected elsewhere", () => {

@@ -242,6 +242,7 @@ export interface RunState {
     delay: number;
     then: Exclude<InputMode, "pending">;
     buttons: NodeButton[];
+    cues?: string[];
   };
   music?: MusicTrack[];
   /** Ids of the one-off sounds this step played, each once. */
@@ -316,12 +317,13 @@ export const createEngine = (rt: ReturnType<typeof createRuntimeScope>) => {
     return track.volume === volume ? music : music.map((m) => (m === track ? { id: m.id, volume } : m));
   };
 
-  const runActions = (story: RunStory, groups: ActionGroup[] | undefined, s: RunState) => {
+  /** Returns the ids of the one-off sounds the actions play. */
+  const runActions = (story: RunStory, groups: ActionGroup[] | undefined, s: RunState): string[] => {
+    const cues: string[] = [];
     (groups || []).forEach((group) =>
       rt.executeActionGroup(group, s.variables, story.bounds, (a) => {
         if (a.action === "PLAY_SOUND") {
-          const cues = s.cues || [];
-          if (hasSound(story, a.sound) && cues.indexOf(a.sound) < 0) s.cues = cues.concat(a.sound);
+          if (hasSound(story, a.sound)) cues.push(a.sound);
           return;
         }
         if (a.action === "PLAY_MUSIC" && !hasSound(story, a.sound)) return;
@@ -333,7 +335,13 @@ export const createEngine = (rt: ReturnType<typeof createRuntimeScope>) => {
         });
       }),
     );
+    return cues;
   };
+
+  const cue = (s: RunState, ids: string[]) =>
+    ids.forEach((id) => {
+      if ((s.cues || []).indexOf(id) < 0) s.cues = (s.cues || []).concat(id);
+    });
 
   /** The distinct phrases of `node`'s `means` conditions on `response`, filled in, in path order. */
   const nodePhrases = (node: RunNode, s: RunState): string[] => {
@@ -453,21 +461,45 @@ export const createEngine = (rt: ReturnType<typeof createRuntimeScope>) => {
     s.outputLog = [];
   };
 
-  const show = (story: RunStory, s: RunState, node: RunNode, then: Exclude<InputMode, "pending">): RunState => {
+  const show = (
+    story: RunStory,
+    s: RunState,
+    node: RunNode,
+    then: Exclude<InputMode, "pending">,
+    cues: string[],
+  ): RunState => {
     const content = rt.renderContent(node.content, s.variables, story.display);
     const buttons =
       then === "button" && node.pathOptions && node.pathOptions.buttons ? node.pathOptions.buttons : [];
     if (node.delay && node.delay > 0) {
       s.inputMode = "pending";
       s.buttons = [];
-      s.pending = { content, nodeId: node.id, delay: node.delay, then, buttons };
+      s.pending = { content, nodeId: node.id, delay: node.delay, then, buttons, cues };
       return s;
     }
+    cue(s, cues);
     s.outputLog.push({ type: "node-content", content, nodeId: node.id });
     s.inputMode = then;
     s.buttons = buttons;
     s.pending = undefined;
     return s;
+  };
+
+  /** What the story waits for once `node` is shown; null for a node that only routes on. */
+  const getShownMode = (node: RunNode): Exclude<InputMode, "pending"> | null => {
+    if (node.isPortalRef || node.isForkNode) return null;
+    if (node.isEndNode) return "ended";
+    if (node.isPortalExit) return "auto";
+    switch (node.pathType) {
+      case "BUTTON":
+        return "button";
+      case "AUTO":
+        return "auto";
+      case "CONDITION":
+        return null;
+      default:
+        return "text";
+    }
   };
 
   /** Runs `node`'s On enter and shows it, or routes on through it when it has no content. */
@@ -476,8 +508,11 @@ export const createEngine = (rt: ReturnType<typeof createRuntimeScope>) => {
     if (hops > MAX_HOPS) return end(s);
     s.currentNodeId = node.id;
     countVisit(s, node);
-    runActions(story, node.onEnter, s);
+    const cues = runActions(story, node.onEnter, s);
+    const mode = getShownMode(node);
+    if (mode) return show(story, s, node, mode, cues);
 
+    cue(s, cues);
     if (node.isPortalRef) {
       const entry = node.portalEntryId ? story.nodes[node.portalEntryId] : undefined;
       if (!entry) return end(s);
@@ -486,21 +521,7 @@ export const createEngine = (rt: ReturnType<typeof createRuntimeScope>) => {
       s.variables["nextNode"].value = entry.id;
       return arrive(story, s, entry);
     }
-    if (node.isPortalExit && node.isForkNode) return returnFrom(story, s, node);
-    if (node.isForkNode) return leave(story, s, node);
-
-    if (node.isEndNode) return show(story, s, node, "ended");
-    if (node.isPortalExit) return show(story, s, node, "auto");
-    switch (node.pathType) {
-      case "BUTTON":
-        return show(story, s, node, "button");
-      case "AUTO":
-        return show(story, s, node, "auto");
-      case "CONDITION":
-        return leave(story, s, node);
-      default:
-        return show(story, s, node, "text");
-    }
+    return node.isPortalExit ? returnFrom(story, s, node) : leave(story, s, node);
   };
 
   const leave = (story: RunStory, s: RunState, node: RunNode): RunState => {
@@ -508,7 +529,7 @@ export const createEngine = (rt: ReturnType<typeof createRuntimeScope>) => {
     if (!next) return end(s);
     s.variables["lastNode"].value = node.id;
     s.variables["nextNode"].value = next.id;
-    runActions(story, node.onExit, s);
+    cue(s, runActions(story, node.onExit, s));
     return arrive(story, s, next);
   };
 
@@ -521,7 +542,7 @@ export const createEngine = (rt: ReturnType<typeof createRuntimeScope>) => {
     if (!next) return end(s);
     s.variables["lastNode"].value = exit.id;
     s.variables["nextNode"].value = next.id;
-    runActions(story, ref.onExit, s);
+    cue(s, runActions(story, ref.onExit, s));
     return arrive(story, s, next);
   };
 
@@ -578,7 +599,7 @@ export const createEngine = (rt: ReturnType<typeof createRuntimeScope>) => {
     s.variables["turns"].value += 1;
     s.variables["lastNode"].value = node.id;
     s.variables["nextNode"].value = next.id;
-    runActions(story, node.onExit, s);
+    cue(s, runActions(story, node.onExit, s));
     s.variables["response"].value = label;
     return arrive(story, s, next);
   };
@@ -601,6 +622,7 @@ export const createEngine = (rt: ReturnType<typeof createRuntimeScope>) => {
     s.inputMode = pending.then;
     s.buttons = pending.buttons;
     s.pending = undefined;
+    cue(s, pending.cues || []);
     return s;
   };
 

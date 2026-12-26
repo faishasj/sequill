@@ -1325,10 +1325,26 @@ describe("sound", () => {
     const start = engine.start(s);
     expect(start.cues).toBeUndefined();
     const replied = engine.submit(s, start, "go");
-    expect(replied.cues).toEqual(["creak", "storm"]);
+    expect(replied.cues).toEqual(["creak"]);
     const revealed = engine.reveal(replied);
-    expect(revealed.cues).toBeUndefined();
+    expect(revealed.cues).toEqual(["storm"]);
     expect(engine.advance(s, revealed).cues).toEqual(["creak"]);
+  });
+
+  it("holds a delayed node's own On enter sounds until its text, and starts its music at once", () => {
+    const s = run(
+      [
+        node("a", "A", { onExit: playSound("creak") }),
+        node("f", "", { isForkNode: true, onEnter: playSound("storm"), delay: 10 }),
+        node("b", "B", { onEnter: [...playSound("creak"), ...playMusic("rain")], delay: 10 }),
+      ],
+      [path("a", "f"), path("f", "b")],
+    );
+    const replied = engine.submit(s, engine.start(s), "go");
+    expect(replied).toMatchObject({ cues: ["creak", "storm"], music: [{ id: "rain" }] });
+    const saved = JSON.parse(JSON.stringify(replied));
+    expect(engine.reveal(replied).cues).toEqual(["creak"]);
+    expect(engine.reveal(engine.restore(s, saved)).cues).toEqual(["creak"]);
   });
 
   it("plays nothing for a reply that matches no path", () => {

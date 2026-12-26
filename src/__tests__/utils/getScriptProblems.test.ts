@@ -112,6 +112,19 @@ describe("getScriptCompletions", () => {
     expect(labels('sequill.play("rain"')).toBeUndefined();
   });
 
+  it.each([
+    ['"', '\\"end\\" ${it\'s} `\\\\`'],
+    ["'", '"end" ${it\\\'s} `\\\\`'],
+    ["`", '"end" \\${it\'s} \\`\\\\\\`'],
+  ])("escapes a sound name inside %s", (quote, label) => {
+    const name = '"end" ${it\'s} `\\`';
+    const before = `sequill.play(${quote}`;
+    const options = [{ label, displayLabel: name, detail: "sound" }];
+    expect(getScriptCompletions(before, [], [name])).toEqual({ from: before.length, options });
+    expect(getScriptCompletions(before + label, [], [name])).toEqual({ from: before.length, options });
+    expect(getScriptStrings(`${before}${label}${quote})`)).toEqual([expect.objectContaining({ value: name })]);
+  });
+
   it("offers nothing elsewhere", () => {
     expect(getScriptCompletions("const x = ", ["hp"], ["rain"])).toBeNull();
     expect(getScriptCompletions('sequill.define("', ["hp"], ["rain"])).toBeNull();

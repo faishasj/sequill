@@ -129,6 +129,19 @@ describe("music", () => {
   });
 });
 
+describe("music in a hidden page", () => {
+  it("waits for the page to be shown", async () => {
+    const { audio, player } = setup();
+    setHidden(true);
+    player.update("rain", [], "start");
+    await decoded();
+    expect(audio.state()).toBe("suspended");
+    setHidden(false);
+    expect(audio.state()).toBe("running");
+    expect(audio.playing()).toEqual(["rain"]);
+  });
+});
+
 describe("one-off sounds", () => {
   it("play once, over the music and each other", async () => {
     const { audio, player } = setup();

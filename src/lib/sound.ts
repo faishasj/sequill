@@ -84,7 +84,9 @@ export const createSoundPlayer = (
         else drop(cue.voice);
       });
     });
-    wake();
+    // Where the browser allows sound, a new context starts by itself.
+    if (doc.hidden) context.suspend().catch(ignore);
+    else wake();
     return true;
   };
 

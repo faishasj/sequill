@@ -673,22 +673,21 @@ export const playStory = (
   /** The saved state, or null when there's none or it isn't one this player wrote. */
   const load = (): RunState | null => {
     if (!store) return null;
-    let saved;
     try {
-      saved = JSON.parse(store.getItem(saveKey));
+      const saved = JSON.parse(store.getItem(saveKey));
+      const state = saved && saved.v === 1 ? saved.state : null;
+      const valid =
+        !!state &&
+        typeof state.currentNodeId === "string" &&
+        !!state.variables &&
+        Array.isArray(state.outputLog) &&
+        Array.isArray(state.callStack) &&
+        Array.isArray(state.buttons) &&
+        (!state.music || Array.isArray(state.music));
+      return valid ? pictures.unpack(state) : null;
     } catch (e) {
       return null;
     }
-    const state = saved && saved.v === 1 ? saved.state : null;
-    const valid =
-      !!state &&
-      typeof state.currentNodeId === "string" &&
-      !!state.variables &&
-      Array.isArray(state.outputLog) &&
-      Array.isArray(state.callStack) &&
-      Array.isArray(state.buttons) &&
-      (!state.music || Array.isArray(state.music));
-    return valid ? pictures.unpack(state) : null;
   };
 
   const restart = () => {

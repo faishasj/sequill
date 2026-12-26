@@ -84,6 +84,15 @@ describe("built-in themes", () => {
     },
   );
 
+  it.each([["spotlight"], ["rosewater"], ["pocket"], ["letterbox"]])(
+    "%s shows the current node in browsers without :nth-last-child(… of …)",
+    (id) => {
+      const rule = getThemeCss(id).match(/\n\.node\.current,[^{]*\{[^}]*visibility: visible;/)?.[0];
+      expect(rule).toBeDefined();
+      expect(rule).not.toContain(":nth-last-child");
+    },
+  );
+
   it.each([["spotlight"], ["rosewater"], ["pocket"], ["letterbox"], ["bitquest"], ["gloam"]])(
     "%s shows only the pictures of the latest node that has any",
     (id) => {

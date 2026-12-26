@@ -70,6 +70,13 @@ describe("createPictureStore", () => {
     expect(contentOf(unpack(pack(state)))).toEqual([reply.content]);
   });
 
+  it("packs each entry once, however often the run is saved", () => {
+    const first = pack(start);
+    const reply = { type: "user-response" as const, content: "Ada" };
+    const second = pack({ ...start, outputLog: [...start.outputLog, reply] });
+    expect(second.outputLog[0]).toBe(first.outputLog[0]);
+  });
+
   it("doesn't change the state it's given", () => {
     const before = JSON.stringify(start);
     pack(start);

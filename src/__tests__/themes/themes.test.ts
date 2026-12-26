@@ -80,6 +80,12 @@ describe("built-in themes", () => {
   });
 });
 
+describe("Spotlight", () => {
+  it("moves the mute button to the corner at the end, clear of the centred Restart", () => {
+    expect(getThemeCss("spotlight")).toMatch(/body\[data-state="ended"\] #sound \{ left: auto; right: \d+px;/);
+  });
+});
+
 describe("No theme", () => {
   it("adds no CSS, not even the shared base", () => {
     expect(getThemeCss(NO_THEME_ID)).toBe("");

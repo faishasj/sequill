@@ -1038,6 +1038,7 @@ body[data-state="choice"] #input { position: fixed; top: 38%; left: 50%; width: 
 #sound { position: fixed; left: 50%; bottom: 9px; z-index: 20; width: 28px; height: 28px; margin-left: 10px; color: #a9b4cf; }
 #sound:hover, #sound:focus-visible { background: #1d4f8c; color: #ffffff; outline: none; }
 body:not([data-state="ended"]) #sound + #restart { margin-left: 42px; }
+body[data-state="ended"] #sound { left: auto; right: 16px; margin: 0; }
 body[data-state="ended"] #title { display: none; }
 body[data-state="ended"] #restart { margin: 0; padding: 12px 40px; border: 1px solid #8fd0ff; background: #1d4f8c; color: #ffffff; font-size: 15px; }
 

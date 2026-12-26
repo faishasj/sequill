@@ -560,6 +560,12 @@ export const createPlayer = (
     setFocus: (allowed: boolean) => {
       focus = allowed;
     },
+    stop: () => {
+      clearTimeout(timer);
+      typing = false;
+      replying = null;
+      state = null;
+    },
     submit,
     skip,
     set: (id: string, value: unknown, name: string) =>

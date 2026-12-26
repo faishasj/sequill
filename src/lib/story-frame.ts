@@ -12,7 +12,8 @@ export type FrameCommand =
   | { type: "meaning"; model: Uint8Array }
   | { type: "meaningLoading"; loading: boolean }
   | { type: "sounds"; sounds: Record<string, string> }
-  | { type: "mute"; muted: boolean };
+  | { type: "mute"; muted: boolean }
+  | { type: "stop" };
 
 /** The page's language and button labels, as an export writes them (labels are plain text; `mute` is null without sounds). */
 export interface FramePage {
@@ -32,10 +33,11 @@ export interface FrameKey {
   editable: boolean;
 }
 
-/** `ready` follows frame load and the story script; `restart` requests a reload. */
+/** `ready` follows frame load and the story script; `drawn`, the run's first step on screen; `restart` requests a reload. */
 export type FrameReport =
   | { type: "ready" }
   | { type: "state"; state: RunState; cause: StateCause }
+  | { type: "drawn" }
   | { type: "error"; message: string }
   | { type: "restart" }
   | { type: "muted"; muted: boolean }
@@ -70,11 +72,18 @@ export const runStoryFrame = (
   let meaning: MeaningModel | null = null;
   let meaningLoading = false;
   let waiting: (() => void)[] = [];
+  let drawn = false;
+  const onState = (state: RunState, cause: StateCause) => {
+    port.post({ type: "state", state, cause });
+    if (drawn) return;
+    drawn = true;
+    win.requestAnimationFrame(() => win.requestAnimationFrame(() => port.post({ type: "drawn" })));
+  };
   const player = assemble(
     parts,
     doc,
     Math.random,
-    (state, cause) => port.post({ type: "state", state, cause }),
+    onState,
     report,
     () => port.post({ type: "restart" }),
     () => meaning,
@@ -151,6 +160,11 @@ export const runStoryFrame = (
         break;
       case "mute":
         player.sound.setMuted(command.muted);
+        break;
+      case "stop":
+        player.stop();
+        player.sound.update([], [], "start");
+        player.sound.load({});
         break;
     }
   });

@@ -83,7 +83,7 @@ export const PreviewPanel: React.FC = () => {
             }}
           >
             <MeaningModelProgress modelId={story.meaningModel} inline />
-            <Hint>{run.state ? t("run.repliesWait") : t("run.startWaits")}</Hint>
+            <Hint>{run.startWaiting ? t("run.startWaits") : t("run.repliesWait")}</Hint>
           </Box>
         )}
         <PreviewOutput />

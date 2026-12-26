@@ -363,18 +363,18 @@ export const createStorySlice: StateCreator<
   },
 
   deleteComment: (id) => {
-    let previous: StoryComment[] | undefined;
+    let previous: Story;
     get().executeCommand({
       name: t("undo.deleteComment"),
       execute: () =>
         set((state) => {
-          previous = state.story.comments;
+          previous = state.story;
           return {
-            story: withComments(state.story, (previous ?? []).filter((c) => c.id !== id)),
+            story: withComments(state.story, (previous.comments ?? []).filter((c) => c.id !== id)),
             selectedCommentIds: state.selectedCommentIds.filter((c) => c !== id),
           };
         }),
-      undo: () => set((state) => ({ story: { ...state.story, comments: previous } })),
+      undo: () => set({ story: previous }),
     });
   },
 
@@ -548,13 +548,13 @@ export const createStorySlice: StateCreator<
   },
 
   deletePortal: (id) => {
-    let previous: Pick<Story, "nodes" | "paths" | "portals" | "comments">;
+    let previous: Story;
     get().executeCommand({
       name: t("undo.deletePortal"),
       execute: () =>
         set((state) => {
-          const { nodes, paths, portals, comments } = state.story;
-          previous = { nodes, paths, portals, comments };
+          previous = state.story;
+          const { nodes, paths, portals, comments } = previous;
           const removedComments = new Set(
             (comments ?? []).filter((c) => c.portalMembership === id).map((c) => c.id),
           );
@@ -577,7 +577,7 @@ export const createStorySlice: StateCreator<
             activePortalId: state.activePortalId === id ? null : state.activePortalId,
           };
         }),
-      undo: () => set((state) => ({ story: { ...state.story, ...previous } })),
+      undo: () => set({ story: previous }),
     });
   },
 
@@ -735,15 +735,15 @@ export const createStorySlice: StateCreator<
   },
 
   deleteSound: (id) => {
-    let previous: Sound[] | undefined;
+    let previous: Story;
     get().executeCommand({
       name: t("undo.deleteSound"),
       execute: () =>
         set((state) => {
-          previous = state.story.sounds;
-          return { story: withSounds(state.story, previous?.filter((s) => s.id !== id)) };
+          previous = state.story;
+          return { story: withSounds(state.story, previous.sounds?.filter((s) => s.id !== id)) };
         }),
-      undo: () => set((state) => ({ story: withSounds(state.story, previous) })),
+      undo: () => set({ story: previous }),
     });
   },
 

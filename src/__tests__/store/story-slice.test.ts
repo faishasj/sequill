@@ -997,6 +997,31 @@ describe("undoing a deletion", () => {
   });
 });
 
+describe("undoing the deletion of the last of a list", () => {
+  const portal = makePortal();
+  const comment = newComment({ x: 0, y: 0 }, portal.id);
+  const sound: Sound = { id: "bell", name: "bell", file: "bell.mp3", data: "", duration: 1 };
+
+  it.each<[string, (state: TestStore) => void]>([
+    ["sound", (state) => state.deleteSound(sound.id)],
+    ["comment", (state) => state.deleteComment(comment.id)],
+    ["comment in a deleted portal", (state) => state.deletePortal(portal.id)],
+  ])("leaves the story saved: %s", (_, remove) => {
+    const store = makeStore();
+    const hasUnsavedChanges = () => selectHasUnsavedChanges(store.getState() as unknown as RootState);
+    const { story } = store.getState();
+    store.getState().loadStory({ ...story, portals: [portal], comments: [comment], sounds: [sound], muteLabel: "Quiet" });
+    remove(store.getState());
+    expect(hasUnsavedChanges()).toBe(true);
+    store.getState().undo();
+    expect(hasUnsavedChanges()).toBe(false);
+    store.getState().redo();
+    expect(hasUnsavedChanges()).toBe(true);
+    store.getState().undo();
+    expect(hasUnsavedChanges()).toBe(false);
+  });
+});
+
 describe("deletePortal", () => {
   /**
    * Main graph: start → ref (calls P) → after. Portal P: entry → exit.

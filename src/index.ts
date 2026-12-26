@@ -31,9 +31,9 @@ import {
 } from "./color-mode";
 import { SPLASH_MS } from "./splash";
 import { TITLE_BAR_HEIGHT } from "./window-chrome";
-import { describeReadError, describeWriteError, writeFileAtomic, writeFileAtomicSync } from "./file-io";
+import { describeReadError, describeWriteError, readSoundFile, writeFileAtomic, writeFileAtomicSync } from "./file-io";
 import { ExportFiles, ExportFormat, getExportFileName, getSuggestedFileName, getZipEntries } from "./export-files";
-import { SOUND_EXTENSIONS, SoundFile, toSoundFile } from "./sound-files";
+import { SOUND_EXTENSIONS, SoundFileRead } from "./sound-files";
 import { MEANING_MODELS } from "./meaning-models";
 import { getDocsUrl, isDocsPage } from "./docs-links";
 import { APP_LINKS, isAppLink } from "./app-links";
@@ -839,7 +839,7 @@ handleIpc("select-image-file", async () => {
   }
 });
 
-handleIpc("select-sound-file", async (): Promise<SoundFile | null> => {
+handleIpc("select-sound-file", async (): Promise<SoundFileRead | null> => {
   try {
     const result = await dialog.showOpenDialog({
       properties: ["openFile"],
@@ -849,8 +849,7 @@ handleIpc("select-sound-file", async (): Promise<SoundFile | null> => {
     if (result.canceled || !result.filePaths.length) return null;
     const filePath = result.filePaths[0];
     rememberDialogFolder(filePath);
-    const buffer = await fs.promises.readFile(filePath);
-    return toSoundFile(path.basename(filePath), buffer.toString("base64"));
+    return await readSoundFile(filePath);
   } catch (error) {
     console.error("Error selecting sound file:", error);
     return null;

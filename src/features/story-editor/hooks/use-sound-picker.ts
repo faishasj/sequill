@@ -8,7 +8,7 @@ export type PickedSound = Pick<Sound, "file" | "data" | "duration">;
 
 /**
  * Picks a sound file; null when none is picked, another story opens meanwhile, or it can't be
- * played, which it reports.
+ * read or played, which it reports.
  */
 export const useSoundPicker = (): (() => Promise<PickedSound | null>) => {
   const setLayout = useStore(selectSetLayout);
@@ -16,6 +16,10 @@ export const useSoundPicker = (): (() => Promise<PickedSound | null>) => {
     const { loadCount } = useStore.getState();
     const picked = await window.menuAPI.selectSoundFile();
     if (!picked) return null;
+    if ("error" in picked) {
+      setLayout({ errorMessage: t("sounds.cantRead", { file: picked.name, reason: picked.error }) });
+      return null;
+    }
     const duration = await getSoundDuration(picked.data);
     if (useStore.getState().loadCount !== loadCount) return null;
     if (duration === null) {

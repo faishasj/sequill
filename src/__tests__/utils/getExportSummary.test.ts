@@ -51,6 +51,12 @@ describe("getExportSummary", () => {
     expect(getExportSummary(minimalStory).map((row) => row.field)).not.toContain("sounds");
   });
 
+  it("counts a sound whose data is missing from the story file as empty", () => {
+    const data = `data:audio/mpeg;base64,${"A".repeat(2_000_000)}`;
+    const sounds = [sound("rain", { data }), sound("door", { data: undefined })];
+    expect(getExportSummary({ ...minimalStory, sounds })[3].value).toBe("2 · 1.5 MB");
+  });
+
   it("lists the language last, by name, only when the story sets one", () => {
     expect(getExportSummary({ ...minimalStory, language: "fr" }).at(-1)).toEqual({
       field: "language",

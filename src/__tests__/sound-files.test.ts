@@ -33,4 +33,8 @@ describe("getSoundBytes", () => {
     const base64 = Buffer.alloc(size).toString("base64");
     expect(getSoundBytes(toSoundFile("rain.mp3", base64).data)).toBe(size);
   });
+
+  it.each([undefined, null, 5, "", "rain.mp3"])("is 0 for %p, which isn't a sound", (data) => {
+    expect(getSoundBytes(data)).toBe(0);
+  });
 });

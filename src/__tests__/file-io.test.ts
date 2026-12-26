@@ -5,6 +5,7 @@ import {
   describeReadError,
   describeWriteError,
   isMissingFileError,
+  readSoundFile,
   writeFileAtomic,
   writeFileAtomicSync,
 } from "../file-io";
@@ -160,5 +161,20 @@ describe("isMissingFileError", () => {
     expect(isMissingFileError(errno("EACCES"))).toBe(false);
     expect(isMissingFileError(errno("EISDIR"))).toBe(false);
     expect(isMissingFileError(null)).toBe(false);
+  });
+});
+
+describe("readSoundFile", () => {
+  it("reads a sound, and leaves out the data of any other file", async () => {
+    fs.writeFileSync(path.join(dir, "rain.mp3"), "x");
+    fs.writeFileSync(path.join(dir, "notes.txt"), "x");
+    expect(await readSoundFile(path.join(dir, "rain.mp3"))).toEqual({ name: "rain.mp3", data: "data:audio/mpeg;base64,eA==" });
+    expect(await readSoundFile(path.join(dir, "notes.txt"))).toEqual({ name: "notes.txt", data: "" });
+  });
+
+  it("says why a file can't be read", async () => {
+    jest.spyOn(console, "error").mockImplementationOnce(() => undefined);
+    fs.mkdirSync(path.join(dir, "folder.mp3"));
+    expect(await readSoundFile(path.join(dir, "folder.mp3"))).toEqual({ name: "folder.mp3", error: "it's a folder" });
   });
 });

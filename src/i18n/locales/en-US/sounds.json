@@ -22,6 +22,7 @@
   "nameEmpty": "Sound name cannot be empty.",
   "nameTaken": "Another sound already uses this name.",
   "cantPlay": "Couldn't add “{file}”. Use an MP3, M4A, OGG or WAV file.",
+  "cantRead": "Couldn't add “{file}”: {reason}",
   "large": "Large sounds slow down saving.",
   "largeWithMp3": "Large sounds slow down saving. An MP3 would be about {size}."
 }

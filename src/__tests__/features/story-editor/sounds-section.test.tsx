@@ -100,6 +100,15 @@ describe("adding a sound", () => {
     expect(screen.queryByRole("group", { name: "New sound" })).not.toBeInTheDocument();
   });
 
+  it("reports a file that can't be read", async () => {
+    open([]);
+    selectSoundFile.mockResolvedValueOnce({ name: "rain.mp3", error: "permission denied" });
+    await click("Add sound…");
+    await waitFor(() =>
+      expect(useStore.getState().layout.errorMessage).toBe("Couldn't add “rain.mp3”: permission denied"),
+    );
+  });
+
   it("drops a file picked for a story that has since been closed", async () => {
     open([]);
     let choose: (file: { name: string; data: string }) => void;

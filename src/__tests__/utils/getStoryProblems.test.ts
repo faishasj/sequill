@@ -818,6 +818,11 @@ describe("getStoryProblems", () => {
       const many = { ...large, sounds: [1, 2, 3, 4, 5].map((n) => sound(`s${n}`, { data: megabytes(4.5) })) };
       expect(problemsOf(many, "story")).toEqual(["Sounds total 23 MB: slows down saving"]);
     });
+
+    it.each([undefined, null, 5])("still checks a story whose file has %p for a sound's data", (data) => {
+      const s = story([node("a", "Hi"), end("z")], [path("a", "z")], { sounds: [sound("rain", { data: data as unknown as string })] });
+      expect(problemsOf(s, "sound:rain")).toEqual(["Never used"]);
+    });
   });
 
   describe("grouping", () => {

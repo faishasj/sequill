@@ -14,6 +14,8 @@ export interface SoundFile {
   data: string;
 }
 
+export type SoundFileRead = SoundFile | { name: string; error: string };
+
 /** Null when `fileName` isn't a sound file. */
 export const toSoundFile = (fileName: string, base64: string): SoundFile | null => {
   const extension = fileName.slice(fileName.lastIndexOf(".") + 1).toLowerCase();
@@ -25,7 +27,8 @@ const SOUND_DATA = new RegExp(`^data:(?:${Object.values(SOUND_MIME_TYPES).join("
 
 export const isSoundData = (data: unknown): data is string => typeof data === "string" && SOUND_DATA.test(data);
 
-export const getSoundBytes = (data: string): number => {
+export const getSoundBytes = (data: unknown): number => {
+  if (!isSoundData(data)) return 0;
   const base64 = data.length - data.indexOf(",") - 1;
   const padding = data.endsWith("==") ? 2 : data.endsWith("=") ? 1 : 0;
   return (base64 * 3) / 4 - padding;

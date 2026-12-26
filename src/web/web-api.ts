@@ -426,8 +426,12 @@ export const createWebMenuAPI = (): MenuAPI => {
     selectSoundFile: async () => {
       const file = await pickFile(SOUND_EXTENSIONS.map((extension) => `.${extension}`).join(","));
       if (!file) return null;
-      const url = await readAsDataUrl(file);
-      return toSoundFile(file.name, url.slice(url.indexOf(",") + 1)) ?? { name: file.name, data: "" };
+      try {
+        const url = await readAsDataUrl(file);
+        return toSoundFile(file.name, url.slice(url.indexOf(",") + 1)) ?? { name: file.name, data: "" };
+      } catch (error) {
+        return { name: file.name, error: describeStorageError(error) };
+      }
     },
 
     exportStory: async (files, title, format) => {

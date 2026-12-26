@@ -1,6 +1,6 @@
 import { ColorMode, UiScale, UserData } from "./store/slices/user-data-slice";
 import { ExportFiles, ExportFormat } from "./export-files";
-import { SoundFile } from "./sound-files";
+import { SoundFileRead } from "./sound-files";
 import type { DocsPage } from "./docs-links";
 import type { ThirdPartyLicense } from "./third-party-licenses";
 import type { AppLink } from "./app-links";
@@ -75,7 +75,7 @@ declare global {
       showAppMenu: (x: number, y: number) => void;
       onOpenExample: (callback: (themeId: string) => void) => () => void;
       selectImageFile: () => Promise<string | null>;
-      selectSoundFile: () => Promise<SoundFile | null>;
+      selectSoundFile: () => Promise<SoundFileRead | null>;
       /** Exports beside `lastPath` when given; resolves like a save. */
       exportStory: (
         files: ExportFiles,

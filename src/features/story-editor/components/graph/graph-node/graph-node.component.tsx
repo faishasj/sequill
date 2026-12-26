@@ -6,13 +6,12 @@ import {
   NodeResizeControl,
   Position,
   NodeProps,
-  ResizeParams,
   useConnection,
   useStore as useFlowStore,
   useUpdateNodeInternals,
 } from "@xyflow/react";
 import { Box, IconButton, Typography, useTheme } from "@mui/material";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CustomElement, NEW_NODE_SIZE_LIMITS, Node, Path, PATH_TYPE } from "@models";
 import {
   ActionRow,
@@ -23,8 +22,6 @@ import {
   PathLabelPart,
   getFixedNodeHeight,
   getNodeKind,
-  getNodeMinHeight,
-  getNodeResizeUpdate,
   getPathChances,
   getPathLabel,
   getUnwiredButtons,
@@ -45,8 +42,8 @@ import {
   selectSelectedNodeIds,
   selectSounds,
   selectVariables,
-  doUpdateNode,
 } from "@features/story-editor/store";
+import { useNodeResize } from "@features/story-editor/hooks/use-node-resize";
 import { ChevronLeftIcon, ChevronRightIcon, NodeKindIcon } from "@ui";
 import "./graph-node.component.css";
 
@@ -95,7 +92,6 @@ export const GraphNode: React.FC<NodeProps<Node>> = ({
   const { t: translate } = useTranslation();
   const theme = useTheme();
   const t = theme.palette.tokens;
-  const updateNode = useStore(doUpdateNode);
   // Flow edges arrive with the flow nodes' heights; the story's paths update a render earlier.
   const paths = useFlowStore((s) => s.edges as Path[]);
   const portals = useStore(selectPortals);
@@ -165,20 +161,9 @@ export const GraphNode: React.FC<NodeProps<Node>> = ({
   const portRowCount = unwiredButtons.length + outgoing.length;
   const rowCount = actionRows.length + portRowCount;
   const isFixedHeight = getFixedNodeHeight(data) !== undefined;
-  const minHeight = Math.max(NEW_NODE_SIZE_LIMITS.height.min, getNodeMinHeight(rowCount));
-
-  const resizeStartRef = useRef<ResizeParams | null>(null);
-  const onResizeStart = useCallback((_: unknown, params: ResizeParams) => {
-    resizeStartRef.current = params;
-  }, []);
-
-  const onResizeEnd = useCallback(
-    (_: unknown, params: ResizeParams) => {
-      const start = resizeStartRef.current;
-      const update = start && getNodeResizeUpdate(data, rowCount, start, params);
-      if (update) updateNode(id, update, translate("undo.resizeNode"));
-    },
-    [id, data, rowCount, updateNode, translate],
+  const { bodyRef, minHeight, onResizeStart, shouldResize, onResizeEnd, fitHeight } = useNodeResize(
+    { id, data, height },
+    rowCount,
   );
 
   const portBorder = (color: string) => `1px solid ${color}`;
@@ -317,6 +302,7 @@ export const GraphNode: React.FC<NodeProps<Node>> = ({
         />
 
         <Box
+          ref={bodyRef}
           className="graphNode__body"
           data-image-position={imagePosition}
           sx={{ flex: 1, minHeight: 0, display: "flex", overflow: "hidden" }}
@@ -486,16 +472,22 @@ export const GraphNode: React.FC<NodeProps<Node>> = ({
         )}
       </Box>
       {(isFixedHeight ? WIDTH_RESIZE_EDGES : RESIZE_EDGES).map((position) => (
-        <NodeResizeControl
+        <div
           key={position}
-          position={position}
-          className="graphNode__resizeEdge"
-          // xyflow applies both bounds whichever side is dragged, so a side passes only its own.
-          minWidth={position === "top" || position === "bottom" ? 0 : NEW_NODE_SIZE_LIMITS.width.min}
-          minHeight={position === "left" || position === "right" ? 0 : minHeight}
-          onResizeStart={onResizeStart}
-          onResizeEnd={onResizeEnd}
-        />
+          style={{ display: "contents" }}
+          onDoubleClick={position === "top" || position === "bottom" ? fitHeight : undefined}
+        >
+          <NodeResizeControl
+            position={position}
+            className="graphNode__resizeEdge"
+            // xyflow applies both bounds whichever side is dragged, so a side passes only its own.
+            minWidth={position === "top" || position === "bottom" ? 0 : NEW_NODE_SIZE_LIMITS.width.min}
+            minHeight={position === "left" || position === "right" ? 0 : minHeight}
+            onResizeStart={onResizeStart}
+            shouldResize={shouldResize}
+            onResizeEnd={onResizeEnd}
+          />
+        </div>
       ))}
     </>
   );

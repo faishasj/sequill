@@ -7,8 +7,9 @@ import { ReactFlow } from "@xyflow/react";
 import { GraphNode } from "@features/story-editor/components";
 import { Node, NodeData, PATH_TYPE, Story } from "@models";
 import { useStore } from "@store";
+import { getNodeMinHeight } from "@utils";
 import { node, path, playMusic, playSound, portalRef, set, sound, stopMusic, textVariable } from "../../fixtures/storyBuilder";
-import { installEditorDom, openStory } from "../../helpers/editor";
+import { installEditorDom, openStory, undo } from "../../helpers/editor";
 import { renderWithTheme } from "../../helpers/renderWithTheme";
 
 beforeAll(() => {
@@ -21,6 +22,7 @@ beforeAll(() => {
 });
 
 const nodeTypes = { GraphNode };
+const onNodeDoubleClick = jest.fn();
 
 const Canvas = () => {
   const { nodes, paths } = useStore((state) => state.story);
@@ -30,6 +32,7 @@ const Canvas = () => {
       nodes={nodes.map((n): Node => ({ ...n, ...size, type: "GraphNode", measured: size }))}
       edges={paths}
       nodeTypes={nodeTypes}
+      onNodeDoubleClick={(_, { id }) => onNodeDoubleClick(id)}
     />
   );
 };
@@ -110,5 +113,100 @@ describe("GraphNode", () => {
     setup({}, { nodes: [portalRef("a", "inn"), portalRef("b", "gone")], portals: [{ id: "inn", name: "The Inn" }], startNodeId: "a" });
     expect(canvasNode("a")).toHaveTextContent("The Inn");
     expect(canvasNode("b")).toHaveTextContent("Missing portal");
+  });
+});
+
+describe("double-clicking an edge", () => {
+  let contentHeight: number;
+
+  beforeEach(() => {
+    contentHeight = 248;
+    onNodeDoubleClick.mockReset();
+    const computed = window.getComputedStyle.bind(window);
+    jest.spyOn(window, "getComputedStyle").mockImplementation((element, pseudo) =>
+      (element as HTMLElement).style.height === "max-content"
+        ? ({ height: `${contentHeight}px` } as CSSStyleDeclaration)
+        : computed(element, pseudo),
+    );
+  });
+
+  afterEach(() => jest.restoreAllMocks());
+
+  const doubleClick = (edge: string) =>
+    fireEvent.doubleClick(canvasNode().querySelector(`.graphNode__resizeEdge.${edge}`));
+  const start = () => useStore.getState().story.nodes[0];
+
+  it.each(["top", "bottom"])("fits the height to the content from the %s edge", (edge) => {
+    contentHeight = 248.4;
+    setup();
+    const before = start();
+    doubleClick(edge);
+    expect(start()).toEqual({ ...before, height: getNodeMinHeight(0) + 249 });
+    undo();
+    expect(start()).toEqual(before);
+  });
+
+  it("stores the height without the footer rows", () => {
+    setup({ onExit: stopMusic() }, { paths: [path("start", "start")] });
+    expect(rows()).toHaveLength(2);
+    doubleClick("bottom");
+    expect(start().height).toBe(getNodeMinHeight(0) + 248);
+  });
+
+  it("stops at the minimum height", () => {
+    contentHeight = 4;
+    setup();
+    doubleClick("bottom");
+    expect(start().height).toBe(60);
+  });
+
+  it("leaves the height alone from a side", () => {
+    setup();
+    const before = start();
+    doubleClick("right");
+    expect(start()).toEqual(before);
+  });
+
+  it("doesn't count as double-clicking the node", () => {
+    setup();
+    doubleClick("bottom");
+    expect(onNodeDoubleClick).not.toHaveBeenCalled();
+    doubleClick("right");
+    expect(onNodeDoubleClick).toHaveBeenCalledWith("start");
+  });
+
+  it("adds no undo step when the node already fits", () => {
+    contentHeight = 100 - getNodeMinHeight(0);
+    setup();
+    doubleClick("bottom");
+    expect(useStore.getState()._undoStack).toEqual([]);
+  });
+});
+
+describe("dragging an edge", () => {
+  const drag = (edge: string, distance: number) => {
+    const handle = canvasNode().querySelector(`.graphNode__resizeEdge.${edge}`);
+    const at = (clientY: number) => ({ view: window, clientX: 50, clientY });
+    fireEvent.mouseDown(handle, at(100));
+    fireEvent.mouseMove(window, at(100 + distance));
+    fireEvent.mouseUp(window, at(100 + distance));
+  };
+  const start = () => useStore.getState().story.nodes[0];
+
+  it.each(["top", "bottom"])("ignores a tiny move of the %s edge", (edge) => {
+    setup();
+    const before = start();
+    drag(edge, 2);
+    expect(start()).toEqual(before);
+    expect(useStore.getState()._undoStack).toEqual([]);
+  });
+
+  it("resizes the node, in one undo step", () => {
+    setup();
+    const before = start();
+    drag("bottom", 40);
+    expect(start()).toMatchObject({ position: before.position, height: 140 });
+    undo();
+    expect(start()).toEqual(before);
   });
 });

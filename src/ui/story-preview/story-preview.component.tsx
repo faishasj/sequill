@@ -53,6 +53,7 @@ export const PagePreview: React.FC<PagePreviewProps> = ({ srcDoc, getRun, title 
         position: "relative",
         aspectRatio: `${STORY_PREVIEW_SIZE.width} / ${STORY_PREVIEW_SIZE.height}`,
         overflow: "hidden",
+        backgroundColor: "background.default",
       }}
     >
       {scale > 0 && (

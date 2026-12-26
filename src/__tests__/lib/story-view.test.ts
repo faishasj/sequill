@@ -957,6 +957,41 @@ describe("createPlayer", () => {
     expect(causes).toEqual(["start"]);
   });
 
+  it("leaves the music and sounds alone while handlers run for a resumed state", () => {
+    const { player, plays } = setup({
+      render: ({ nodeId }) => {
+        player.play("ding");
+        player.setMusic(nodeId === "a" ? "rain" : undefined);
+        if (hp(player.state()) !== 7) player.set(runStory.variableNames.hp.id, 7, "hp");
+      },
+    });
+    player.start(runStory);
+    const saved = { ...player.state(), music: "calm", variables: runStory.variables };
+    plays.length = 0;
+    player.resume(runStory, saved);
+    expect(plays).toEqual([]);
+    expect(player.state().music).toBe("calm");
+    expect(hp(player.state())).toBe(7);
+    player.play("door");
+    expect(plays).toEqual(["door"]);
+  });
+
+  it("plays what handlers ask for when one replies to a resumed state", () => {
+    let replies = false;
+    const { player, plays } = setup({
+      render: ({ nodeId }) => {
+        if (replies && nodeId === "a") player.reply("go");
+        player.play(nodeId);
+      },
+    });
+    player.start(runStory);
+    const saved = player.state();
+    plays.length = 0;
+    replies = true;
+    player.resume(runStory, saved);
+    expect(plays).toEqual(["b"]);
+  });
+
   it("asks to restart once a render in progress finishes", () => {
     let once = true;
     const ctx = setup({

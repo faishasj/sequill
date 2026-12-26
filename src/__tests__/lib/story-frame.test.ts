@@ -182,6 +182,35 @@ describe("runStoryFrame", () => {
       expect(states()).toEqual(["start", "reply"]);
     });
 
+    it("steps back without repeating the sounds entry handlers play", async () => {
+      const audio = installAudio();
+      const { send, reports } = setup();
+      const steps = buildRunStory(
+        story([node("a", "One"), node("b", "Two"), node("c", "Three")], [path("a", "b"), path("b", "c")], {
+          sounds: [sound("ding")],
+        }),
+      );
+      send({ type: "sounds", sounds: { ding: sound("ding").data } });
+      const sequill = (window as unknown as { sequill: ReturnType<typeof createScriptHost>["sequill"] }).sequill;
+      sequill.on("entry", () => sequill.play("ding"));
+      const reply = () => {
+        const text = document.getElementById("text") as HTMLInputElement;
+        text.value = "go";
+        text.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+      };
+      send({ type: "start", story: steps });
+      reply();
+      await decoded();
+      expect(audio.played).toHaveLength(2);
+      const [first] = reports.flatMap((r) => (r.type === "state" ? [r.state] : []));
+      send({ type: "resume", story: steps, state: JSON.parse(JSON.stringify(first)) });
+      await decoded();
+      expect(audio.played).toHaveLength(2);
+      reply();
+      await decoded();
+      expect(audio.played).toHaveLength(3);
+    });
+
     it("shows the sound button only for a story with sounds, and reports the author's click", () => {
       const { send, reports } = setup();
       send({ ...style, page: { ...page, mute: null } });

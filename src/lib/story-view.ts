@@ -431,6 +431,8 @@ export const createPlayer = (
   let typing = false;
   /** True while a reply waits for its texts to be embedded; other replies are ignored meanwhile. */
   let replying = false;
+  /** True while handlers run for a resumed state, which already holds the music and has played its sounds. */
+  let resuming = false;
   const ignore = (): void => undefined;
 
   /** `animate` types new entries out; a resumed state and an edited story show whole. */
@@ -462,6 +464,7 @@ export const createPlayer = (
   };
 
   const go = (next: RunState, cause: StateCause) => {
+    if (cause !== "script") resuming = cause === "resume";
     state = next;
     draw(cause !== "resume");
     onState(state, cause);
@@ -476,6 +479,7 @@ export const createPlayer = (
     const waiting = queue;
     queue = [];
     waiting.forEach((fn) => fn());
+    if (cause === "resume") resuming = false;
   };
 
   const skip = () => {
@@ -550,14 +554,18 @@ export const createPlayer = (
         submit(id === undefined ? text : id);
       }),
     restart: () => later(onRestart),
-    play: (soundId: string) => later(() => onPlay(soundId)),
-    setMusic: (soundId?: string) =>
+    play: (soundId: string) => {
+      if (!resuming) later(() => onPlay(soundId));
+    },
+    setMusic: (soundId?: string) => {
+      if (resuming) return;
       later(() => {
         if (!state || state.music === soundId) return;
         // No render: a "render" handler that sets the music would run again.
         state = engine.setMusic(state, soundId);
         onState(state, "script");
-      }),
+      });
+    },
   };
 };
 

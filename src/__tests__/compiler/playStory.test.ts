@@ -505,6 +505,34 @@ describe("an exported story with sounds", () => {
     expect(audio.playing()).toEqual(["door"]);
   });
 
+  it("keeps the music and repeats no sounds after a reload when the script's entry handlers play them", async () => {
+    const storage = memoryStorage();
+    const scripted = story(
+      [node("a", "Dusk."), node("b", "Storm."), node("c", "Calm.", { onEnter: playMusic("calm") })],
+      [path("a", "b"), path("b", "c")],
+      {
+        sounds: [sound("ding"), sound("storm"), sound("calm")],
+        script: `sequill.on("entry", (_, { nodeId }) => {
+          sequill.play("ding");
+          if (nodeId === "b") sequill.playMusic("storm");
+        });`,
+      },
+    );
+    const savedMusic = () => JSON.parse(storage.getItem("sequill:a")).state.music;
+    installAudio();
+    const play = playExport(scripted, { storage });
+    play.type("on");
+    expect(savedMusic()).toBe("storm");
+    play.type("on");
+    expect(savedMusic()).toBe("calm");
+
+    const reloaded = installAudio();
+    playExport(scripted, { storage });
+    await decoded();
+    expect(reloaded.playing()).toEqual(["calm"]);
+    expect(savedMusic()).toBe("calm");
+  });
+
   it("starts when the reader's mute can't be read", async () => {
     const storage = memoryStorage();
     storage.getItem = () => {

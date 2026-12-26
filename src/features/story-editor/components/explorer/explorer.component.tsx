@@ -100,7 +100,8 @@ const StoryExplorer: React.FC = () => {
   const selectedNodeIds = useStore(selectSelectedNodeIds);
   const selectedCommentIds = useStore(selectSelectedCommentIds);
   const activePortalId = useStore(selectActivePortalId);
-  const { variablesFraction, soundsFraction } = useStore(selectLayout);
+  const hasSounds = useStore(selectSounds).length > 0;
+  const { variablesFraction, soundsFraction, explorerFocus } = useStore(selectLayout);
   const setLayout = useStore(selectSetLayout);
   const setSelection = useStore(doSetSelection);
   const toggleNodeSelection = useStore(doToggleNodeSelection);
@@ -128,7 +129,7 @@ const StoryExplorer: React.FC = () => {
   const [tagMenu, setTagMenu] = useState<HTMLElement | null>(null);
   const [renamingTag, setRenamingTag] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState<Set<string>>(
-    () => new Set(selectSounds(useStore.getState()).length ? ["builtIn"] : ["builtIn", "sounds"]),
+    () => new Set(hasSounds ? ["builtIn"] : ["builtIn", "sounds"]),
   );
   const [bodyHeight, setBodyHeight] = useState(0);
 
@@ -149,6 +150,14 @@ const StoryExplorer: React.FC = () => {
       return next;
     });
   }, []);
+  useEffect(() => {
+    if (hasSounds) open("sounds");
+  }, [hasSounds, open]);
+  useEffect(() => {
+    if (!explorerFocus) return;
+    open(explorerFocus);
+    setLayout({ explorerFocus: null });
+  }, [explorerFocus, open, setLayout]);
   const variablesOpen = isOpen("variables");
   const soundsOpen = isOpen("sounds");
   const panes = getExplorerPanes({

@@ -159,7 +159,10 @@ export const SoundsSection: React.FC<{
       <SectionHeader
         title={t("sounds.sounds")}
         open={sectionOpen}
-        onToggle={() => toggle("sounds")}
+        onToggle={() => {
+          stop();
+          toggle("sounds");
+        }}
         count={sounds.length}
         onMenu={(position) => openMenu([{ label: t("sounds.add"), action: startNew }], position)}
       >

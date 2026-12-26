@@ -207,6 +207,21 @@ describe("the Sounds pane", () => {
     expect(screen.getByText("No sounds")).toBeInTheDocument();
   });
 
+  it("opens for the story's first sound, wherever it was added", () => {
+    act(() => useStore.getState().addSound(sound));
+    expect(row("▾ Sounds 1")).toBeInTheDocument();
+  });
+
+  it("opens when something links to it", async () => {
+    load([sound]);
+    await userEvent.click(row("▾ Sounds 1"));
+    expect(row("▸ Sounds 1")).toBeInTheDocument();
+    act(() => useStore.getState().setLayout({ explorerFocus: "sounds" }));
+    expect(row("▾ Sounds 1")).toBeInTheDocument();
+    await userEvent.click(row("▾ Sounds 1"));
+    expect(row("▸ Sounds 1")).toBeInTheDocument();
+  });
+
   it("follows the story opened next, whatever was open before", () => {
     load([sound]);
     expect(row("▾ Sounds 1")).toBeInTheDocument();

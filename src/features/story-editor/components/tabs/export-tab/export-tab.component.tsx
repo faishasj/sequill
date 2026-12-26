@@ -81,7 +81,9 @@ export const ExportTab: React.FC = () => {
   const goToSetting = useCallback(
     (field: ExportSummaryRow["field"]) =>
       setLayout(
-        field === "sounds" ? { sidebarView: "explorer" } : { sidebarView: "settings", settingsFocus: field },
+        field === "sounds"
+          ? { sidebarView: "explorer", explorerFocus: "sounds" }
+          : { sidebarView: "settings", settingsFocus: field },
       ),
     [setLayout],
   );

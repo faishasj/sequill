@@ -137,8 +137,10 @@ const useGoToSubject = () => {
           clearSelectedNode();
           return;
         case "variable":
+          setLayout({ sidebarView: "explorer", explorerFocus: "variables" });
+          return;
         case "sound":
-          setLayout({ sidebarView: "explorer" });
+          setLayout({ sidebarView: "explorer", explorerFocus: "sounds" });
           return;
         case "story":
           setActivePortalId(null);

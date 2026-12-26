@@ -35,7 +35,7 @@ describe("ExportTab", () => {
     setup({ sounds: [sound("bell"), sound("rain")] });
     act(() => useStore.getState().setLayout({ sidebarView: "export" }));
     await userEvent.click(button(/^Sounds\s*2 · 1 kB/));
-    expect(layout().sidebarView).toBe("explorer");
+    expect(layout()).toMatchObject({ sidebarView: "explorer", explorerFocus: "sounds" });
   });
 
   it("goes to a setting in Story settings", async () => {

@@ -41,7 +41,7 @@ describe("ProblemsPanel", () => {
     setup({ sounds: [sound("bell")] });
     act(() => useStore.getState().setLayout({ sidebarView: "settings" }));
     await userEvent.click(button("bell SOUND 1"));
-    expect(layout().sidebarView).toBe("explorer");
+    expect(layout()).toMatchObject({ sidebarView: "explorer", explorerFocus: "sounds" });
     expect(button("Never used")).toBeInTheDocument();
   });
 
@@ -67,7 +67,7 @@ describe("ProblemsPanel", () => {
     });
     act(() => useStore.getState().setLayout({ sidebarView: "settings" }));
     await userEvent.click(button(/^name.*VARIABLE/));
-    expect(layout().sidebarView).toBe("explorer");
+    expect(layout()).toMatchObject({ sidebarView: "explorer", explorerFocus: "variables" });
     await userEvent.click(button(/^The Inn PORTAL/));
     expect(useStore.getState().activePortalId).toBe("inn");
     await userEvent.click(button(/^Script/));

@@ -202,6 +202,16 @@ describe("previewing a sound", () => {
     expect(button("Play rain")).toBeInTheDocument();
   });
 
+  it("stops when the pane is collapsed", async () => {
+    open([bell]);
+    await click("Play bell");
+    await waitFor(() => expect(audio.playing()).toEqual(["bell"]));
+    await userEvent.click(screen.getByText("Sounds"));
+    expect(audio.playing()).toEqual([]);
+    await userEvent.click(screen.getByText("Sounds"));
+    expect(button("Play bell")).toBeInTheDocument();
+  });
+
   it("offers Play again once the sound ends", async () => {
     open([bell]);
     await click("Play bell");

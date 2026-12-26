@@ -2,6 +2,7 @@ import { t } from "@i18n";
 import { BUILT_IN_FUNCTIONS } from "../lib/runtime";
 import { checkScriptSyntax } from "./checkScriptSyntax";
 import { getScriptFunctions } from "./getScriptFunctions";
+import { getScriptStrings } from "./getScriptStrings";
 
 export interface ScriptProblem {
   from: number;
@@ -14,8 +15,8 @@ export interface ScriptProblem {
 
 const lineAt = (script: string, offset: number) => script.slice(0, offset).split("\n").length;
 
-/** Syntax errors, then definitions shadowing built-ins in source order; never execute scripts. */
-export const getScriptProblems = (script: string | undefined): ScriptProblem[] => {
+/** Syntax errors, then definitions shadowing built-ins, then calls playing unknown sounds; never execute scripts. */
+export const getScriptProblems = (script: string | undefined, soundNames: string[]): ScriptProblem[] => {
   if (!script?.trim()) return [];
   const problems: ScriptProblem[] = [];
   const syntaxError = checkScriptSyntax(script);
@@ -41,5 +42,16 @@ export const getScriptProblems = (script: string | undefined): ScriptProblem[] =
         severity: "warning",
       });
     });
+  getScriptStrings(script)
+    ?.filter((s) => s.playsSound && !soundNames.includes(s.value))
+    .forEach(({ value, from, to }) =>
+      problems.push({
+        from,
+        to,
+        line: lineAt(script, from),
+        message: t("scriptProblems.unknownSound", { name: value }),
+        severity: "warning",
+      }),
+    );
   return problems;
 };

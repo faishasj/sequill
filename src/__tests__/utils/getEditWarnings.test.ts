@@ -136,4 +136,9 @@ describe("getSoundDeletionWarning", () => {
       "2 nodes still play it. Those actions will stop working. The script still plays it. Those calls will stop working.",
     );
   });
+
+  it("counts a script that escapes the sound's name", () => {
+    const named = { ...s, sounds: [sound("bark", { name: "dog's bark" })], script: "sequill.play('dog\\'s bark');" };
+    expect(getSoundDeletionWarning(named, "bark")).toBe("The script still plays it. Those calls will stop working.");
+  });
 });

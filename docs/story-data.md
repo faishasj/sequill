@@ -34,7 +34,7 @@ Reference for persisted story data, editor model operations and migrations. See 
 
 ## Scripts
 
-- `Story.script` is JavaScript run on the story page (see [runtime contracts](story-runtime.md)); absent when blank. `getScriptFunctions(script)` lists the literal names passed to `sequill.define` with their lines — the function pickers, completions and Problems read names from it (`selectScriptFunctionNames` in the editor), so a name built at run time isn't offered. `getScriptProblems` checks syntax (`checkScriptSyntax`: acorn parses it as the story page runs it, a classic script starting on the line after its tag, so a top-level `return` or a `#!` line is an error; the same parser on the desktop and the web) and names that clash with built-ins
+- `Story.script` is JavaScript run on the story page (see [runtime contracts](story-runtime.md)); absent when blank. `getScriptFunctions(script)` lists the literal names passed to `sequill.define` with their lines — the function pickers, completions and Problems read names from it (`selectScriptFunctionNames` in the editor), so a name built at run time isn't offered. `getScriptProblems` checks syntax (`checkScriptSyntax`: acorn parses it as the story page runs it, a classic script starting on the line after its tag, so a top-level `return` or a `#!` line is an error; the same parser on the desktop and the web), names that clash with built-ins, and names passed to `sequill.play` or `sequill.playMusic` that no sound has
 
 ## Prompt
 

@@ -48,6 +48,15 @@ describe("ScriptPane", () => {
     expect(view.state.doc.toString()).toBe("");
   });
 
+  it("marks a call left behind when its sound is renamed", async () => {
+    const { code } = setup('sequill.play("bell");');
+    const marked = () => code.querySelector(".cm-lintRange-warning")?.textContent;
+    act(() => useStore.getState().updateSound("bell", { name: "gong" }));
+    await waitFor(() => expect(marked()).toBe('"bell"'));
+    act(() => useStore.getState().updateSound("bell", { name: "bell" }));
+    await waitFor(() => expect(marked()).toBeUndefined());
+  });
+
   it("takes focus when a problem sends the author to the script", () => {
     const { code } = setup();
     act(() => useStore.getState().setLayout({ runPaneFocus: "script" }));

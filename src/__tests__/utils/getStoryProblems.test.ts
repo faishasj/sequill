@@ -810,6 +810,27 @@ describe("getStoryProblems", () => {
       ]);
     });
 
+    it("finds a sound's name escaped in the script", () => {
+      const s = story([node("a", "Hi"), end("z")], [path("a", "z")], {
+        sounds: [sound("dog's bark")],
+        script: "sequill.play('dog\\'s bark');",
+      });
+      expect(getStoryProblems(s)).toEqual([]);
+    });
+
+    it("counts names in a script with a syntax error", () => {
+      const s = story([node("a", "Hi"), end("z")], [path("a", "z")], { sounds: [sound("door")], script: "sequill.play('door'" });
+      expect(problemsOf(s, "sound:door")).toEqual([]);
+    });
+
+    it("warns when the script plays a name no sound has", () => {
+      const s = story([node("a", "Hi", { onEnter: playMusic("rain") }), end("z")], [path("a", "z")], {
+        sounds: [sound("rain")],
+        script: "sequill.playMusic('rain');\nsequill.play('door');",
+      });
+      expect(problemsOf(s, "script")).toEqual(["Line 2: no sound is named “door”"]);
+    });
+
     it("warns about large files and a large total", () => {
       const nodes = [node("a", "Hi", { onEnter: playMusic("rain") }), end("z")];
       const large = story(nodes, [path("a", "z")], { sounds: [sound("rain", { data: megabytes(6) })] });

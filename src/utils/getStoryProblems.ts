@@ -33,6 +33,7 @@ import { t } from "@i18n";
 import { getCssHookProblems } from "./getCssHooks";
 import { getScriptFunctions } from "./getScriptFunctions";
 import { getScriptProblems } from "./getScriptProblems";
+import { getScriptStrings } from "./getScriptStrings";
 import { formatFileSize } from "./sounds";
 
 export type ProblemSeverity = "error" | "warning";
@@ -192,9 +193,12 @@ const severityOrder = (p: Problem) => (p.severity === "error" ? 0 : 1);
 /** Ids of the nodes using each variable or sound, by its id. */
 export type NodeUses = Map<string, Set<string>>;
 
-/** Whether the script writes the sound's name as a string, as `sequill.play` takes it. */
-export const namesSound = (script: string | undefined, name: string): boolean =>
-  ['"', "'", "`"].some((quote) => script?.includes(quote + name + quote));
+/** Whether the script writes a sound's name as a string, as `sequill.play` takes it. */
+export const getSoundNameCheck = (script: string | undefined): ((name: string) => boolean) => {
+  const strings = getScriptStrings(script);
+  if (strings) return (name) => strings.some((s) => s.value === name);
+  return (name) => ['"', "'", "`"].some((quote) => script?.includes(quote + name + quote));
+};
 
 const analyseStory = ({
   nodes,
@@ -540,7 +544,7 @@ const analyseStory = ({
     {
       key: "script",
       subject: { kind: "script" },
-      problems: getScriptProblems(script).map((p) => ({
+      problems: getScriptProblems(script, sounds.map((s) => s.name)).map((p) => ({
         severity: p.severity,
         message: t("problems.atLine", { line: p.line, message: p.message }),
       })),
@@ -559,10 +563,11 @@ const analyseStory = ({
     });
   });
 
+  const scriptNames = getSoundNameCheck(script);
   sounds.forEach((sound) => {
     const bytes = getSoundBytes(sound.data);
     const problems: Problem[] = [];
-    if (!soundUses.has(sound.id) && !namesSound(script, sound.name))
+    if (!soundUses.has(sound.id) && !scriptNames(sound.name))
       problems.push({ severity: "warning", message: t("problems.soundNeverUsed") });
     if (bytes > LARGE_SOUND_BYTES)
       problems.push({ severity: "warning", message: t("problems.soundLarge", { size: formatFileSize(bytes) }) });

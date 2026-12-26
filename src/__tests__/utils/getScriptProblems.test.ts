@@ -1,4 +1,4 @@
-import { getScriptCompletions, getScriptFunctions, getScriptProblems } from "@utils";
+import { getScriptCompletions, getScriptFunctions, getScriptProblems, getScriptStrings } from "@utils";
 
 describe("getScriptFunctions", () => {
   it("finds each literal name passed to sequill.define, with its line, in order", () => {
@@ -21,12 +21,12 @@ describe("getScriptFunctions", () => {
 
 describe("getScriptProblems", () => {
   it("has none for a blank or valid script", () => {
-    expect(getScriptProblems(undefined)).toEqual([]);
-    expect(getScriptProblems('sequill.define("roll", () => 4);')).toEqual([]);
+    expect(getScriptProblems(undefined, [])).toEqual([]);
+    expect(getScriptProblems('sequill.define("roll", () => 4);', [])).toEqual([]);
   });
 
   it("reports a syntax error where the parser stops, with the engine's message", () => {
-    const [problem] = getScriptProblems("const a = 1;\nconst b = (2;\n");
+    const [problem] = getScriptProblems("const a = 1;\nconst b = (2;\n", []);
     expect(problem).toMatchObject({ line: 2, severity: "error" });
     expect(problem.message).toMatch(/^syntax error: /);
     expect(problem.from).toBeGreaterThanOrEqual("const a = 1;\n".length);
@@ -34,7 +34,7 @@ describe("getScriptProblems", () => {
 
   it("warns about functions defined under a built-in's name, covering their line", () => {
     const script = 'let x;\nsequill.define("random", () => 4);';
-    expect(getScriptProblems(script)).toEqual([
+    expect(getScriptProblems(script, [])).toEqual([
       {
         from: 7,
         to: script.length,
@@ -43,6 +43,42 @@ describe("getScriptProblems", () => {
         severity: "warning",
       },
     ]);
+  });
+
+  it("warns about playing a sound the story doesn't have, where the script names it", () => {
+    const script = 'sequill.play("rain");\nsequill.playMusic("rian");';
+    const from = script.indexOf('"rian"');
+    expect(getScriptProblems(script, ["rain"])).toEqual([
+      { from, to: from + 6, line: 2, message: "no sound is named “rian”", severity: "warning" },
+    ]);
+  });
+
+  it.each([
+    ["an escaped name", "sequill.play('dog\\'s bark');"],
+    ["a name in a template", "sequill.play(`dog's bark`);"],
+    ["a name built at run time", 'sequill.play("bark" + n); sequill.play(`bark ${n}`); sequill.play(name);'],
+    ["a comment", '// sequill.play("gone");'],
+    ["another object's play", 'video.play("gone"); sequill.set("gone", 1);'],
+  ])("accepts %s", (_, script) => {
+    expect(getScriptProblems(script, ["dog's bark"])).toEqual([]);
+  });
+
+  it("reports only the syntax error while the script can't be read", () => {
+    expect(getScriptProblems('sequill.play("gone");\nlet = (;', []).map((p) => p.severity)).toEqual(["error"]);
+  });
+});
+
+describe("getScriptStrings", () => {
+  it("reads each literal string with its escapes resolved, and whether a call plays it", () => {
+    expect(getScriptStrings("sequill.play('a\\'b', x); say(`c`);")).toEqual([
+      { value: "a'b", from: 13, to: 19, playsSound: true },
+      { value: "c", from: 29, to: 32, playsSound: false },
+    ]);
+  });
+
+  it("has none without a script, and can't say while the syntax is wrong", () => {
+    expect(getScriptStrings(undefined)).toEqual([]);
+    expect(getScriptStrings('play("a"')).toBeNull();
   });
 });
 

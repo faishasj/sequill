@@ -26,14 +26,15 @@ export const ScriptPane: React.FC = () => {
     () => [...variables.map((v) => v.name), ...PROSE_MAGIC_VARIABLES.map((v) => v.name)],
     [variables],
   );
+  const soundNames = useMemo(() => sounds.map((s) => s.name), [sounds]);
   const getCompletions = useCallback(
-    (textBefore: string) => getScriptCompletions(textBefore, names, sounds.map((s) => s.name)),
-    [names, sounds],
+    (textBefore: string) => getScriptCompletions(textBefore, names, soundNames),
+    [names, soundNames],
   );
   const getDiagnostics = useCallback(
     (script: string): CodeDiagnostic[] =>
-      getScriptProblems(script).map(({ from, to, message, severity }) => ({ from, to, message, severity })),
-    [],
+      getScriptProblems(script, soundNames).map(({ from, to, message, severity }) => ({ from, to, message, severity })),
+    [soundNames],
   );
 
   useEffect(() => {

@@ -53,6 +53,7 @@ export * from "./getExportSummary";
 export * from "./checkScriptSyntax";
 export * from "./getScriptFunctions";
 export * from "./getScriptProblems";
+export * from "./getScriptStrings";
 export * from "./getScriptCompletions";
 export * from "./getHookCompletions";
 export * from "./floatScrollbars";

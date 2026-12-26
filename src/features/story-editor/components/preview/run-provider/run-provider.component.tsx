@@ -52,7 +52,6 @@ export interface RunSession {
   scriptErrors: string[];
   /** The Run frame's document; a new `key` reloads it. */
   frame: RunFrame;
-  /** The last frame to show the run: stays on screen, stopped, until `frame` has drawn. */
   drawnFrame: RunFrame | null;
   attachFrame: (win: Window | null) => void;
   clearDrawnFrame: () => void;

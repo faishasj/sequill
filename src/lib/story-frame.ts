@@ -74,7 +74,6 @@ export const runStoryFrame = (
     port.post({ type: "state", state, cause });
     if (drawn) return;
     drawn = true;
-    // The second callback runs once the first frame has been painted.
     win.requestAnimationFrame(() => win.requestAnimationFrame(() => port.post({ type: "drawn" })));
   };
   const player = assemble(

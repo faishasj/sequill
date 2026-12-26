@@ -27,6 +27,7 @@
   "errorsWarning_one": "{count} error can stop the run.",
   "errorsWarning_other": "{count} errors can stop the run.",
   "showProblems": "Show problems",
+  "exporting": "Exporting…",
   "exportStory": "Export story…",
   "downloadStory": "Export story",
   "exportedTo": "{label} to",

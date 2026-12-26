@@ -8,6 +8,7 @@ import { MemoryRouter } from "react-router";
 import { Story } from "@models";
 import { useStore } from "@store";
 import { useStoryFileHandlers } from "../../../features/story-editor/hooks/use-story-file-handlers";
+import { SLOW_STORY_SIZE } from "../../../features/story-editor/hooks/opening-story";
 import { node, sound, story as newStory } from "../../fixtures/storyBuilder";
 import { installEditorDom, openStory } from "../../helpers/editor";
 import { renderWithTheme } from "../../helpers/renderWithTheme";
@@ -82,7 +83,7 @@ describe("saving", () => {
     api.saveStory.mockResolvedValue({ filePath: FILE });
     rename("Gale");
     await choose("onSave");
-    expect(api.saveStory).toHaveBeenCalledWith(expect.any(String));
+    expect(api.saveStory).toHaveBeenCalledWith(expect.any(String), undefined, expect.any(Function));
     expect(JSON.parse(api.saveStory.mock.calls[0][0])).toMatchObject({ title: "Gale", sounds: [{ id: "bell" }] });
     expect(state().filePath).toBe(FILE);
     expect(state().userData.recentFiles[0]).toMatchObject({ filePath: FILE });
@@ -107,6 +108,48 @@ describe("saving", () => {
     await choose("onSave");
     expect(state().filePath).toBeNull();
     expect(state().layout.errorMessage).toBe("Couldn't save the story: disk full");
+  });
+
+  it("says it's saving until the file is written", async () => {
+    await setup(FILE);
+    let finish: (result: { filePath: string }) => void;
+    api.saveStory.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    act(() => void menu.onSave());
+    await waitFor(() => expect(api.saveStory).toHaveBeenCalled());
+    expect(state().layout.savingFile).toBe(true);
+    await act(async () => finish({ filePath: FILE }));
+    expect(state().layout.savingFile).toBe(false);
+  });
+
+  it.each(["onSave", "onSaveAs"] as const)("says it's saving only once %s has a place to save", async (item) => {
+    await setup();
+    let pick: () => void;
+    let finish: (result: { filePath: string } | null) => void;
+    const ask = (onPicked: () => void) => {
+      pick = onPicked;
+      return new Promise((resolve) => (finish = resolve));
+    };
+    api.saveStory.mockImplementation((_json, _path, onPicked) => ask(onPicked));
+    api.saveStoryAs.mockImplementation((_json, onPicked) => ask(onPicked));
+    act(() => void menu[item]());
+    await waitFor(() => expect(pick).toBeDefined());
+    expect(state().layout.savingFile).toBe(false);
+    act(() => pick());
+    expect(state().layout.savingFile).toBe(true);
+    await act(async () => finish({ filePath: FILE }));
+    expect(state().layout.savingFile).toBe(false);
+  });
+
+  it("stops saying it's saving when a save fails", async () => {
+    await setup();
+    api.saveStoryAs.mockImplementation((_json, onPicked) => {
+      onPicked();
+      return Promise.reject(new Error("gone"));
+    });
+    await act(async () => {
+      await expect(menu.onSaveAs() as unknown as Promise<void>).rejects.toThrow("gone");
+    });
+    expect(state().layout.savingFile).toBe(false);
   });
 
   it("downloads the story", async () => {
@@ -139,6 +182,25 @@ describe("opening", () => {
     await discardDialog();
     await userEvent.click(screen.getByRole("button", { name: "Discard changes" }));
     expect(state().story.title).toBe("Squall");
+  });
+
+  it("shows no opening notice behind a question or after a file that can't be opened", async () => {
+    await setup();
+    rename("Gale");
+    const large = { script: "x".repeat(SLOW_STORY_SIZE) };
+    api.openStory.mockResolvedValue(file("/stories/squall.sequill", "Squall", large));
+    await choose("onOpen");
+    await discardDialog();
+    expect(state().layout.openingTitle).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Discard changes" }));
+    expect(state().layout.openingTitle).toBe("squall");
+    await waitFor(() => expect(state().story.title).toBe("Squall"));
+
+    act(() => state().setLayout({ openingTitle: null }));
+    api.openStory.mockResolvedValue({ filePath: "/stories/notes.json", storyJson: `"${large.script}"` });
+    await choose("onOpen");
+    await waitFor(() => expect(state().layout.errorMessage).toContain("notes"));
+    expect(state().layout.openingTitle).toBeNull();
   });
 
   it("saves changes to the story's file instead of asking", async () => {

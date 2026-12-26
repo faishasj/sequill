@@ -22,6 +22,7 @@
   "resizePanel": "Resize panel",
   "resizeInspector": "Resize inspector",
   "windowTitle": "{title} — Sequill",
+  "opening": "Opening “{title}”…",
   "saveFailed": "Couldn't save the story: {reason}",
   "autosaveFailed": "Couldn't save “{file}”: {reason}",
   "recoveryFailed": "Couldn't save a recovery copy: {reason}",

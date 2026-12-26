@@ -14,6 +14,7 @@ import { openStoryFile, parseRecovery, Recovery } from "@utils";
 import type { StoryFileRead } from "../../../../story-files";
 import { exampleStories } from "../../../../examples";
 import { addStoryToRecent, keepOpenedStory } from "@features/story-editor/hooks/keep-opened-story";
+import { Opening, pickStory, readStory } from "@features/story-editor/hooks/opening-story";
 import {
   autosaveSettled,
   forgetUnkeptStory,
@@ -90,10 +91,10 @@ export const MainMenu = () => {
   );
 
   const openResult = useCallback(
-    (read: StoryFileRead | null) => {
-      if (!read) return;
+    (read: StoryFileRead, opening: Opening) => {
       const opened = openStoryFile(read);
       if ("error" in opened) {
+        opening.hide();
         setError(opened.error);
         return;
       }
@@ -101,7 +102,10 @@ export const MainMenu = () => {
       const { loadCount } = useStore.getState();
       keepOpenedStory(read.filePath, story.title, (filePath) => {
         // A completed import remains in Recent but must not replace a story opened meanwhile.
-        if (!showing.current || useStore.getState().loadCount !== loadCount) return;
+        if (!showing.current || useStore.getState().loadCount !== loadCount) {
+          opening.hide();
+          return;
+        }
         if (filePath) {
           loadStory(story, filePath);
           addStoryToRecent(filePath, story.title);
@@ -116,9 +120,11 @@ export const MainMenu = () => {
 
   const handleOpen = useCallback(async () => {
     if (!readyRef.current) return;
-    const result = await window.menuAPI.openStory();
+    const picked = await pickStory();
+    if (!picked) return;
     // A recovery prompt can appear while the picker is open; defer opening until ready.
-    if (readyRef.current) openResult(result);
+    if (readyRef.current) openResult(picked.read, picked.opening);
+    else picked.opening.hide();
   }, [openResult]);
 
   const openFileRequest = useRef(0);
@@ -134,13 +140,17 @@ export const MainMenu = () => {
     }
     // An empty take must not cancel a request already in flight.
     const request = ++openFileRequest.current;
-    const result = await window.menuAPI.openStoryByPath(filePath);
-    if (request !== openFileRequest.current) return;
+    const { read, opening } = await readStory(filePath);
+    if (request !== openFileRequest.current) {
+      opening.hide();
+      return;
+    }
     if (!showing.current) {
+      opening.hide();
       window.menuAPI.giveBackFileToOpen(filePath, taken.request);
       return;
     }
-    openResult(result);
+    openResult(read, opening);
   }, [openResult]);
 
   useEffect(() => {

@@ -6,7 +6,7 @@ import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ExportTab } from "@features/story-editor/components";
 import { useStore } from "@store";
-import { node, playSound, sound } from "../../fixtures/storyBuilder";
+import { node, path, playSound, responseMeans, sound } from "../../fixtures/storyBuilder";
 import { installEditorDom, openStory } from "../../helpers/editor";
 import { renderWithTheme } from "../../helpers/renderWithTheme";
 
@@ -28,7 +28,11 @@ const setup = (story: Parameters<typeof openStory>[0] = {}, filePath: string | n
 
 const layout = () => useStore.getState().layout;
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
-const exportNow = () => userEvent.click(button("Export story…"));
+const startExport = () => userEvent.click(button("Export story…"));
+const exportNow = async () => {
+  await startExport();
+  await waitFor(() => expect(button("Export story…")).toBeInTheDocument());
+};
 
 describe("ExportTab", () => {
   it("summarises the sounds and goes to them", async () => {
@@ -71,6 +75,35 @@ describe("ExportTab", () => {
     });
     await exportNow();
     expect(exportStory).toHaveBeenLastCalledWith(expect.anything(), "Storm", "html", "/site/storm.html");
+  });
+
+  it("exports once however often it's asked, and again once that's done", async () => {
+    setup();
+    let finish: (result: null) => void;
+    exportStory.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    await startExport();
+    expect(button("Exporting…")).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(button("Exporting…"));
+    await waitFor(() => expect(exportStory).toHaveBeenCalledTimes(1));
+    await act(async () => finish(null));
+    await startExport();
+    await waitFor(() => expect(exportStory).toHaveBeenCalledTimes(2));
+    await act(async () => finish(null));
+  });
+
+  it("shows the meaning model loading, and says when it can't be", async () => {
+    let finish: (bytes: null) => void;
+    window.menuAPI.readMeaningModel = () => new Promise((resolve) => (finish = resolve));
+    setup({
+      nodes: [node("start", "Start"), node("end", "End", { isEndNode: true })],
+      paths: [path("start", "end", [responseMeans("go")])],
+    });
+    await startExport();
+    expect(await screen.findByRole("progressbar", { name: "Loading meaning model" })).toBeInTheDocument();
+    await act(async () => finish(null));
+    expect(layout()).toMatchObject({ exporting: null, errorMessage: expect.stringContaining("Couldn't export the story") });
+    expect(button("Export story…")).toBeInTheDocument();
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
   });
 
   it("remembers an unsaved story's export only while it's open", async () => {

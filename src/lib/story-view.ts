@@ -391,6 +391,11 @@ export const createStoryView = (doc: Document, actions: StoryViewActions, events
     }
   };
 
+  const holdReply = (reply: string | null) => {
+    text.value = reply === null ? "" : reply;
+    text.readOnly = reply !== null;
+  };
+
   const destroy = () => {
     text.removeEventListener("keydown", onKeyDown);
     buttons.removeEventListener("click", onClick);
@@ -402,7 +407,7 @@ export const createStoryView = (doc: Document, actions: StoryViewActions, events
     doc.defaultView.removeEventListener("resize", onResize);
   };
 
-  return { render, type, typing: () => untyped.length > 0, finishTyping, destroy };
+  return { render, type, typing: () => untyped.length > 0, finishTyping, holdReply, destroy };
 };
 
 export type StateCause = "start" | "resume" | "reply" | "advance" | "reveal" | "script";
@@ -432,8 +437,8 @@ export const createPlayer = (
   let typing = false;
   /** The fraction of a character left over from the last tick. */
   let owed = 0;
-  /** True while a reply waits for its texts to be embedded; other replies are ignored meanwhile. */
-  let replying = false;
+  /** The state a reply waiting for its texts to be embedded was sent from; other replies are ignored meanwhile. */
+  let replying: RunState | null = null;
   /** True while handlers run for a resumed state, which already holds the music and has played its sounds. */
   let resuming = false;
   const ignore = (): void => undefined;
@@ -471,7 +476,17 @@ export const createPlayer = (
     }
   };
 
+  const stopReplying = () => {
+    if (!replying) return;
+    replying = null;
+    view.holdReply(null);
+  };
+
   const go = (next: RunState, cause: StateCause) => {
+    const jumped = cause === "start" || cause === "resume";
+    if (replying && (jumped || next.currentNodeId !== replying.currentNodeId || next.inputMode !== replying.inputMode)) {
+      stopReplying();
+    }
     if (cause !== "script") resuming = cause === "resume";
     state = next;
     draw(cause !== "resume");
@@ -508,13 +523,14 @@ export const createPlayer = (
   const submit = (reply: string) => {
     if (!state || replying) return;
     const asked = state;
-    replying = true;
+    replying = asked;
     warm(engine.meaningTexts(story, state, reply), () => {
-      replying = false;
-      if (!state || state.currentNodeId !== asked.currentNodeId || state.inputMode !== asked.inputMode) return;
+      if (replying !== asked) return;
+      stopReplying();
       const next = engine.submit(story, state, reply);
       if (next !== state) go(next, "reply");
     });
+    if (replying === asked) view.holdReply(reply);
   };
 
   return {
@@ -550,6 +566,7 @@ export const createPlayer = (
     stop: () => {
       clearTimeout(timer);
       typing = false;
+      replying = null;
       state = null;
     },
     submit,
@@ -611,6 +628,7 @@ export const assemblePlayer = (
   onRestart: () => void,
   meaning: () => MeaningModel | null,
   onMuted: (muted: boolean) => void,
+  whenMeaningLoaded: (done: () => void) => void = (done) => done(),
 ) => {
   const script = parts.createScriptHost(random, onError);
   (doc.defaultView as unknown as { sequill: unknown }).sequill = script.sequill;
@@ -630,9 +648,15 @@ export const assemblePlayer = (
     },
   );
   const warm = (texts: string[], done: () => void) => {
-    const model = texts.length ? meaning() : null;
-    if (model) model.warm(texts, done);
-    else done();
+    if (!texts.length) {
+      done();
+      return;
+    }
+    whenMeaningLoaded(() => {
+      const model = meaning();
+      if (model) model.warm(texts, done);
+      else done();
+    });
   };
   const sound = parts.createSoundPlayer(doc, parts.getSoundIconHtml, () => player.story(), onMuted, onError);
   const onStep = (state: RunState, cause: StateCause) => {

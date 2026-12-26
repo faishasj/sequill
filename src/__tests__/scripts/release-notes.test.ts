@@ -80,6 +80,7 @@ describe("fillReleaseNotes", () => {
     const notes = fillReleaseNotes(template, "1.1.0", "* Add audio nodes");
     expect(notes).not.toContain("{{");
     expect(notes).toContain("`Sequill-1.1.0-arm64.dmg`");
+    expect(notes).toContain("`Sequill-1.1.0.Setup.exe`");
     expect(notes).toContain("`sequill-1.1.0-1.x86_64.rpm`");
     expect(notes.indexOf("* Add audio nodes")).toBeGreaterThan(notes.indexOf("## What's new"));
     expect(notes.indexOf("* Add audio nodes")).toBeLessThan(notes.indexOf("## Download"));

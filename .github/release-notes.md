@@ -12,7 +12,7 @@ Sequill is a free, open-source desktop application for creating interactive fict
 | --- | --- |
 | macOS, Apple silicon | `Sequill-{{version}}-arm64.dmg` |
 | macOS, Intel | `Sequill-{{version}}-x64.dmg` |
-| Windows (x64) | `Sequill-{{version}} Setup.exe` |
+| Windows (x64) | `Sequill-{{version}}.Setup.exe` |
 | Debian, Ubuntu (x64) | `sequill_{{version}}_amd64.deb` |
 | Fedora, openSUSE (x64) | `sequill-{{version}}-1.x86_64.rpm` |
 

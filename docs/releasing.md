@@ -5,7 +5,7 @@ Pushing a version tag runs `.github/workflows/release.yml`. It makes a draft Git
 | Platform | Installers |
 | --- | --- |
 | macOS, Apple Silicon (arm64) and Intel (x64) | `Sequill-<version>-<arch>.dmg` to install from, a `.zip` of each for updates |
-| Windows (x64) | `Sequill-<version> Setup.exe` and the Squirrel update files |
+| Windows (x64) | `Sequill-<version>.Setup.exe` and the Squirrel update files |
 | Linux (x64) | `.deb` and `.rpm` |
 
 Publish the draft by hand to make it public. Installed copies on macOS and Windows find published updates through update.electronjs.org within a few hours, download them in the background and offer to restart (see `src/updates.ts`). Drafts and prereleases are never offered. macOS builds are signed and notarised when the required Apple secrets are set (see [code signing](code-signing.md)); Windows builds are unsigned.

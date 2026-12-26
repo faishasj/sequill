@@ -1,6 +1,7 @@
 import type { createEngine, Engine, OutputEntry, RunState, RunStory } from "./engine";
-import type { createRuntimeScope, RuntimeContent } from "./runtime";
+import type { createRuntimeScope } from "./runtime";
 import type { createScriptHost, ScriptNodeInfo } from "./script-host";
+import type { createPictureStore } from "./picture-store";
 import type { createMeaningModel, decodeMeaningModel, MeaningModel } from "./meaning";
 
 export const DEFAULT_RESTART_LABEL = "Restart";
@@ -542,6 +543,7 @@ export interface PlayerParts {
   createStoryView: typeof createStoryView;
   createPlayer: typeof createPlayer;
   createScriptHost: typeof createScriptHost;
+  createPictureStore: typeof createPictureStore;
   createMeaningModel: typeof createMeaningModel;
   decodeMeaningModel: typeof decodeMeaningModel;
 }
@@ -602,48 +604,13 @@ export const playStory = (
   meaningModel: string | null,
 ) => {
   const store = saveKey ? storage : null;
+  const pictures = store ? parts.createPictureStore(story) : null;
   let saving = !!store;
-
-  const pictures: Record<string, string> = {};
-  const pictureIds: Record<string, string> = {};
-  const listPictures = (content: RuntimeContent) =>
-    content.forEach((part) => {
-      if (typeof part !== "string") {
-        part.branches.forEach((b) => listPictures(b.content));
-        return;
-      }
-      (part.match(/<img src="data:[^"]*"/g) || []).forEach((tag) => {
-        const url = tag.slice(10, -1);
-        if (pictureIds[url]) return;
-        let hash = 0;
-        for (let i = 0; i < url.length; i++) hash = (Math.imul(hash, 31) + url.charCodeAt(i)) >>> 0;
-        const id = url.length + "-" + hash;
-        pictureIds[url] = id;
-        pictures[id] = url;
-      });
-    });
-  if (store) Object.keys(story.nodes).forEach((id) => listPictures(story.nodes[id].content));
-
-  const packPictures = (html: string) =>
-    html.replace(/<img src="(data:[^"]*)"/g, (tag, url) =>
-      pictureIds[url] ? `<img src="sequill-picture:${pictureIds[url]}"` : tag,
-    );
-  const unpackPictures = (html: string) =>
-    html.replace(/<img src="sequill-picture:([^"]*)">/g, (_tag, id) =>
-      pictures[id] ? `<img src="${pictures[id]}">` : "",
-    );
-  const convertHtml = (state: RunState, convert: (html: string) => string): RunState =>
-    Object.assign({}, state, {
-      outputLog: state.outputLog.map((entry) =>
-        entry.type === "node-content" ? Object.assign({}, entry, { content: convert(entry.content) }) : entry,
-      ),
-      pending: state.pending && Object.assign({}, state.pending, { content: convert(state.pending.content) }),
-    });
 
   const save = (state: RunState) => {
     if (!saving) return;
     try {
-      store.setItem(saveKey, JSON.stringify({ v: 1, state: convertHtml(state, packPictures) }));
+      store.setItem(saveKey, JSON.stringify({ v: 1, state: pictures.pack(state) }));
     } catch (e) {
       saving = false;
       console.error("Sequill: can't save progress: " + (e instanceof Error ? e.message : String(e)));
@@ -667,7 +634,7 @@ export const playStory = (
       Array.isArray(state.outputLog) &&
       Array.isArray(state.callStack) &&
       Array.isArray(state.buttons);
-    return valid ? convertHtml(state, unpackPictures) : null;
+    return valid ? pictures.unpack(state) : null;
   };
 
   const restart = () => {

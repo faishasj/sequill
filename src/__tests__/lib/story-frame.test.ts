@@ -6,6 +6,7 @@ import { FrameCommand, FramePort, FrameReport, runStoryFrame } from "../../lib/s
 import { assemblePlayer, createPlayer, createStoryView } from "../../lib/story-view";
 import { createRuntimeScope } from "../../lib/runtime";
 import { createScriptHost } from "../../lib/script-host";
+import { createPictureStore } from "../../lib/picture-store";
 import { createMeaningModel, decodeMeaningModel } from "../../lib/meaning";
 import { compileRunFrame } from "../../utils/compileStory";
 import { node, numberVariable, path, responseMeans, story } from "../fixtures/storyBuilder";
@@ -17,6 +18,7 @@ const parts = {
   createStoryView,
   createPlayer,
   createScriptHost,
+  createPictureStore,
   createMeaningModel,
   decodeMeaningModel,
 };

@@ -27,6 +27,7 @@ export const newStory = (
     ...(newStories.meaningModel !== undefined && { meaningModel: newStories.meaningModel }),
     ...(newStories.meaningThreshold !== undefined && { meaningThreshold: newStories.meaningThreshold }),
     ...(newStories.typewriter && { typewriter: true }),
+    ...(newStories.typewriterSpeed !== undefined && { typewriterSpeed: newStories.typewriterSpeed }),
     ...(newStories.rememberProgress === false && { rememberProgress: false }),
   };
 };

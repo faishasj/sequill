@@ -4,6 +4,8 @@ import { buildRunStory, createEngine } from "../lib/engine";
 import { assemblePlayer, createPlayer, createStoryView, getStoryBodyHtml, playStory } from "../lib/story-view";
 import { createScriptHost } from "../lib/script-host";
 import { createMeaningModel, decodeMeaningModel } from "../lib/meaning";
+import { createSoundPlayer, getSoundIconHtml } from "../lib/sound";
+import { isSoundData } from "../sound-files";
 import { getMeaningModelInfo } from "../meaning-models";
 import { usesMeaning } from "./meaningConditions";
 import { createWindowPort, runStoryFrame } from "../lib/story-frame";
@@ -23,16 +25,17 @@ const getScript = (story: Story) => (story.script?.trim() ? story.script : "");
 /** Text for an inline `<script>`: `</script` is escaped so the script can't close its tag early. */
 const inlineScript = (js: string) => js.replace(/<\/(script)/gi, "<\\/$1");
 
-const getHtml = (story: Story, options: ExportOptions, js: string, meaning: string | undefined, themeCss: string) => {
+type PageData = { path: string; js: string | undefined }[];
+
+const getHtml = (story: Story, options: ExportOptions, js: string, data: PageData, themeCss: string) => {
   const script = getScript(story);
-  const meaningBlock = meaning === undefined
-    ? ""
-    : options.embedJs
-      ? `<script>\n${meaning}\n  </script>\n    `
-      : `<script src='js/meaning.js'></script>\n    `;
+  const dataBlock = data
+    .filter(({ js }) => js !== undefined)
+    .map(({ path, js }) => (options.embedJs ? `<script>\n${js}\n  </script>\n    ` : `<script src='${path}'></script>\n    `))
+    .join("");
   const playerBlock = options.embedJs
-    ? `${meaningBlock}<script>\n${js}\n  </script>`
-    : `${meaningBlock}<script src='js/index.js'></script>`;
+    ? `${dataBlock}<script>\n${js}\n  </script>`
+    : `${dataBlock}<script src='js/index.js'></script>`;
   const scriptBlock = !script
     ? ""
     : options.embedJs
@@ -80,7 +83,9 @@ export const getPlayerPartsJs = () => `{
   createPlayer: ${createPlayer.toString()},
   createScriptHost: ${createScriptHost.toString()},
   createMeaningModel: ${createMeaningModel.toString()},
-  decodeMeaningModel: ${decodeMeaningModel.toString()}
+  decodeMeaningModel: ${decodeMeaningModel.toString()},
+  createSoundPlayer: ${createSoundPlayer.toString()},
+  getSoundIconHtml: ${getSoundIconHtml.toString()}
 }`;
 
 /** Where an export keeps the reader's progress, or null when the story doesn't remember it. */
@@ -98,12 +103,22 @@ const getJs = (story: Story) =>
   ${STORAGE_JS},
   location,
   ${toScriptJson(getSaveKey(story))},
-  typeof window.sequillMeaningModel === "string" ? window.sequillMeaningModel : null
+  typeof window.sequillMeaningModel === "string" ? window.sequillMeaningModel : null,
+  window.sequillSounds || null,
+  ${toScriptJson(`sequill-muted:${story.startNodeId}`)}
 );`;
 
 /** Model licence and base64 data, loaded before the player. */
 const getMeaningJs = (story: Story, base64: string) =>
   `/*\n${getMeaningModelInfo(story.meaningModel).notice.replace(/\*\//g, "* /")}\n*/\nwindow.sequillMeaningModel = ${JSON.stringify(base64)};`;
+
+export const getSoundData = (story: Pick<Story, "sounds">): Record<string, string> =>
+  Object.fromEntries((story.sounds ?? []).filter((s) => isSoundData(s.data)).map((s) => [s.id, s.data]));
+
+const getSoundsJs = (story: Story) => {
+  const sounds = getSoundData(story);
+  return Object.keys(sounds).length ? `window.sequillSounds = ${toScriptJson(sounds)};` : undefined;
+};
 
 /** Embed the model only for stories using `means`; ZIP exports put it in js/meaning.js. */
 export const compileStory = (
@@ -113,11 +128,17 @@ export const compileStory = (
 ): ExportFiles => {
   const js = getJs(story);
   const meaning = usesMeaning(story) ? getMeaningJs(story, meaningModel) : undefined;
+  const sounds = getSoundsJs(story);
   const themeCss = getThemeCss(story.theme);
-  const html = getHtml(story, options, js, meaning, themeCss);
+  const data = [
+    { path: "js/meaning.js", js: meaning },
+    { path: "js/sounds.js", js: sounds },
+  ];
+  const html = getHtml(story, options, js, data, themeCss);
   return {
     html,
     meaning: options.embedJs ? undefined : meaning,
+    sounds: options.embedJs ? undefined : sounds,
     js: options.embedJs ? undefined : js,
     script: options.embedJs || !getScript(story) ? undefined : getScript(story),
     themeCss: options.embedCss || !themeCss ? undefined : themeCss,

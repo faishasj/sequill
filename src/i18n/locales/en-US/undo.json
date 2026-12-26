@@ -25,6 +25,10 @@
   "deleteVariable": "delete variable",
   "updateVariable": "update variable",
   "reorderVariables": "reorder variables",
+  "addSound": "add sound",
+  "deleteSound": "delete sound",
+  "updateSound": "update sound",
+  "reorderSounds": "reorder sounds",
   "renamePortal": "rename portal",
   "editVariable": "edit variable",
   "editNodeContent": "edit node content",
@@ -81,6 +85,7 @@
   "updateStoryTitle": "update story title",
   "updateStoryDescription": "update story description",
   "setTypewriter": "set typewriter",
+  "setTypewriterSpeed": "set typewriter speed",
   "setRememberProgress": "set remember progress",
   "setMeaningModel": "set meaning model",
   "setMeaningThreshold": "set minimum similarity",
@@ -89,5 +94,6 @@
   "setMapFormat": "set map format",
   "setStoryLanguage": "set story language",
   "setRestartLabel": "set restart button",
+  "setMuteLabel": "set mute button",
   "updateErrorMessages": "update error messages"
 }

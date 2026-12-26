@@ -3,7 +3,7 @@ import { getThemeCss, themes } from "../../themes";
 import { FONT_COPYRIGHT, OFL_TEXT } from "../../themes/fonts";
 import { buildRunStory } from "../../lib/engine";
 import { demoStory, minimalStory } from "../fixtures/stories";
-import { node, path, responseMeans, story } from "../fixtures/storyBuilder";
+import { node, path, playMusic, responseMeans, sound, story } from "../fixtures/storyBuilder";
 import { newComment, Story } from "@models";
 
 const compile = (
@@ -82,8 +82,9 @@ describe("getJs", () => {
   it("saves progress under the start node's id, unless the story doesn't remember it", () => {
     const s = story([node("start-1", "A")], []);
     const meaning = `typeof window.sequillMeaningModel === "string" ? window.sequillMeaningModel : null`;
-    expect(compile(s).js.endsWith(`"sequill:start-1",\n  ${meaning}\n);`)).toBe(true);
-    expect(compile({ ...s, rememberProgress: false }).js.endsWith(`null,\n  ${meaning}\n);`)).toBe(true);
+    const rest = `${meaning},\n  window.sequillSounds || null,\n  "sequill-muted:start-1"\n);`;
+    expect(compile(s).js.endsWith(`"sequill:start-1",\n  ${rest}`)).toBe(true);
+    expect(compile({ ...s, rememberProgress: false }).js.endsWith(`null,\n  ${rest}`)).toBe(true);
   });
 });
 
@@ -327,6 +328,33 @@ describe("story script", () => {
   it("escapes </script in an inline script so it can't close its tag", () => {
     const { html } = compile({ ...minimalStory, script: 'const end = "</script>";' }, { embedJs: true, embedCss: true });
     expect(html).toContain('const end = "<\\/script>";');
+  });
+});
+
+describe("sounds", () => {
+  const soundStory = story([node("a", "A", { onEnter: playMusic("rain") })], [], {
+    sounds: [sound("rain"), sound("remote", { data: "https://example.com/a.mp3" })],
+  });
+  const data = `window.sequillSounds = {"rain":"${sound("rain").data}"};`;
+
+  it("are left out of a story without any", () => {
+    const files = compileStory(story([node("a", "A")], []), { embedJs: false, embedCss: false });
+    expect(files.sounds).toBeUndefined();
+    expect(files.html).not.toContain("sounds.js");
+  });
+
+  it("embedJs=false: go in js/sounds.js, linked before js/index.js and named nowhere else", () => {
+    const files = compileStory(soundStory, { embedJs: false, embedCss: false });
+    expect(files.html).toContain(`<script src='js/sounds.js'></script>\n    <script src='js/index.js'></script>`);
+    expect(files.sounds).toBe(data);
+    expect(files.js).not.toContain("data:audio/mpeg");
+  });
+
+  it("embedJs=true: go in the page before the player", () => {
+    const files = compileStory(soundStory, { embedJs: true, embedCss: true });
+    expect(files.sounds).toBeUndefined();
+    expect(files.html.indexOf(data)).toBeGreaterThan(-1);
+    expect(files.html.indexOf(data)).toBeLessThan(files.html.indexOf("createEngine:"));
   });
 });
 

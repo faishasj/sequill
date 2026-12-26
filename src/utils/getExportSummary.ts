@@ -1,14 +1,16 @@
 import { getIntlLocale, t } from "@i18n";
 import { MEANING_MODEL_LABEL, Story } from "@models";
 import { getMeaningModelInfo } from "../meaning-models";
+import { getSoundBytes } from "../sound-files";
 import type { SettingsField } from "../store/slices/layout-slice";
 import { DEFAULT_THEME_ID, themes } from "../themes";
 import { getCssSummary, getScriptSummary } from "./codeSummary";
 import { usesMeaning } from "./meaningConditions";
+import { formatFileSize } from "./sounds";
 import { getLanguageName } from "./storyLanguage";
 
 export interface ExportSummaryRow {
-  field: SettingsField;
+  field: SettingsField | "sounds";
   label: string;
   value: string;
 }
@@ -19,11 +21,16 @@ export const getExportSummary = (story: Story): ExportSummaryRow[] => {
   const meaning: ExportSummaryRow[] = usesMeaning(story)
     ? [{ field: "meaningModel", label: t("export.meaningModel"), value: MEANING_MODEL_LABEL[getMeaningModelInfo(story.meaningModel).id] }]
     : [];
+  const soundBytes = (story.sounds ?? []).reduce((total, sound) => total + getSoundBytes(sound.data), 0);
+  const sounds: ExportSummaryRow[] = story.sounds?.length
+    ? [{ field: "sounds", label: t("sounds.sounds"), value: `${story.sounds.length} · ${formatFileSize(soundBytes)}` }]
+    : [];
   return [
     { field: "theme", label: t("export.theme"), value: themes.find((theme) => theme.id === themeId)?.name ?? themeId },
     { field: "customCss", label: t("export.customCss"), value: getCssSummary(story.customCss) },
     { field: "script", label: t("export.script"), value: getScriptSummary(story.script) },
     ...meaning,
+    ...sounds,
     { field: "typewriter", label: t("export.typewriter"), value: story.typewriter ? t("export.on") : t("export.off") },
     {
       field: "rememberProgress",

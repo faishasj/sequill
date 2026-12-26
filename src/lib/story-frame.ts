@@ -9,13 +9,16 @@ export type FrameCommand =
   | { type: "story"; story: RunStory }
   | { type: "style"; themeCss: string; customCss: string; title: string; blurb: string; page: FramePage }
   | { type: "focus"; allowed: boolean }
-  | { type: "meaning"; model: Uint8Array };
+  | { type: "meaning"; model: Uint8Array }
+  | { type: "sounds"; sounds: Record<string, string> }
+  | { type: "mute"; muted: boolean };
 
-/** The page's language and Restart label, as an export writes them (`restart` is plain text). */
+/** The page's language and button labels, as an export writes them (labels are plain text; `mute` is null without sounds). */
 export interface FramePage {
   lang: string;
   dir: "ltr" | "rtl";
   restart: string;
+  mute: string | null;
 }
 
 /** A keydown in the Run frame; `editable` when it was typed into a field. */
@@ -34,6 +37,7 @@ export type FrameReport =
   | { type: "state"; state: RunState; cause: StateCause }
   | { type: "error"; message: string }
   | { type: "restart" }
+  | { type: "muted"; muted: boolean }
   | { type: "key"; key: FrameKey };
 
 export interface FramePort {
@@ -71,6 +75,7 @@ export const runStoryFrame = (
     report,
     () => port.post({ type: "restart" }),
     () => meaning,
+    (muted) => port.post({ type: "muted", muted }),
   );
 
   win.addEventListener("error", (e: ErrorEvent) => report(e.message));
@@ -103,6 +108,7 @@ export const runStoryFrame = (
         break;
       case "story":
         player.setStory(command.story);
+        player.sound.refresh();
         break;
       case "style":
         (doc.getElementById("theme-css") as HTMLStyleElement).textContent = command.themeCss;
@@ -110,6 +116,7 @@ export const runStoryFrame = (
         (doc.getElementById("title") as HTMLElement).innerHTML = command.title;
         (doc.getElementById("blurb") as HTMLElement).innerHTML = command.blurb;
         (doc.getElementById("restart") as HTMLElement).textContent = command.page.restart;
+        player.sound.setButton(command.page.mute);
         doc.documentElement.lang = command.page.lang;
         if (command.page.dir === "rtl") doc.documentElement.dir = "rtl";
         else doc.documentElement.removeAttribute("dir");
@@ -123,6 +130,12 @@ export const runStoryFrame = (
         } catch (e) {
           report("Can't load the meaning model: " + (e instanceof Error ? e.message : String(e)));
         }
+        break;
+      case "sounds":
+        player.sound.load(command.sounds);
+        break;
+      case "mute":
+        player.sound.setMuted(command.muted);
         break;
     }
   });

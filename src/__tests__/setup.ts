@@ -52,6 +52,7 @@ setI18n(i18n);
     clearRecovery: jest.fn().mockResolvedValue(undefined),
     openStory: jest.fn().mockResolvedValue(null),
     openStoryByPath: jest.fn().mockResolvedValue(null),
+    selectSoundFile: jest.fn().mockResolvedValue(null),
     readMeaningModel: jest.fn().mockResolvedValue(null),
     readThirdPartyLicenses: jest.fn().mockResolvedValue([]),
     openChromiumLicenses: jest.fn().mockResolvedValue(true),

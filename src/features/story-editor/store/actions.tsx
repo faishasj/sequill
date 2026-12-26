@@ -38,6 +38,11 @@ export const doUpdateVariable = (state: RootState) => state.updateVariable;
 export const doDeleteVariable = (state: RootState) => state.deleteVariable;
 export const doReorderVariables = (state: RootState) => state.reorderVariables;
 
+export const doAddSound = (state: RootState) => state.addSound;
+export const doUpdateSound = (state: RootState) => state.updateSound;
+export const doDeleteSound = (state: RootState) => state.deleteSound;
+export const doReorderSounds = (state: RootState) => state.reorderSounds;
+
 export const doAddPortal = (state: RootState) => state.addPortal;
 export const doUpdatePortal = (state: RootState) => state.updatePortal;
 export const doDeletePortal = (state: RootState) => state.deletePortal;

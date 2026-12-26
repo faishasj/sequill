@@ -1,0 +1,135 @@
+/**
+ * @jest-environment jsdom
+ */
+import { act, screen } from "@testing-library/react";
+import { useStore } from "@store";
+import { node, path, playMusic, sound } from "../../fixtures/storyBuilder";
+import { installEditorDom, openStory } from "../../helpers/editor";
+import { renderRun } from "../../helpers/runFrame";
+
+beforeAll(() => installEditorDom());
+
+const bell = sound("bell");
+const rain = sound("rain");
+
+const open = (story: Parameters<typeof openStory>[0] = {}) =>
+  openStory({
+    nodes: [node("start", "Start", { onEnter: playMusic("bell") }), node("hall", "Hall")],
+    paths: [path("start", "hall")],
+    sounds: [bell],
+    ...story,
+  });
+
+const update = (story: Partial<ReturnType<typeof useStore.getState>["story"]>) =>
+  act(() => useStore.getState().updateStory(story, "change"));
+
+describe("the Run frame", () => {
+  it("may play sound but not reach the editor", () => {
+    open();
+    const { frame } = renderRun();
+    expect(frame()).toHaveAttribute("allow", "autoplay");
+    expect(frame()).toHaveAttribute("sandbox", "allow-scripts");
+  });
+
+  it("gets the sounds and mute setting before the story starts", () => {
+    open();
+    act(() => useStore.getState().setUserData({ runMuted: true }));
+    const { load, commands } = renderRun();
+    load();
+    expect(commands.map((command) => command.type)).toEqual(["style", "focus", "sounds", "mute", "start"]);
+    expect(commands).toContainEqual({ type: "sounds", sounds: { bell: bell.data } });
+    expect(commands).toContainEqual({ type: "mute", muted: true });
+  });
+
+  it("gets the sounds again only when a file changes", () => {
+    open();
+    const { load, sent } = renderRun();
+    load();
+    update({ sounds: [{ ...bell, name: "chime", volume: 20 }] });
+    expect(sent("sounds")).toHaveLength(1);
+    update({ sounds: [bell, rain] });
+    expect(sent("sounds").pop().sounds).toEqual({ bell: bell.data, rain: rain.data });
+    update({ sounds: [{ ...bell, data: rain.data }] });
+    expect(sent("sounds").pop().sounds).toEqual({ bell: rain.data });
+  });
+
+  it("shows the story's Mute label once the story has sounds", () => {
+    open({ sounds: [], muteLabel: "Hush" });
+    const { load, sent } = renderRun();
+    load();
+    expect(sent("style").pop().page.mute).toBeFalsy();
+    update({ sounds: [bell] });
+    expect(sent("style").pop().page.mute).toBe("Hush");
+  });
+
+  it("starts nothing without a start node", () => {
+    open({ nodes: [], startNodeId: "" });
+    const { load, sent } = renderRun();
+    load();
+    expect(sent("start")).toEqual([]);
+  });
+
+  it("ignores messages from anywhere else", () => {
+    open();
+    const { load, report } = renderRun();
+    load();
+    report({ type: "muted", muted: true }, window);
+    expect(useStore.getState().userData.runMuted).toBe(false);
+  });
+});
+
+describe("muting on the story page", () => {
+  it("is remembered and sent back to the frame", () => {
+    open();
+    const { load, report, sent } = renderRun();
+    load();
+    report({ type: "muted", muted: true });
+    expect(useStore.getState().userData.runMuted).toBe(true);
+    expect(window.menuAPI.saveUserData).toHaveBeenLastCalledWith(expect.objectContaining({ runMuted: true }));
+    expect(sent("mute").pop()).toEqual({ type: "mute", muted: true });
+  });
+});
+
+describe("a run in progress", () => {
+  it("follows an edit without starting again", () => {
+    open();
+    const { load, sent } = renderRun();
+    load();
+    update({ title: "Renamed" });
+    act(() => useStore.getState().updateNode("hall", { data: { ...node("hall", "Great hall").data } }, "edit"));
+    expect(sent("style").pop().title).toBe("Renamed");
+    expect(JSON.stringify(sent("story").pop().story.nodes.hall)).toContain("Great hall");
+    expect(sent("start")).toHaveLength(1);
+  });
+
+  it("carries on where it was when its script changes", () => {
+    open();
+    const { frame, load, reply, sent } = renderRun();
+    load();
+    reply("go");
+    const before = frame();
+    update({ script: "sequill.stopMusic();" });
+    expect(frame()).not.toBe(before);
+    expect(frame().srcdoc).toContain("sequill.stopMusic();");
+    load();
+    expect(sent("start")).toHaveLength(1);
+    expect(sent("resume").pop().state.currentNodeId).toBe("hall");
+  });
+
+  it("starts again when asked, on the page or in the app, or when its node is deleted", () => {
+    open();
+    const { load, reply, report, sent } = renderRun();
+    load();
+    report({ type: "restart" });
+    load();
+    expect(sent("start")).toHaveLength(2);
+    act(() => useStore.getState().setLayout({ runRequest: useStore.getState().layout.runRequest + 1 }));
+    load();
+    expect(sent("start")).toHaveLength(3);
+    reply("go");
+    act(() => useStore.getState().deleteNode("hall"));
+    load();
+    expect(sent("start")).toHaveLength(4);
+    expect(screen.getByTitle("Run output")).toBeInTheDocument();
+  });
+});

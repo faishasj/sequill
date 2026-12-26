@@ -5,7 +5,7 @@ import { selectLocale, useStore } from "@store";
 import { Story } from "@models";
 import { NewStoryModal } from "@features/new-story/components";
 import { AlertDialog, AlertDialogProps } from "@ui";
-import { openStoryFile } from "@utils";
+import { getStoryJson, openStoryFile } from "@utils";
 import type { StoryFileRead } from "../../../story-files";
 import { exampleStories } from "../../../examples";
 import { storyFileWrites, useAutosave } from "./use-autosave";
@@ -166,7 +166,7 @@ export const useStoryFileHandlers = () => {
         setLayout({ errorMessage: t("editor.saveFailed", { reason: result.error }) });
         return;
       }
-      storyFileWrites.note(result.filePath, loadCount, JSON.stringify(written));
+      storyFileWrites.note(result.filePath, loadCount, getStoryJson(written));
       const now = useStore.getState();
       if (now.loadCount === loadCount && now.filePath === from) {
         setFilePath(result.filePath);
@@ -201,7 +201,7 @@ export const useStoryFileHandlers = () => {
           : await storyFileWrites.write(
               path,
               loadCount,
-              JSON.stringify(current),
+              getStoryJson(current),
               () => window.menuAPI.saveStory(json, path),
               (saved) => !!saved && !("error" in saved),
             );

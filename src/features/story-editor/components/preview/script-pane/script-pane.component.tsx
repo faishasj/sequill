@@ -3,7 +3,7 @@ import { t as translate } from "@i18n";
 import React, { useCallback, useEffect, useMemo, useRef } from "react";
 import { Box, Typography } from "@mui/material";
 import { selectLayout, selectSetLayout, useStore } from "@store";
-import { selectVariables } from "@features/story-editor/store/selectors";
+import { selectSounds, selectVariables } from "@features/story-editor/store/selectors";
 import { CodeDiagnostic, CodeEditor, CodeEditorHandle, CountBadge, SeverityIcon } from "@ui";
 import { getScriptCompletions, getScriptProblems } from "@utils";
 import { PROSE_MAGIC_VARIABLES } from "@models";
@@ -16,6 +16,7 @@ sequill.define("damage", (str) => str * 2 + 1);`;
 export const ScriptPane: React.FC = () => {
   const { t } = useTranslation();
   const variables = useStore(selectVariables);
+  const sounds = useStore(selectSounds);
   const { runPaneFocus } = useStore(selectLayout);
   const setLayout = useStore(selectSetLayout);
   const run = useRun();
@@ -25,11 +26,15 @@ export const ScriptPane: React.FC = () => {
     () => [...variables.map((v) => v.name), ...PROSE_MAGIC_VARIABLES.map((v) => v.name)],
     [variables],
   );
-  const getCompletions = useCallback((textBefore: string) => getScriptCompletions(textBefore, names), [names]);
+  const soundNames = useMemo(() => sounds.map((s) => s.name), [sounds]);
+  const getCompletions = useCallback(
+    (textBefore: string) => getScriptCompletions(textBefore, names, soundNames),
+    [names, soundNames],
+  );
   const getDiagnostics = useCallback(
     (script: string): CodeDiagnostic[] =>
-      getScriptProblems(script).map(({ from, to, message, severity }) => ({ from, to, message, severity })),
-    [],
+      getScriptProblems(script, soundNames).map(({ from, to, message, severity }) => ({ from, to, message, severity })),
+    [soundNames],
   );
 
   useEffect(() => {

@@ -5,6 +5,7 @@ import {
   Autosave,
   createAutosave,
   createStoryFileWrites,
+  getStoryJson,
   Recovery,
   serializeRecovery,
   setRecentTitle,
@@ -137,7 +138,7 @@ export const useAutosave = () => {
         const error = await storyFileWrites.write(
           state.filePath,
           loadCount,
-          JSON.stringify(story),
+          getStoryJson(story),
           () => failureOf(window.menuAPI.autosaveStory(storyJson(state), state.filePath)),
           (reason) => !reason,
         );
@@ -252,7 +253,7 @@ export const useAutosave = () => {
   const saveOnClose = useCallback((): boolean => {
     const state = useStore.getState();
     // A pending write may contain a different version even if the story appears saved.
-    const landing = storyFileWrites.landingOther(state.filePath, JSON.stringify(state.story));
+    const landing = storyFileWrites.landingOther(state.filePath, getStoryJson(state.story));
     if (!selectHasUnsavedChanges(state) && !landing) return true;
     if (!savesToFile(state)) return false;
     if (window.menuAPI.autosaveStoryOnClose(storyJson(state), state.filePath)) return false;
@@ -269,7 +270,7 @@ export const useAutosave = () => {
     return (
       now.loadCount === loadCount &&
       now.filePath === filePath &&
-      JSON.stringify(now.story) === held
+      getStoryJson(now.story) === held
     );
   }, [flush]);
 

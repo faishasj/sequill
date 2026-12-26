@@ -1,5 +1,5 @@
 import { t } from "@i18n";
-import { Action, ACTION, ACTION_SHORTHAND, NodeData, Variable, VARIABLE_TYPE } from "@models";
+import { Action, ACTION, ACTION_SHORTHAND, isSoundAction, NodeData, Sound, Variable, VARIABLE_TYPE } from "@models";
 import { ActionPhase, getActionVariables } from "./getActionVariables";
 import { isPathless } from "./nodeRoles";
 import {
@@ -39,6 +39,23 @@ const operatorText = (action: Action, variable?: Variable): string => {
   }
 };
 
+const soundText = (action: Action, sounds: Sound[]): string => {
+  const name = sounds.find((sound) => sound.id === action.sound)?.name ?? "?";
+  switch (action.action) {
+    case ACTION.STOP_MUSIC:
+      return t("sounds.stopRow", { name: action.sound === undefined ? t("sounds.allMusicRow") : name });
+    case ACTION.SET_MUSIC_VOLUME:
+      return `${name} ← ${action.value === "" ? "?" : formatValue(action.value, VARIABLE_TYPE.NUMBER)}%`;
+    default:
+      return name;
+  }
+};
+
+const soundActionParts = (action: Action, sounds: Sound[]): PathLabelPart[] => [
+  { text: ACTION_SHORTHAND[action.action], variableType: VARIABLE_TYPE.TEXT },
+  { text: ` ${soundText(action, sounds)}` },
+];
+
 /** `readable` names the magic variables a key can hold in this phase (`this node` on enter). */
 const actionParts = (
   action: Action,
@@ -58,7 +75,12 @@ const actionParts = (
 };
 
 /** Canvas action rows, On enter before On exit; portal exits have none. */
-export const getActionRows = (data: NodeData, variables: Variable[], nodeLabels?: NodeLabels): ActionRow[] =>
+export const getActionRows = (
+  data: NodeData,
+  variables: Variable[],
+  nodeLabels?: NodeLabels,
+  sounds: Sound[] = [],
+): ActionRow[] =>
   (
     [
       ["enter", data.onEnter],
@@ -73,7 +95,12 @@ export const getActionRows = (data: NodeData, variables: Variable[], nodeLabels?
         : [];
       return group.actions.map((action) => ({
         phase,
-        parts: [...actionParts(action, variables, readable, nodeLabels), ...suffix],
+        parts: [
+          ...(isSoundAction(action)
+            ? soundActionParts(action, sounds)
+            : actionParts(action, variables, readable, nodeLabels)),
+          ...suffix,
+        ],
       }));
     }),
   );

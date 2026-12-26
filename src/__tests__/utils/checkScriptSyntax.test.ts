@@ -1,5 +1,8 @@
 import vm from "vm";
-import { checkScriptSyntax } from "@utils";
+import { parse } from "acorn";
+import { checkScriptSyntax, getScriptProblems, getScriptStrings } from "@utils";
+
+jest.mock("acorn", () => ({ ...jest.requireActual("acorn"), parse: jest.fn(jest.requireActual("acorn").parse) }));
 
 /** Parse as a classic script, starting on the line after its tag. */
 const engineParses = (script: string) => {
@@ -51,6 +54,15 @@ describe("checkScriptSyntax", () => {
   it("refuses a top-level return and a #! line, which stop the page's script", () => {
     expect(checkScriptSyntax("return 1;")).not.toBeNull();
     expect(checkScriptSyntax("#!/usr/bin/env node")).not.toBeNull();
+  });
+
+  it("parses a script once for its syntax, strings and problems", () => {
+    jest.mocked(parse).mockClear();
+    const script = 'sequill.play("gone");';
+    expect(checkScriptSyntax(script)).toBeNull();
+    expect(getScriptProblems(script, [])).toHaveLength(1);
+    expect(getScriptStrings(script)?.map((s) => s.value)).toEqual(["gone"]);
+    expect(parse).toHaveBeenCalledTimes(1);
   });
 
   it("gives the error's offset in the script, without acorn's position in the message", () => {

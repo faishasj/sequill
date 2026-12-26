@@ -25,12 +25,13 @@ describe("getCompileOptions", () => {
 
 describe("getZipEntries", () => {
   it("places every file, page first, then CSS, then scripts", () => {
-    const files = { html: "<p>", js: "player", script: "story", themeCss: "theme", css: "custom", meaning: "model" };
+    const files = { html: "<p>", js: "player", script: "story", themeCss: "theme", css: "custom", meaning: "model", sounds: "sounds" };
     expect(getZipEntries(files)).toEqual([
       { path: "index.html", content: "<p>" },
       { path: "css/theme.css", content: "theme" },
       { path: "css/style.css", content: "custom" },
       { path: "js/meaning.js", content: "model" },
+      { path: "js/sounds.js", content: "sounds" },
       { path: "js/index.js", content: "player" },
       { path: "js/script.js", content: "story" },
     ]);

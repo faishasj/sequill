@@ -6,7 +6,7 @@ import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ReactFlowProvider } from "@xyflow/react";
 import { Explorer } from "@features/story-editor/components";
-import { newComment } from "@models";
+import { newComment, Sound } from "@models";
 import { useStore } from "@store";
 import { node, portalRef } from "../../fixtures/storyBuilder";
 import { renderWithTheme } from "../../helpers/renderWithTheme";
@@ -16,7 +16,8 @@ const rowTops = new Map<string, number>();
 
 beforeAll(() => {
   global.ResizeObserver = class {
-    observe = jest.fn();
+    constructor(private report: ResizeObserverCallback) {}
+    observe = () => this.report([{ contentRect: new DOMRect(0, 0, 100, 800) } as ResizeObserverEntry], this);
     unobserve = jest.fn();
     disconnect = jest.fn();
   };
@@ -166,5 +167,71 @@ describe("double-clicking a placed portal", () => {
     act(() => useStore.getState().deletePortal("inn"));
     await userEvent.dblClick(row("Missing portal PORTAL"));
     expect(useStore.getState()).toMatchObject({ activePortalId: null, selectedNodeIds: ["callsInn"] });
+  });
+});
+
+describe("resizing Variables and Sounds", () => {
+  const handle = (name: string) => screen.getByRole("separator", { name });
+  const height = (name: string) => Number(handle(name).getAttribute("aria-valuenow"));
+  const press = async (name: string, key: string) => {
+    act(() => handle(name).focus());
+    await userEvent.keyboard(key);
+  };
+
+  it("grows Variables alone while Sounds is collapsed", async () => {
+    expect(screen.queryByRole("separator", { name: "Resize sounds" })).not.toBeInTheDocument();
+    const before = height("Resize variables");
+    await press("Resize variables", "{ArrowUp}");
+    expect(height("Resize variables")).toBe(before + 16);
+  });
+
+  it("grows Sounds into Variables, and Variables without changing Sounds", async () => {
+    await userEvent.click(row("▸ Sounds 0"));
+    const variables = height("Resize variables");
+    const sounds = height("Resize sounds");
+    await press("Resize sounds", "{ArrowUp}");
+    expect([height("Resize variables"), height("Resize sounds")]).toEqual([variables - 16, sounds + 16]);
+    await press("Resize variables", "{ArrowUp}{ArrowUp}");
+    expect([height("Resize variables"), height("Resize sounds")]).toEqual([variables + 16, sounds + 16]);
+  });
+});
+
+describe("the Sounds pane", () => {
+  const sound: Sound = { id: "bell", name: "bell", data: "", file: "bell.mp3", duration: 3 };
+  const load = (sounds: Sound[]) =>
+    act(() => useStore.getState().loadStory({ ...useStore.getState().story, sounds }));
+
+  it("starts collapsed in a story with no sounds", async () => {
+    expect(row("▸ Sounds 0")).toBeInTheDocument();
+    await userEvent.click(row("▸ Sounds 0"));
+    expect(screen.getByText("No sounds")).toBeInTheDocument();
+  });
+
+  it("opens for the story's first sound, wherever it was added", () => {
+    act(() => useStore.getState().addSound(sound));
+    expect(row("▾ Sounds 1")).toBeInTheDocument();
+  });
+
+  it("opens when something links to it", async () => {
+    load([sound]);
+    await userEvent.click(row("▾ Sounds 1"));
+    expect(row("▸ Sounds 1")).toBeInTheDocument();
+    act(() => useStore.getState().setLayout({ explorerFocus: "sounds" }));
+    expect(row("▾ Sounds 1")).toBeInTheDocument();
+    await userEvent.click(row("▾ Sounds 1"));
+    expect(row("▸ Sounds 1")).toBeInTheDocument();
+  });
+
+  it("follows the story opened next, whatever was open before", () => {
+    load([sound]);
+    expect(row("▾ Sounds 1")).toBeInTheDocument();
+    load([]);
+    expect(row("▸ Sounds 0")).toBeInTheDocument();
+  });
+
+  it("stays as it is when the last sound is deleted", () => {
+    load([sound]);
+    act(() => useStore.getState().deleteSound("bell"));
+    expect(row("▾ Sounds 0")).toBeInTheDocument();
   });
 });

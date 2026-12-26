@@ -12,6 +12,7 @@ export interface ExportFiles {
   html: string;
   /** The meaning model and its licence, for a story that matches replies by meaning. */
   meaning?: string;
+  sounds?: string;
   js?: string;
   script?: string;
   themeCss?: string;
@@ -24,6 +25,7 @@ const ZIP_PATHS: [keyof ExportFiles, string][] = [
   ["themeCss", "css/theme.css"],
   ["css", "css/style.css"],
   ["meaning", "js/meaning.js"],
+  ["sounds", "js/sounds.js"],
   ["js", "js/index.js"],
   ["script", "js/script.js"],
 ];

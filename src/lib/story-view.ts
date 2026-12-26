@@ -1,19 +1,32 @@
-import type { createEngine, Engine, OutputEntry, RunState, RunStory } from "./engine";
+import type { createEngine, Engine, MusicChange, OutputEntry, RunState, RunStory } from "./engine";
 import type { createRuntimeScope } from "./runtime";
 import type { createScriptHost, ScriptNodeInfo } from "./script-host";
 import type { createMeaningModel, decodeMeaningModel, MeaningModel } from "./meaning";
+import type { createSoundPlayer } from "./sound";
+import { getSoundIconHtml } from "./sound";
 
 export const DEFAULT_RESTART_LABEL = "Restart";
+export const DEFAULT_MUTE_LABEL = "Mute";
 
 /**
  * Public page hooks (`src/utils/pageHooks.ts`): change ids, classes and attributes only additively.
- * `restart` is HTML.
+ * `restart` and `mute` are HTML; without `mute` the page has no sound button.
  */
-export const getStoryBodyHtml = (title: string, blurb: string, restart = DEFAULT_RESTART_LABEL): string => `
+export const getStoryBodyHtml = (
+  title: string,
+  blurb: string,
+  restart = DEFAULT_RESTART_LABEL,
+  mute?: string,
+): string => `
     <div id="container">
       <div id="content">
         <div id="title">${title}</div>
-        <div id="blurb">${blurb}</div>
+        <div id="blurb">${blurb}</div>${
+          mute === undefined
+            ? ""
+            : `
+        <button id="sound" type="button" aria-label="${mute}" aria-pressed="false">${getSoundIconHtml(false)}</button>`
+        }
         <button id="restart" type="button">${restart}</button>
         <div id="stage">
           <div id="output"></div>
@@ -230,6 +243,8 @@ export const createStoryView = (doc: Document, actions: StoryViewActions, events
   /** Runs in the capture phase, so text typing before a click or key shows before it acts. */
   const onSkip = (e: Event) => {
     if (e.type === "keydown" && /^(Shift|Control|Alt|Meta)$/.test((e as KeyboardEvent).key)) return;
+    const target = e.target as Element;
+    if (target.closest && target.closest("#sound")) return;
     actions.skip();
   };
   text.addEventListener("keydown", onKeyDown);
@@ -404,6 +419,7 @@ export const createPlayer = (
   onError: (message: string) => void,
   onRestart: () => void,
   warm: (texts: string[], done: () => void) => void = (_texts, done) => done(),
+  onPlay: (soundId: string) => void = () => undefined,
 ) => {
   let story: RunStory;
   let state: RunState | null = null;
@@ -413,8 +429,12 @@ export const createPlayer = (
   let queue: (() => void)[] = [];
   /** True while `timer` is the typewriter's tick rather than the step's delay or Auto timer. */
   let typing = false;
+  /** The fraction of a character left over from the last tick. */
+  let owed = 0;
   /** True while a reply waits for its texts to be embedded; other replies are ignored meanwhile. */
   let replying = false;
+  /** True while handlers run for a resumed state, which already holds the music and has played its sounds. */
+  let resuming = false;
   const ignore = (): void => undefined;
 
   /** `animate` types new entries out; a resumed state and an edited story show whole. */
@@ -436,9 +456,14 @@ export const createPlayer = (
     }
   };
 
+  const tickLength = () => Math.max(16, Math.ceil(1000 / story.typewriterSpeed));
+
   const tick = () => {
-    if (view.type(3)) {
-      timer = setTimeout(tick, 16);
+    owed += (story.typewriterSpeed * tickLength()) / 1000;
+    const count = Math.floor(owed);
+    owed -= count;
+    if (view.type(count)) {
+      timer = setTimeout(tick, tickLength());
     } else {
       typing = false;
       schedule();
@@ -446,6 +471,7 @@ export const createPlayer = (
   };
 
   const go = (next: RunState, cause: StateCause) => {
+    if (cause !== "script") resuming = cause === "resume";
     state = next;
     draw(cause !== "resume");
     onState(state, cause);
@@ -454,12 +480,14 @@ export const createPlayer = (
     if (cause !== "script") {
       clearTimeout(timer);
       typing = view.typing();
-      if (typing) timer = setTimeout(tick, 16);
+      owed = 0;
+      if (typing) timer = setTimeout(tick, tickLength());
       else schedule();
     }
     const waiting = queue;
     queue = [];
     waiting.forEach((fn) => fn());
+    if (cause === "resume") resuming = false;
   };
 
   const skip = () => {
@@ -511,6 +539,8 @@ export const createPlayer = (
       story = s;
       if (!state) return;
       draw(false);
+      // Every edit redraws the page: running what the "render" handlers queued would repeat it each time.
+      queue = [];
       warm(engine.meaningTexts(story, state), ignore);
     },
     setFocus: (allowed: boolean) => {
@@ -532,6 +562,19 @@ export const createPlayer = (
         submit(id === undefined ? text : id);
       }),
     restart: () => later(onRestart),
+    play: (soundId: string) => {
+      if (!resuming) later(() => onPlay(soundId));
+    },
+    changeMusic: (change: MusicChange) => {
+      if (resuming) return;
+      later(() => {
+        const next = state && engine.changeMusic(state, change);
+        if (next === state) return;
+        // No render: a "render" handler that changes the music would run again.
+        state = next;
+        onState(state, "script");
+      });
+    },
   };
 };
 
@@ -544,6 +587,8 @@ export interface PlayerParts {
   createScriptHost: typeof createScriptHost;
   createMeaningModel: typeof createMeaningModel;
   decodeMeaningModel: typeof decodeMeaningModel;
+  createSoundPlayer: typeof createSoundPlayer;
+  getSoundIconHtml: typeof getSoundIconHtml;
 }
 
 /**
@@ -558,6 +603,7 @@ export const assemblePlayer = (
   onError: (message: string) => void,
   onRestart: () => void,
   meaning: () => MeaningModel | null,
+  onMuted: (muted: boolean) => void,
 ) => {
   const script = parts.createScriptHost(random, onError);
   (doc.defaultView as unknown as { sequill: unknown }).sequill = script.sequill;
@@ -581,9 +627,14 @@ export const assemblePlayer = (
     if (model) model.warm(texts, done);
     else done();
   };
-  const player: Player = parts.createPlayer(engine, view, onState, onError, onRestart, warm);
+  const sound = parts.createSoundPlayer(doc, parts.getSoundIconHtml, () => player.story(), onMuted, onError);
+  const onStep = (state: RunState, cause: StateCause) => {
+    sound.update(state.music || [], state.cues || [], cause);
+    onState(state, cause);
+  };
+  const player: Player = parts.createPlayer(engine, view, onStep, onError, onRestart, warm, sound.play);
   script.connect(player);
-  return player;
+  return Object.assign({ sound }, player);
 };
 
 /**
@@ -600,6 +651,8 @@ export const playStory = (
   location: { reload: () => void },
   saveKey: string | null,
   meaningModel: string | null,
+  sounds: Record<string, string> | null,
+  mutedKey: string,
 ) => {
   const store = saveKey ? storage : null;
   let saving = !!store;
@@ -630,7 +683,8 @@ export const playStory = (
       !!state.variables &&
       Array.isArray(state.outputLog) &&
       Array.isArray(state.callStack) &&
-      Array.isArray(state.buttons);
+      Array.isArray(state.buttons) &&
+      (!state.music || Array.isArray(state.music));
     return valid ? state : null;
   };
 
@@ -648,7 +702,27 @@ export const playStory = (
       console.error("Sequill: can't load the meaning model: " + (e instanceof Error ? e.message : String(e)));
     }
   }
-  const player = assemble(parts, doc, Math.random, save, report, restart, () => meaning);
+  const loadMuted = () => {
+    try {
+      return !!storage && storage.getItem(mutedKey) === "1";
+    } catch (e) {
+      return false;
+    }
+  };
+  const saveMuted = (muted: boolean) => {
+    if (!storage) return;
+    try {
+      if (muted) storage.setItem(mutedKey, "1");
+      else storage.removeItem(mutedKey);
+    } catch (e) {
+      // The choice lasts for this visit only.
+    }
+  };
+  const player = assemble(parts, doc, Math.random, save, report, restart, () => meaning, saveMuted);
+  if (sounds) {
+    player.sound.load(sounds);
+    player.sound.setMuted(loadMuted());
+  }
   doc.addEventListener(
     "DOMContentLoaded",
     () => {

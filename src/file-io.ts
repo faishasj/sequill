@@ -1,6 +1,7 @@
 import * as fs from "fs";
 import * as path from "path";
 import { t } from "./i18n";
+import { SoundFileRead, toSoundFile } from "./sound-files";
 
 /** Atomic writes use a temporary file beside the target, then rename it. */
 
@@ -87,4 +88,15 @@ export const describeReadError = (error: unknown): string => {
   const code = (error as NodeJS.ErrnoException | null)?.code;
   if (code && isReadErrorCode(code)) return t(`files.readErrors.${code}`);
   return error instanceof Error ? error.message : String(error);
+};
+
+export const readSoundFile = async (filePath: string): Promise<SoundFileRead> => {
+  const name = path.basename(filePath);
+  try {
+    const buffer = await fs.promises.readFile(filePath);
+    return toSoundFile(name, buffer.toString("base64")) ?? { name, data: "" };
+  } catch (error) {
+    console.error("Error reading sound file:", error);
+    return { name, error: describeReadError(error) };
+  }
 };

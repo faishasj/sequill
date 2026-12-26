@@ -24,6 +24,8 @@
   "show": "Show {subject}",
   "hide": "Hide {subject}",
   "stepBack": "Step back",
+  "mute": "Mute",
+  "unmute": "Unmute",
   "goToNode": "Go to node…",
   "goToNodeLabel": "Go to node",
   "sidePane": "Side pane",

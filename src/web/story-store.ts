@@ -1,11 +1,12 @@
 import { t } from "@i18n";
 import { idbDelete, idbGet, idbKeys, idbUpdate } from "./idb";
+import { readStoredText, StoredText, toStoredText } from "./stored-text";
 
 /** Browser story locations are opaque `browser:` keys, used like desktop file paths throughout the editor. */
 export const BROWSER_STORY_PREFIX = "browser:";
 
 export interface StoredStory {
-  json: string;
+  json: StoredText;
   /** When it was last written, as an ISO date. */
   savedAt: string;
   /** Revision counter for cross-tab conflicts; absent in legacy records. */
@@ -34,10 +35,11 @@ export const newBrowserStoryKey = (): string => `${BROWSER_STORY_PREFIX}${crypto
  * stories with StoryConflictError.
  */
 export const writeBrowserStory = async (key: string, json: string, expectedRev: number | null): Promise<number> => {
+  const stored = toStoredText(json);
   const written = await idbUpdate<StoredStory>("stories", key, (current) => {
     const currentRev = current ? (current.rev ?? 0) : null;
     if (currentRev !== expectedRev) throw new StoryConflictError();
-    return { json, savedAt: new Date().toISOString(), rev: (currentRev ?? 0) + 1 };
+    return { json: stored, savedAt: new Date().toISOString(), rev: (currentRev ?? 0) + 1 };
   });
   return written?.rev ?? 0;
 };
@@ -45,15 +47,17 @@ export const writeBrowserStory = async (key: string, json: string, expectedRev: 
 export const readBrowserStory = async (key: string): Promise<BrowserStory | null> => {
   if (!isBrowserStoryKey(key)) return null;
   const stored = await idbGet<StoredStory>("stories", key);
-  return typeof stored?.json === "string" ? { json: stored.json, rev: stored.rev ?? 0 } : null;
+  const json = await readStoredText(stored?.json);
+  return stored && json !== null ? { json, rev: stored.rev ?? 0 } : null;
 };
 
 export const readBrowserStoryInfo = async (key: string): Promise<{ title?: string; savedAt: string } | null> => {
   const stored = await idbGet<StoredStory>("stories", key);
-  if (typeof stored?.json !== "string") return null;
+  const json = await readStoredText(stored?.json);
+  if (!stored || json === null) return null;
   let title: unknown;
   try {
-    title = JSON.parse(stored.json)?.title;
+    title = JSON.parse(json)?.title;
   } catch {
     // Listed untitled.
   }
@@ -67,6 +71,10 @@ export const deleteBrowserStory = (key: string): Promise<void> => idbDelete("sto
 export const describeStorageError = (error: unknown): string => {
   const name = (error as { name?: string } | null)?.name;
   if (name === "QuotaExceededError") return t("files.browserFull");
+  // Older Safari refuses Blobs in private windows with a DataCloneError.
+  if (name === "DataCloneError" || (name === "UnknownError" && /too large/i.test(String(error)))) {
+    return t("files.browserTooLarge");
+  }
   if (error instanceof StoryConflictError) return t("files.changedInAnotherTab");
   return error instanceof Error && error.message ? error.message : String(error);
 };

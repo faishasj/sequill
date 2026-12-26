@@ -1,6 +1,7 @@
 import "fake-indexeddb/auto";
-import { IDBFactory } from "fake-indexeddb";
-import { closeIdb, idbKeys, idbPut } from "../../web/idb";
+import { IDBFactory, IDBObjectStore } from "fake-indexeddb";
+import { closeIdb, idbGet, idbKeys, idbPut } from "../../web/idb";
+import { MAX_STORED_STRING } from "../../web/stored-text";
 import {
   deleteBrowserStory,
   describeStorageError,
@@ -8,6 +9,8 @@ import {
   isBrowserStoryKey,
   newBrowserStoryKey,
   readBrowserStory,
+  readBrowserStoryInfo,
+  StoredStory,
   StoryConflictError,
   writeBrowserStory,
 } from "../../web/story-store";
@@ -89,6 +92,35 @@ describe("browser stories", () => {
     expect(await writeBrowserStory(key, '{"a":1}', 0)).toBe(1);
   });
 
+  it("stores a story too large for one string as a Blob, and as a string again once it's smaller", async () => {
+    const key = newBrowserStoryKey();
+    const large = JSON.stringify({ title: "“Grande”", sound: "a".repeat(MAX_STORED_STRING) });
+    await writeBrowserStory(key, large, null);
+    expect((await idbGet<StoredStory>("stories", key))?.json).toBeInstanceOf(Blob);
+    const read = await readBrowserStory(key);
+    expect(read?.rev).toBe(1);
+    expect(read?.json === large).toBe(true);
+    expect((await readBrowserStoryInfo(key))?.title).toBe("“Grande”");
+    await expect(writeBrowserStory(key, "{}", null)).rejects.toBeInstanceOf(StoryConflictError);
+    await writeBrowserStory(key, "{}", 1);
+    expect((await idbGet<StoredStory>("stories", key))?.json).toBe("{}");
+  });
+
+  it("rejects with the browser's own error when it refuses the story, keeping the last version", async () => {
+    const key = newBrowserStoryKey();
+    await writeBrowserStory(key, '{"title":"A"}', null);
+    const refusal = new DOMException("BlobURLs are not yet supported.", "DataCloneError");
+    const put = jest.spyOn(IDBObjectStore.prototype, "put").mockImplementation(() => {
+      throw refusal;
+    });
+    try {
+      await expect(writeBrowserStory(key, '{"title":"B"}', 1)).rejects.toBe(refusal);
+    } finally {
+      put.mockRestore();
+    }
+    expect(await readBrowserStory(key)).toEqual({ json: '{"title":"A"}', rev: 1 });
+  });
+
   it("reads null for a story it doesn't hold or a key that isn't a browser key", async () => {
     expect(await readBrowserStory(newBrowserStoryKey())).toBeNull();
     expect(await readBrowserStory("/tmp/a.sequill")).toBeNull();
@@ -109,6 +141,15 @@ describe("describeStorageError", () => {
   it("says the browser is full when the quota runs out", () => {
     const error = Object.assign(new Error("quota"), { name: "QuotaExceededError" });
     expect(describeStorageError(error)).toBe("the browser has no room left for it");
+  });
+
+  it.each([
+    ["UnknownError", "The serialized keys and/or value are too large (size=179463210 bytes, max=133169152 bytes)."],
+    ["DataCloneError", "BlobURLs are not yet supported."],
+  ])("says the story is too large when the browser refuses it with a %s", (name, message) => {
+    expect(describeStorageError(new DOMException(message, name))).toBe(
+      "it's too large for this browser to keep",
+    );
   });
 
   it("says another tab changed the story", () => {

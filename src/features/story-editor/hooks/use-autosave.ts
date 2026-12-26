@@ -11,6 +11,7 @@ import {
   setRecentTitle,
   storyFileName,
 } from "@utils";
+import { IS_WEB } from "../../../platform";
 import { selectHasUnsavedChanges } from "@features/story-editor/store";
 
 export const AUTOSAVE_DELAY = 2000;
@@ -162,7 +163,7 @@ export const useAutosave = () => {
         setStatus("failed");
         // Report close-time failures on Welcome instead of the unmounted editor.
         if (!fileFailed && !closing) {
-          report(t("editor.autosaveFailed", { file: storyFileName(state.filePath), reason: error }));
+          report(t("editor.autosaveFailed", { file: storyFileName(state.filePath, story.title), reason: error }));
         }
         fileFailed = true;
       } else {
@@ -171,7 +172,9 @@ export const useAutosave = () => {
       if (stopped) return true;
       const error = await failureOf(window.menuAPI.writeRecovery(serializeRecovery({ story, filePath })));
       if (error) {
-        if (!recoveryFailed && !closing) report(t("editor.recoveryFailed", { reason: error }));
+        if (!recoveryFailed && !closing) {
+          report(t(IS_WEB ? "editor.recoveryFailedWeb" : "editor.recoveryFailed", { reason: error }));
+        }
         recoveryFailed = true;
         failure = error;
         return false;

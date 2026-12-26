@@ -29,6 +29,7 @@ import {
   reconcileRecentFiles,
 } from "./user-data";
 import { downloadFile, pickFile, readAsDataUrl, readAsText, readBytes } from "./files";
+import { readStoredText, StoredText, toStoredText } from "./stored-text";
 import { USER_DATA_KEY, applyPageColorMode, readUserDataJson } from "./page-appearance";
 import { t } from "@i18n";
 import { parseStoryFile } from "../utils/storyFiles";
@@ -113,15 +114,21 @@ const findUnlistedStories = async (
  * write. Legacy copies are plain strings.
  */
 interface StoredRecovery {
-  json: string;
+  json: StoredText;
   base?: { key: string; rev: number };
 }
 
-const readStoredRecovery = (value: unknown): StoredRecovery | null => {
+type Recovery = StoredRecovery & { json: string };
+
+const readStoredRecovery = async (value: unknown): Promise<Recovery | null> => {
   if (typeof value === "string") return { json: value };
   if (typeof value !== "object" || value === null) return null;
-  const { json, base } = value as Partial<StoredRecovery>;
-  if (typeof json !== "string") return null;
+  const { json: stored, base } = value as Partial<StoredRecovery>;
+  const json = await readStoredText(stored).catch((error: unknown): null => {
+    console.error("Couldn't read a recovery copy:", error);
+    return null;
+  });
+  if (json === null) return null;
   return typeof base?.key === "string" && Number.isInteger(base.rev)
     ? { json, base }
     : { json };
@@ -166,17 +173,22 @@ const startSession = async (): Promise<string> => {
 };
 
 /**
- * Move orphaned recovery under this session only while holding the old session's lock; skip live or
- * missing copies.
+ * Move orphaned recovery under this session only while holding the old session's lock; skip live,
+ * missing or unreadable copies.
  */
-const takeOrphanedRecovery = async (own: string): Promise<StoredRecovery | null> => {
+const takeOrphanedRecovery = async (own: string): Promise<Recovery | null> => {
   const prefix = `${RECOVERY_PREFIX}:`;
   const keys = (await idbKeys("app")).filter((key) => key !== own && key.startsWith(prefix));
   for (const key of keys) {
     const taken = await navigator.locks.request(
       `${SESSION_LOCK_PREFIX}${key.slice(prefix.length)}`,
       { ifAvailable: true },
-      async (lock) => (lock ? readStoredRecovery(await idbMove("app", key, own)) : null),
+      async (lock) => {
+        if (!lock) return null;
+        const recovery = await readStoredRecovery(await idbGet("app", key));
+        if (recovery) await idbMove("app", key, own);
+        return recovery;
+      },
     );
     if (taken) return taken;
   }
@@ -318,7 +330,7 @@ export const createWebMenuAPI = (): MenuAPI => {
 
     readRecovery: async () => {
       const own = await recoveryKey();
-      let stored = readStoredRecovery(await idbGet("app", own));
+      let stored = await readStoredRecovery(await idbGet("app", own));
       if (!stored) stored = await takeOrphanedRecovery(own);
       if (!stored) return null;
       if (stored.base) revisions.set(stored.base.key, stored.base.rev);
@@ -326,7 +338,7 @@ export const createWebMenuAPI = (): MenuAPI => {
     },
     writeRecovery: async (json) => {
       try {
-        const recovery: StoredRecovery = { json, base: recoveryBase(json) };
+        const recovery: StoredRecovery = { json: toStoredText(json), base: recoveryBase(json) };
         await idbPut("app", await recoveryKey(), recovery);
         return null;
       } catch (error) {

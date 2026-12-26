@@ -69,13 +69,12 @@ export const idbUpdate = async <T>(
     read.onsuccess = () => {
       try {
         next = update(read.result as T | undefined);
+        if (next === undefined) objects.delete(key);
+        else objects.put(next, key);
       } catch (error) {
         failure = error;
         transaction.abort();
-        return;
       }
-      if (next === undefined) objects.delete(key);
-      else objects.put(next, key);
     };
     transaction.oncomplete = () => resolve(next);
     transaction.onabort = () => reject(failure ?? transaction.error ?? read.error);

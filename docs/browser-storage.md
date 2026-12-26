@@ -6,6 +6,7 @@ Reference for cross-tab storage, recovery, file lifecycle and browser-specific b
 
 - Require IndexedDB and Web Locks; `isSupportedBrowser` / `showUnsupportedBrowser` gate editor startup.
 - User data lives in localStorage (`USER_DATA_KEY`); stories and recovery in IndexedDB (database `sequill`, stores `stories` and `app`).
+- Chromium limits an IndexedDB value to 127 MiB but doesn't count Blobs, so story and recovery text over `MAX_STORED_STRING` characters is stored as a Blob. Write text through `toStoredText` and read it through `readStoredText`, which takes either form.
 - `browser:<uuid>` keys replace file paths. `newBrowserStoryKey` / `isBrowserStoryKey` define them. Never display a key; `storyFileName`, `storyDirectory` and `fileNameOf(key, title)` supply display names and no folder. Recent lists all browser stories (`MAX_RECENT_FILES = Infinity`).
 
 ## Open, import and save
@@ -27,7 +28,7 @@ Reference for cross-tab storage, recovery, file lifecycle and browser-specific b
 ## Per-tab recovery
 
 - A tab owns `recovery:<session>` in the `app` store. Session lives in sessionStorage (survives reload) and its Web Lock is held while open; a duplicated tab whose copied session is locked starts its own.
-- Welcome offers its own recovery copy first. Otherwise it takes an abandoned copy under that session's lock (`ifAvailable`), moving it in a single transaction. Skip locked or missing copies; don't steal from a concurrent reload.
+- Welcome offers its own recovery copy first. Otherwise it takes an abandoned copy under that session's lock (`ifAvailable`), moving it in a single transaction. Skip locked, missing or unreadable copies; don't steal from a concurrent reload.
 - IndexedDB cannot write synchronously on unload. `autosaveStoryOnClose` fails on web, so closing with unsaved changes asks rather than assuming the write landed.
 
 ## User data and Recent

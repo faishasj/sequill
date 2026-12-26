@@ -65,7 +65,13 @@ const PANES: { id: RunPane; label: string; subject: string; icon: React.ReactNod
   },
 ];
 
-const stripButtonSx = { width: "24px", height: "22px", p: 0 };
+const stripButtonSx = {
+  width: "28px",
+  height: "26px",
+  p: 0,
+  color: "text.primary",
+  "& .MuiSvgIcon-root": { fontSize: "18px" },
+};
 
 const NodeOptionIcon: React.FC<{ node: Node }> = ({ node }) => {
   const theme = useTheme();
@@ -95,12 +101,14 @@ export const RunControls: React.FC<RunControlsProps> = ({ onPopOut, onDock }) =>
   const currentNode = nodes.find((node) => node.id === currentNodeId) ?? null;
 
   return (
-    <Box sx={{ display: "flex", alignItems: "center", gap: "4px", mr: "4px" }}>
+    <Box
+      sx={{ flex: "1 0 auto", display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "4px", mr: "4px" }}
+    >
       {run.state && (
         <>
           <Tooltip title={commandSpec("run.restart").label}>
             <IconButton aria-label={commandSpec("run.restart").label} onClick={run.restart} sx={stripButtonSx}>
-              <ReloadIcon sx={{ fontSize: "12px" }} />
+              <ReloadIcon />
             </IconButton>
           </Tooltip>
           <Tooltip title={t("run.stepBack")}>
@@ -111,7 +119,7 @@ export const RunControls: React.FC<RunControlsProps> = ({ onPopOut, onDock }) =>
                 disabled={!run.canStepBack}
                 sx={stripButtonSx}
               >
-                <UndoIcon sx={{ fontSize: "12px" }} />
+                <UndoIcon />
               </IconButton>
             </span>
           </Tooltip>
@@ -123,7 +131,7 @@ export const RunControls: React.FC<RunControlsProps> = ({ onPopOut, onDock }) =>
                 onClick={() => run.setMuted(!run.muted)}
                 sx={stripButtonSx}
               >
-                {run.muted ? <VolumeMutedIcon sx={{ fontSize: "12px" }} /> : <VolumeIcon sx={{ fontSize: "12px" }} />}
+                {run.muted ? <VolumeMutedIcon /> : <VolumeIcon />}
               </IconButton>
             </Tooltip>
           )}
@@ -161,7 +169,8 @@ export const RunControls: React.FC<RunControlsProps> = ({ onPopOut, onDock }) =>
             selectOnFocus
             slotProps={{ popper: { placement: "bottom-start", sx: { minWidth: "280px" } } }}
             sx={{
-              width: "180px",
+              flex: "1 1 80px",
+              maxWidth: "180px",
               "& .MuiAutocomplete-inputRoot": {
                 height: "22px",
                 gap: "6px",
@@ -201,7 +210,7 @@ export const RunControls: React.FC<RunControlsProps> = ({ onPopOut, onDock }) =>
             onClick={onPopOut}
             sx={{ ...stripButtonSx, ml: "4px", color: "text.secondary" }}
           >
-            <ExternalLinkIcon sx={{ fontSize: "12px" }} />
+            <ExternalLinkIcon />
           </IconButton>
         </Tooltip>
       )}
@@ -212,7 +221,7 @@ export const RunControls: React.FC<RunControlsProps> = ({ onPopOut, onDock }) =>
             onClick={onDock}
             sx={{ ...stripButtonSx, ml: "4px", color: "text.secondary" }}
           >
-            <CloseIcon sx={{ fontSize: "12px" }} />
+            <CloseIcon />
           </IconButton>
         </Tooltip>
       )}

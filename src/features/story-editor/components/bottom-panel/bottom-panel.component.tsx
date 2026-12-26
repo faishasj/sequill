@@ -22,6 +22,8 @@ export const BottomPanel: React.FC<{ height: number }> = ({ height }) => {
   const setLayout = useStore(selectSetLayout);
   const { errors, warnings } = useStore(selectProblemCounts);
 
+  const showRunControls = panelTab === "run" && !runPoppedOut;
+
   const handlePopOut = useCallback(
     () => setLayout({ runPoppedOut: true, panelOpen: false }),
     [setLayout],
@@ -52,7 +54,7 @@ export const BottomPanel: React.FC<{ height: number }> = ({ height }) => {
         <Tabs
           value={panelTab}
           onChange={(_, value: PanelTab) => setLayout({ panelTab: value })}
-          sx={{ flex: 1, borderBottom: 0 }}
+          sx={{ flex: showRunControls ? "0 1 auto" : 1, borderBottom: 0 }}
         >
           <Tab label={<MnemonicLabel label={t("editor.run")} letter={mnemonicOf("panel.run")} />} value="run" />
           <Tab
@@ -70,15 +72,14 @@ export const BottomPanel: React.FC<{ height: number }> = ({ height }) => {
           />
         </Tabs>
         {panelTab === "problems" && <ProblemFilters />}
-        {panelTab === "run" && !runPoppedOut && <RunControls onPopOut={handlePopOut} />}
+        {showRunControls && <RunControls onPopOut={handlePopOut} />}
         <Tooltip title={t("editor.hidePanel")}>
           <IconButton
-            size="small"
             aria-label={t("editor.hidePanel")}
             onClick={() => setLayout({ panelOpen: false })}
-            sx={{ mr: "4px", color: "text.secondary" }}
+            sx={{ width: "28px", height: "26px", p: 0, mr: "4px", color: "text.secondary" }}
           >
-            <CloseIcon sx={{ fontSize: "12px" }} />
+            <CloseIcon sx={{ fontSize: "18px" }} />
           </IconButton>
         </Tooltip>
       </Box>

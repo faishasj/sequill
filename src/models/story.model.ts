@@ -34,9 +34,9 @@ export interface Story {
   typewriter?: true;
   /** Characters the typewriter types a second; absent for `DEFAULT_TYPEWRITER_SPEED`. */
   typewriterSpeed?: number;
-  /** The model `means` conditions compare replies with (`MEANING_MODELS` in `src/meaning-models.ts`); absent for the default. */
+  /** The model `means` conditions compare text with (`MEANING_MODELS` in `src/meaning-models.ts`); absent for the default. */
   meaningModel?: string;
-  /** How similar in meaning, in percent, a reply must be to a `means` phrase; absent for the model's own `threshold`. */
+  /** How similar in meaning, in percent, text must be to a `means` phrase; absent for the model's own `threshold`. */
   meaningThreshold?: number;
   /** List display format; absent for defaults. */
   listFormat?: ListFormat;

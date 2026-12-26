@@ -289,12 +289,14 @@ const analyseStory = ({
     where: Where,
     tab: Problem["tab"],
     add: (p: Problem) => void,
-    meaning = false,
+    onChoice = false,
   ) =>
     (conditions ?? []).forEach((c) => {
       const at = { where: t(`problems.where.${where}`) };
       if (c.comparator === COMPARATOR.MEANS) {
-        if (!meaning || c.variable !== ResponseVariable.id || c.choice)
+        const type = getTargetType(readable.find((v) => v.id === c.variable)) ?? VARIABLE_TYPE.TEXT;
+        const picksChoice = c.choice || (onChoice && c.variable === ResponseVariable.id);
+        if (picksChoice || type !== VARIABLE_TYPE.TEXT || NODE_VARIABLE_IDS.has(c.variable))
           add({ severity: "warning", message: t("problems.conditionMeaningNeverHolds", at), tab });
         else if (!c.value?.toString().trim())
           add({ severity: "warning", message: t("problems.conditionNoPhrase", at), tab });
@@ -325,9 +327,14 @@ const analyseStory = ({
         add({ severity: "warning", message: t("problems.conditionInvalidExpression", { ...at, value: invalid }), tab });
     });
 
-  const checkActionGroups = (groups: ActionGroup[] | undefined, where: Where, add: (p: Problem) => void) =>
+  const checkActionGroups = (
+    groups: ActionGroup[] | undefined,
+    where: Where,
+    add: (p: Problem) => void,
+    onChoice = false,
+  ) =>
     (groups ?? []).forEach((group) => {
-      checkConditions(group.conditions, where, "actions", add);
+      checkConditions(group.conditions, where, "actions", add, onChoice);
       const at = { where: t(`problems.where.${where}`) };
       group.actions.forEach((a) => {
         if (isSoundAction(a)) {
@@ -505,11 +512,11 @@ const analyseStory = ({
     } else if (!isPathless(data) && !(data.isPortalRef && !hasExit(data.portalId ?? ""))) {
       checkPaths(node, add);
     }
-    const matchesReplies = data.pathType === PATH_TYPE.TEXT && !isContentless(data) && !isPathless(data);
-    outgoingOf(node.id).forEach((p) => checkConditions(p.data?.conditions, "path", "paths", add, matchesReplies));
+    const onChoice = data.pathType === PATH_TYPE.BUTTON && !isContentless(data);
+    outgoingOf(node.id).forEach((p) => checkConditions(p.data?.conditions, "path", "paths", add, onChoice));
 
     checkActionGroups(data.onEnter, "onEnter", add);
-    if (!isPathless(data)) checkActionGroups(data.onExit, "onExit", add);
+    if (!isPathless(data)) checkActionGroups(data.onExit, "onExit", add, onChoice);
 
     return problems;
   };

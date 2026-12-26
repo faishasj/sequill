@@ -1,6 +1,7 @@
 import {
   PROSE_MAGIC_VARIABLES,
   ActionGroup,
+  COMPARATOR,
   Condition,
   CustomElement,
   CustomText,
@@ -79,7 +80,7 @@ export interface RunStory {
   typewriterSpeed: number;
   /** How values read in prose and link labels: the story's list, number and map formats with their defaults filled in. */
   display: RuntimeDisplay;
-  /** How similar in meaning, in percent, a reply must be to a `means` phrase (the story's, else its model's), unless a Text node's `pathOptions` says. */
+  /** How similar in meaning, in percent, text must be to a `means` phrase (the story's, else its model's), unless a Text node's `pathOptions` says for its replies. */
   meaningThreshold: number;
   errorMessages: string[];
   /** Without their data, which the page gets separately. */
@@ -121,11 +122,16 @@ export const buildRunStory = (story: Story): RunStory => {
     ...(item.key !== undefined && { key: toVariableIds(item.key) }),
     ...(item.to !== undefined && { to: idsIn(item.to) }),
   });
+  const meaningThreshold = story.meaningThreshold ?? getMeaningModelInfo(story.meaningModel).threshold;
+  const toRunCondition = (condition: Condition): Condition & { threshold?: number } => ({
+    ...withVariableIds(condition),
+    ...(condition.comparator === COMPARATOR.MEANS && { threshold: meaningThreshold }),
+  });
   const actionGroupIds = (groups?: ActionGroup[]) =>
     groups?.map((g) => ({
       ...g,
       actions: g.actions.map(withVariableIds),
-      conditions: g.conditions?.map(withVariableIds),
+      conditions: g.conditions?.map(toRunCondition),
     }));
   /** Adjacent blocks join into one HTML run; a conditional becomes its branches. */
   const toContent = (blocks: (CustomElement | CustomText)[]): RuntimeContent =>
@@ -133,7 +139,7 @@ export const buildRunStory = (story: Story): RunStory => {
       if (isConditional(block)) {
         content.push({
           branches: block.children.filter(isBranch).map((b) => ({
-            requires: (b.conditions ?? []).map(withVariableIds),
+            requires: (b.conditions ?? []).map(toRunCondition),
             content: toContent(b.children),
           })),
           ...(block.random && { random: true }),
@@ -178,7 +184,7 @@ export const buildRunStory = (story: Story): RunStory => {
               .filter((p) => p.source === node.id)
               .map((p) => ({
                 to: p.target,
-                requires: (p.data?.conditions ?? []).map(withVariableIds),
+                requires: (p.data?.conditions ?? []).map(toRunCondition),
                 ...(data.isForkNode && data.random && p.data?.weight !== undefined && { weight: p.data.weight }),
               })),
     };
@@ -210,7 +216,7 @@ export const buildRunStory = (story: Story): RunStory => {
     typewriter: story.typewriter === true,
     typewriterSpeed: getTypewriterSpeed(story.typewriterSpeed),
     display: getRunDisplay(story),
-    meaningThreshold: story.meaningThreshold ?? getMeaningModelInfo(story.meaningModel).threshold,
+    meaningThreshold,
     errorMessages: story.errorMessages?.length ? story.errorMessages : DEFAULT_ERROR_MESSAGES,
     sounds: (story.sounds ?? [])
       .filter((sound) => isSoundData(sound.data))
@@ -348,41 +354,21 @@ export const createEngine = (rt: ReturnType<typeof createRuntimeScope>) => {
 
   /** The distinct phrases of `node`'s `means` conditions on `response`, filled in, in path order. */
   const nodePhrases = (node: RunNode, s: RunState): string[] => {
-    const phrases: string[] = [];
+    const means: Condition[] = [];
     node.transitions.forEach((t) =>
       t.requires.forEach((c) => {
-        if (c.variable === "response" && c.comparator === "MEANS" && !c.choice && typeof c.value === "string") {
-          const phrase = rt.getContent(c.value, s.variables).replace(/\s+/g, " ").trim();
-          if (phrase && phrases.indexOf(phrase) < 0) phrases.push(phrase);
-        }
+        if (c.variable === "response" && c.comparator === "MEANS" && !c.choice) means.push(c);
       }),
     );
-    return phrases;
+    return rt.getPhrases(means, s.variables);
   };
 
-  /**
-   * Closest filled-in `means` phrase above the node or story threshold; without a model, the first
-   * exact match after reply normalisation.
-   */
+  /** The `means` phrase a typed reply matches, by the node's threshold or else the story's. */
   const closestPhrase = (story: RunStory, node: RunNode, s: RunState, typed: string): string | null => {
-    const phrases = nodePhrases(node, s);
-    if (!phrases.length) return null;
-    const scores = rt.similarity(typed, phrases);
-    if (!scores) {
-      const reply = transformResponse(typed, node.pathOptions);
-      for (let i = 0; i < phrases.length; i++) {
-        if (transformResponse(phrases[i], node.pathOptions) === reply) return phrases[i];
-      }
-      return null;
-    }
     const options = node.pathOptions;
     const threshold =
       options && typeof options.meaningThreshold === "number" ? options.meaningThreshold : story.meaningThreshold;
-    let best = -1;
-    for (let i = 0; i < phrases.length; i++) {
-      if (scores[i] * 100 >= threshold && (best < 0 || scores[i] > scores[best])) best = i;
-    }
-    return best < 0 ? null : phrases[best];
+    return rt.closestPhrase(typed, nodePhrases(node, s), threshold, (text) => transformResponse(text, options));
   };
 
   /**
@@ -393,7 +379,7 @@ export const createEngine = (rt: ReturnType<typeof createRuntimeScope>) => {
   const replyConditions = (
     conditions: Condition[],
     s: RunState,
-    reply: "text" | "link",
+    reply: "text" | "link" | "button",
     pathOptions?: PathOptions,
     phrase?: string | null,
   ): RuntimeCondition[] => {
@@ -401,11 +387,11 @@ export const createEngine = (rt: ReturnType<typeof createRuntimeScope>) => {
     return conditions.map((c) => {
       if (c.variable !== "response") return c;
       const never = { connective: c.connective, holds: false };
+      if (reply === "button") return c.comparator === "MEANS" ? never : c;
       if (reply === "link") return c.choice ? c : never;
       if (c.choice) return never;
       if (c.comparator === "MEANS") {
-        const own = typeof c.value === "string" ? rt.getContent(c.value, s.variables).replace(/\s+/g, " ").trim() : "";
-        return { connective: c.connective, holds: !!phrase && own === phrase };
+        return { connective: c.connective, holds: !!phrase && rt.getPhrase(c, s.variables) === phrase };
       }
       return transform && typeof c.value === "string"
         ? Object.assign({}, c, { value: transformResponse(rt.getContent(c.value, s.variables), pathOptions) })
@@ -413,15 +399,22 @@ export const createEngine = (rt: ReturnType<typeof createRuntimeScope>) => {
     });
   };
 
+  /** On exit after a choice or a link click, while `response` is still its ID. */
+  const exitGroups = (node: RunNode, s: RunState): ActionGroup[] =>
+    (node.onExit || []).map((group) =>
+      Object.assign({}, group, { conditions: replyConditions(group.conditions || [], s, "button") }),
+    );
+
   /** First matching path, or a weighted random match on a random fork. Use one roll even for equal weights. */
   const findNext = (
     story: RunStory,
     node: RunNode,
     s: RunState,
-    reply?: "text" | "link",
+    reply?: "text" | "link" | "button",
     typed?: string,
   ): RunNode | undefined => {
     const phrase = reply === "text" ? closestPhrase(story, node, s, typed || "") : null;
+    const isMeant = rt.createMeaningTest(node.transitions.map((t) => t.requires), s.variables);
     const matching: { to: string; weight: number }[] = [];
     let total = 0;
     for (let i = 0; i < node.transitions.length; i++) {
@@ -429,7 +422,7 @@ export const createEngine = (rt: ReturnType<typeof createRuntimeScope>) => {
       const requires = reply
         ? replyConditions(transition.requires, s, reply, node.pathOptions, phrase)
         : transition.requires;
-      if (!rt.meets(requires, s.variables)) continue;
+      if (!rt.meets(requires, s.variables, isMeant)) continue;
       if (!node.random) return story.nodes[transition.to];
       const weight = transition.weight || 1;
       matching.push({ to: transition.to, weight });
@@ -584,7 +577,7 @@ export const createEngine = (rt: ReturnType<typeof createRuntimeScope>) => {
     const isTyped = state.inputMode === "text" && !link;
 
     s.variables["response"].value = isTyped ? transformResponse(typed, node.pathOptions) : typed;
-    const next = findNext(story, node, s, state.inputMode === "text" ? (link ? "link" : "text") : undefined, typed);
+    const next = findNext(story, node, s, state.inputMode === "button" ? "button" : link ? "link" : "text", typed);
     s.variables["response"].value = typed;
 
     if (!next) {
@@ -602,7 +595,7 @@ export const createEngine = (rt: ReturnType<typeof createRuntimeScope>) => {
     s.variables["turns"].value += 1;
     s.variables["lastNode"].value = node.id;
     s.variables["nextNode"].value = next.id;
-    cue(s, runActions(story, node.onExit, s));
+    cue(s, runActions(story, isTyped ? node.onExit : exitGroups(node, s), s));
     s.variables["response"].value = label;
     return arrive(story, s, next);
   };
@@ -681,16 +674,61 @@ export const createEngine = (rt: ReturnType<typeof createRuntimeScope>) => {
     return link ? link.id : undefined;
   };
 
+  /** The filled-in `means` phrases the next step may check, up to the nodes it can stop at, nearest first. */
+  const phrasesAhead = (story: RunStory, state: RunState): string[] => {
+    const means: RuntimeCondition[] = [];
+    const collect = (conditions?: RuntimeCondition[]) =>
+      (conditions || []).forEach((c) => {
+        if (c.comparator === "MEANS" && !(c as Condition).choice) means.push(c);
+      });
+    const collectContent = (content: RuntimeContent) =>
+      content.forEach((part) => {
+        if (typeof part === "string") return;
+        part.branches.forEach((b) => {
+          collect(b.requires);
+          collectContent(b.content);
+        });
+      });
+
+    const steps: { id: string; leaving: boolean }[] = [{ id: state.currentNodeId, leaving: true }];
+    const add = (id: string | undefined, leaving: boolean) => {
+      if (id && !steps.some((step) => step.id === id && step.leaving === leaving)) steps.push({ id, leaving });
+    };
+    for (let i = 0; i < steps.length; i++) {
+      const node = story.nodes[steps[i].id];
+      if (!node) continue;
+      if (steps[i].leaving) {
+        if (node.isPortalExit) {
+          for (let r = state.callStack.length - 1; r >= 0; r--) add(state.callStack[r], true);
+          continue;
+        }
+        node.transitions.forEach((t) => {
+          collect(t.requires);
+          add(t.to, false);
+        });
+        (node.onExit || []).forEach((group) => collect(group.conditions));
+        continue;
+      }
+      (node.onEnter || []).forEach((group) => collect(group.conditions));
+      collectContent(node.content);
+      if (node.isPortalRef) add(node.portalEntryId, false);
+      const mode = getShownMode(node);
+      if (!mode || mode === "auto") add(node.id, true);
+    }
+    return rt.getPhrases(means, state.variables);
+  };
+
   /**
-   * Texts to embed before submit: filled-in `means` phrases and the typed reply, excluding blank
-   * replies and link clicks.
+   * Texts to embed ahead: with a `reply`, those submitting it scores (none for a blank reply or a link
+   * click); without, the phrases the next step may check.
    */
   const meaningTexts = (story: RunStory, state: RunState, reply?: string): string[] => {
-    if (state.inputMode !== "text") return [];
     const node = story.nodes[state.currentNodeId];
-    if (!node) return [];
+    if (!node || state.inputMode === "ended") return [];
+    if (reply === undefined) return phrasesAhead(story, state);
+    if (state.inputMode !== "text") return [];
     const phrases = nodePhrases(node, state);
-    if (!phrases.length || reply === undefined) return phrases;
+    if (!phrases.length) return [];
     const typed = reply.replace(/\s+/g, " ").trim();
     if (!typed || (node.links && node.links.some((l) => l.id === typed))) return [];
     return [typed].concat(phrases);

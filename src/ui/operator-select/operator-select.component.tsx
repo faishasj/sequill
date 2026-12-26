@@ -11,7 +11,6 @@ import {
   getComparators,
   MapValueType,
   VARIABLE_TYPE,
-  withMeansComparator,
 } from "@models";
 import { MenuItem, Typography, useTheme } from "@mui/material";
 
@@ -77,16 +76,13 @@ export const ComparatorSelect: React.FC<{
   leftHandType: VARIABLE_TYPE;
   /** Entry type, when `leftHandType` is a map. */
   valueType?: MapValueType;
-  /** Offer **means** too: a condition on a Text node's reply, on one of its paths. */
-  meaning?: boolean;
-}> = ({ value, onChange, leftHandType, valueType, meaning }) => {
+}> = ({ value, onChange, leftHandType, valueType }) => {
   const { t } = useTranslation();
-  const comparators = leftHandType ? getComparators(leftHandType, valueType) : [];
   return (
     <OperatorSelect<COMPARATOR>
       value={value}
       onChange={onChange}
-      operators={meaning ? withMeansComparator(comparators) : comparators}
+      operators={leftHandType ? getComparators(leftHandType, valueType) : []}
       getLabel={(comparator) => withSymbol(COMPARATOR_SHORTHAND[comparator], COMPARATOR_LABEL[comparator])}
       placeholder={t("ui.comparison")}
     />

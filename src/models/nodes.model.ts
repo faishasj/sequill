@@ -31,7 +31,7 @@ export type NodeData = {
 export type PathOptions = {
   ignoreCapitalisation?: boolean;
   ignorePunctuation?: boolean;
-  /** Overrides the story's `meaningThreshold` for this Text node's `means` conditions; absent when not overridden. */
+  /** Overrides the story's `meaningThreshold` for `means` conditions on this Text node's replies; absent when not overridden. */
   meaningThreshold?: number;
   buttons?: NodeButton[];
 };

@@ -1,4 +1,4 @@
-import { COMPARATOR, COMPARATOR_LABEL, COMPARATOR_SHORTHAND, TextComparators, withMeansComparator } from "@models";
+import { COMPARATOR, COMPARATOR_LABEL, COMPARATOR_SHORTHAND, TextComparators } from "@models";
 
 const comparators = Object.values(COMPARATOR);
 
@@ -36,17 +36,8 @@ describe("COMPARATOR_SHORTHAND", () => {
   });
 });
 
-describe("withMeansComparator", () => {
+describe("TextComparators", () => {
   it("offers means right after is", () => {
-    expect(withMeansComparator(TextComparators).slice(0, 3)).toEqual([
-      COMPARATOR.EQUAL_TO,
-      COMPARATOR.MEANS,
-      COMPARATOR.NOT_EQUAL_TO,
-    ]);
-    expect(withMeansComparator(TextComparators)).toHaveLength(TextComparators.length + 1);
-  });
-
-  it("offers means last when there's no is", () => {
-    expect(withMeansComparator([COMPARATOR.CONTAINS])).toEqual([COMPARATOR.CONTAINS, COMPARATOR.MEANS]);
+    expect(TextComparators.slice(0, 3)).toEqual([COMPARATOR.EQUAL_TO, COMPARATOR.MEANS, COMPARATOR.NOT_EQUAL_TO]);
   });
 });

@@ -1,6 +1,19 @@
 import { COMPARATOR } from "@models";
-import { getMeaningPhrases, getMeaningTest, usesMeaning } from "@utils";
-import { node, path, responseIs, responseMeans, story } from "../fixtures/storyBuilder";
+import { getMeaningPhrases, getMeaningTest, usesMeaning, usesMeaningBeforeReply } from "@utils";
+import {
+  add,
+  blocksNode,
+  branch,
+  conditional,
+  fork,
+  node,
+  paragraph,
+  path,
+  responseIs,
+  responseMeans,
+  story,
+  textMeans,
+} from "../fixtures/storyBuilder";
 
 describe("usesMeaning", () => {
   it("is true when any path has a means condition", () => {
@@ -9,6 +22,34 @@ describe("usesMeaning", () => {
       usesMeaning(story([node("a", "A"), node("b", "B")], [path("a", "b", [responseIs("go")]), path("a", "b")])),
     ).toBe(false);
     expect(usesMeaning(story([node("a", "A")], []))).toBe(false);
+  });
+
+  const means = [textMeans("mood", "happy")];
+  const group = add("hp", 1).map((g) => ({ ...g, conditions: means }));
+
+  it.each([
+    ["On enter", node("a", "A", { onEnter: group })],
+    ["On exit", node("a", "A", { onExit: group })],
+    ["conditional text", blocksNode("a", [conditional(branch(means, paragraph("Hi")))])],
+    [
+      "nested conditional text",
+      blocksNode("a", [conditional(branch([], conditional(branch([]), branch(means, paragraph("Hi")))))]),
+    ],
+  ])("is true when only %s has one", (_, only) => {
+    expect(usesMeaning(story([only], []))).toBe(true);
+    expect(usesMeaningBeforeReply(story([only], []))).toBe(true);
+  });
+});
+
+describe("usesMeaningBeforeReply", () => {
+  it("is false when only Text nodes' replies are matched", () => {
+    const nodes = [node("a", "A"), node("b", "B")];
+    expect(usesMeaningBeforeReply(story(nodes, [path("a", "b", [responseMeans("go")])]))).toBe(false);
+    expect(usesMeaningBeforeReply(story(nodes, [path("a", "b", [textMeans("mood", "happy")])]))).toBe(true);
+  });
+
+  it("is true for a condition on response anywhere else", () => {
+    expect(usesMeaningBeforeReply(story([fork("f"), node("b", "B")], [path("f", "b", [responseMeans("go")])]))).toBe(true);
   });
 });
 

@@ -25,12 +25,12 @@ Reference for persisted story data, editor model operations and migrations. See 
 
 ## Meaning
 
-- `COMPARATOR.MEANS` (**means**, `≈`) is offered only on a Text node's paths, on `response` (`ResponseVariable`), and never on a `choice` condition: `ComparatorSelect` takes `meaning` to add it right after **is** (`withMeansComparator`), and `TextComparators` doesn't hold it. Its value is a Text phrase (`getComparatorRightHandType`)
+- `COMPARATOR.MEANS` (**means**, `≈`) is a Text comparator, offered on any Text variable or Text map entry, but never on a `choice` condition or a Choice node's `response` (both are `BUTTON`s). Its value is a Text phrase (`getComparatorRightHandType`)
 - `Story.meaningModel` is a `MEANING_MODELS` id (`src/meaning-models.ts`), absent for the first (default) model; read it through `getMeaningModelInfo`, which falls back to the default for an id this build doesn't have. Label it with `MEANING_MODEL_LABEL`
 - `Story.meaningThreshold` and `PathOptions.meaningThreshold` are whole percents from 0 to 100, absent when they take the default (the model's `threshold` from `getMeaningModelInfo`, then the story's). `buildRunStory` resolves the story's into `RunStory.meaningThreshold`
 - Change the model with `setMeaningModel` (one undo step), never `updateStory`: it also clears the story's and every node's `meaningThreshold`, since a minimum set for one model's scores is wrong for another's
 - `MEANING_MODELS` lists **Small** (potion-base-8M, static, MIT) then **Large** (mdbr-leaf-mt, a 6-layer transformer, Apache 2.0). Their files are built by `scripts/build-meaning-model.mjs` from pinned Hugging Face revisions and committed, with their licences in `assets/models/LICENSE.txt` and each entry's `notice`
-- `usesMeaning(story)` says whether any path has a `means` condition (exports carry the model only then); `getMeaningPhrases(paths)` lists a node's distinct phrases in path order, as the engine reads them
+- `usesMeaning(story)` says whether any path, action or conditional has a `means` condition (exports carry the model only then), and `usesMeaningBeforeReply(story)` whether any tests more than a Text node's reply; `getMeaningPhrases(paths)` lists a node's distinct phrases in path order, as the engine reads them
 
 ## Scripts
 

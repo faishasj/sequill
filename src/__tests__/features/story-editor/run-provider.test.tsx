@@ -3,7 +3,8 @@
  */
 import { act, screen } from "@testing-library/react";
 import { useStore } from "@store";
-import { node, path, playMusic, sound } from "../../fixtures/storyBuilder";
+import { readMeaningModel } from "../../fixtures/meaning";
+import { fork, node, path, playMusic, responseMeans, sound, textMeans, textVariable } from "../../fixtures/storyBuilder";
 import { installEditorDom, openStory } from "../../helpers/editor";
 import { renderRun } from "../../helpers/runFrame";
 
@@ -131,5 +132,86 @@ describe("a run in progress", () => {
     load();
     expect(sent("start")).toHaveLength(4);
     expect(screen.getByTitle("Run output")).toBeInTheDocument();
+  });
+});
+
+describe("the meaning model", () => {
+  const reads: Record<string, (bytes: Uint8Array | null) => void> = {};
+  const finishReading = (id: string, bytes: Uint8Array | null) => act(async () => reads[id]?.(bytes));
+
+  beforeEach(() => {
+    window.menuAPI.readMeaningModel = (id) => new Promise((resolve) => (reads[id] = resolve));
+  });
+
+  const nodes = [fork("fork"), node("happy", "Happy"), node("else", "Else")];
+  const onVariable = {
+    nodes,
+    paths: [path("fork", "happy", [textMeans("mood", "happy")]), path("fork", "else")],
+    variables: [textVariable("mood", "glad")],
+    startNodeId: "fork",
+  };
+  const run = () => {
+    const view = renderRun();
+    const types = () =>
+      view.commands.map((command) => command.type).filter((type) => type === "meaning" || type === "start");
+    return { ...view, types };
+  };
+
+  it("is waited for when a variable needs it, and the story starts anyway if it can't be read", async () => {
+    open(onVariable);
+    const { load, types } = run();
+    load();
+    expect(types()).toEqual([]);
+    await finishReading("potion-base-8M", null);
+    expect(types()).toEqual(["start"]);
+  });
+
+  it("holds up the story for the one last picked", async () => {
+    open(onVariable);
+    const { load, types } = run();
+    load();
+    act(() => useStore.getState().setMeaningModel("mdbr-leaf-mt"));
+    await finishReading("potion-base-8M", null);
+    expect(types()).toEqual([]);
+    await finishReading("mdbr-leaf-mt", null);
+    expect(types()).toEqual(["start"]);
+  });
+
+  it("is the one last picked when an earlier pick loads after it", async () => {
+    const large = readMeaningModel("mdbr-leaf-mt.bin");
+    open(onVariable);
+    const { load, sent, types } = run();
+    load();
+    act(() => useStore.getState().setMeaningModel("mdbr-leaf-mt"));
+    await finishReading("mdbr-leaf-mt", large);
+    await finishReading("potion-base-8M", readMeaningModel());
+    expect(types()).toEqual(["meaning", "start"]);
+    expect(sent("meaning")[0].model === large).toBe(true);
+    expect(sent("start")[0].story.meaningThreshold).toBe(65);
+  });
+
+  it("is sent once to each frame, before a story whose variables need it", async () => {
+    open(onVariable);
+    const { load, report, types } = run();
+    load();
+    await finishReading("potion-base-8M", readMeaningModel());
+    expect(types()).toEqual(["meaning", "start"]);
+    report({ type: "restart" });
+    load();
+    expect(types()).toEqual(["meaning", "start", "meaning", "start"]);
+  });
+
+  it("doesn't hold up a story that only matches replies", async () => {
+    open({
+      nodes,
+      paths: [path("fork", "happy"), path("happy", "else", [responseMeans("go")])],
+      startNodeId: "fork",
+      meaningModel: "mdbr-leaf-mt",
+    });
+    const { load, types } = run();
+    load();
+    expect(types()).toEqual(["start"]);
+    await finishReading("mdbr-leaf-mt", readMeaningModel());
+    expect(types()).toEqual(["start", "meaning"]);
   });
 });

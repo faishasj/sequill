@@ -25,17 +25,17 @@ Sequill is a free, open-source desktop application for creating interactive fict
 
 - **Story structure.** Arrange [nodes and paths](https://sequill.app/docs/structure/nodes-and-paths/) on a visual canvas. Reuse sections of a story with [portals](https://sequill.app/docs/structure/portals/).
 - **Reader interaction.** Let readers pick [choices and links](https://sequill.app/docs/structure/choices-and-links/) or type replies.
-- **Natural language processing.** Let readers interact with stories in their own words. Match English replies [by meaning](https://sequill.app/docs/state/conditions-and-actions/#meaning-based-reply-matching) rather than exact wording, using built-in language models, configurable minimum similarity and a reply testing tool. You write the story and control its paths; the models match replies rather than generate story content.
+- **Natural language processing.** Let readers interact with stories in their own words. Match English replies and text variables [by meaning](https://sequill.app/docs/state/conditions-and-actions/#meaning-based-matching) rather than exact wording, using built-in language models, configurable minimum similarity and a reply testing tool. You write the story and control its paths; the models match text rather than generate story content.
 - **Story logic.** Use [variables](https://sequill.app/docs/state/variables/) and [conditions and actions](https://sequill.app/docs/state/conditions-and-actions/) to remember and respond to what the reader has done.
 - **Testing.** Play your story in the [Run tab](https://sequill.app/docs/run-and-export/run/), watch variables change, step back and find [problems](https://sequill.app/docs/run-and-export/problems/) before publishing.
 - **Customisation.** Choose a built-in theme, change its appearance with [custom CSS](https://sequill.app/docs/advanced/custom-css/) and extend the story's behaviour with [scripts](https://sequill.app/docs/advanced/scripts/).
 - **Publishing.** [Export your story](https://sequill.app/docs/run-and-export/export/) as a self-contained HTML file or a ZIP of separate files. Readers can play it in a browser without installing Sequill or connecting to the internet.
 
-### How meaning-based reply matching works
+### How meaning-based matching works
 
 Sequill includes two embedding models: Small (8 MB), based on MinishLab's [potion-base-8M](https://huggingface.co/minishlab/potion-base-8M) static Model2Vec embeddings, and Large (24 MB), based on MongoDB's [mdbr-leaf-mt](https://huggingface.co/MongoDB/mdbr-leaf-mt) transformer.
 
-The [meaning engine](src/lib/meaning.ts) compares the reader's reply with author-defined phrases using cosine similarity. Authors set minimum similarity at story or node level and can inspect match scores in the editor. Both models run locally, and exports with meaning-based paths include the selected model and its licence notice, with no external inference service, API key or internet connection required. See the [model definitions](src/meaning-models.ts) and [licence notices](assets/models/LICENSE.txt) for details.
+The [meaning engine](src/lib/meaning.ts) compares the reader's reply or a text variable with author-defined phrases using cosine similarity. Authors set minimum similarity at story or node level and can inspect match scores in the editor. Both models run locally, and exports with meaning-based conditions include the selected model and its licence notice, with no external inference service, API key or internet connection required. See the [model definitions](src/meaning-models.ts) and [licence notices](assets/models/LICENSE.txt) for details.
 
 ## Get started
 

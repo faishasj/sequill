@@ -3,7 +3,7 @@ import { getThemeCss, themes } from "../../themes";
 import { FONT_COPYRIGHT, OFL_TEXT } from "../../themes/fonts";
 import { buildRunStory } from "../../lib/engine";
 import { demoStory, minimalStory } from "../fixtures/stories";
-import { node, path, playMusic, responseMeans, sound, story } from "../fixtures/storyBuilder";
+import { add, node, path, playMusic, responseMeans, sound, story, textMeans } from "../fixtures/storyBuilder";
 import { newComment, Story } from "@models";
 
 const compile = (
@@ -361,10 +361,16 @@ describe("sounds", () => {
 describe("meaning model", () => {
   const meaningStory = story([node("a", "A"), node("b", "B")], [path("a", "b", [responseMeans("go north")])]);
 
-  it("is left out when no path matches by meaning", () => {
+  it("is left out when no condition matches by meaning", () => {
     const files = compileStory(story([node("a", "A")], []), { embedJs: false, embedCss: false }, "AAAA");
     expect(files.meaning).toBeUndefined();
     expect(files.html).not.toContain("meaning.js");
+  });
+
+  it("is carried when only an action matches by meaning", () => {
+    const onEnter = add("hp", 1).map((group) => ({ ...group, conditions: [textMeans("mood", "happy")] }));
+    const files = compileStory(story([node("a", "A", { onEnter })], []), { embedJs: false, embedCss: false }, "AAAA");
+    expect(files.meaning).toContain(`window.sequillMeaningModel = "AAAA";`);
   });
 
   it("embedJs=false: links js/meaning.js before js/index.js and returns it with its licence", () => {

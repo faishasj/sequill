@@ -213,4 +213,6 @@ contextBridge.exposeInMainWorld("menuAPI", {
     ipcRenderer.invoke("get-language-info"),
 
   setLocale: (locale: AppLocale) => ipcRenderer.send("set-locale", locale),
+
+  editorDrawn: () => ipcRenderer.send("editor-drawn"),
 });

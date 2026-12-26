@@ -99,6 +99,8 @@ declare global {
       /** The locale the main process launched in and the system's preferred languages. */
       getLanguageInfo: () => Promise<{ locale: AppLocale; systemLanguages: string[] }>;
       setLocale: (locale: AppLocale) => void;
+      /** Desktop only: tells the main process the editor has drawn. */
+      editorDrawn?: () => void;
     };
   }
 }

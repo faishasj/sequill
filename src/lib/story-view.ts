@@ -604,7 +604,6 @@ export const playStory = (
   const store = saveKey ? storage : null;
   let saving = !!store;
 
-  // Saves name the story's embedded pictures instead of copying them, or a long run outgrows the storage.
   const pictures: Record<string, string> = {};
   const pictureIds: Record<string, string> = {};
   const listPictures = (content: RuntimeContent) =>
@@ -629,12 +628,10 @@ export const playStory = (
     html.replace(/<img src="(data:[^"]*)"/g, (tag, url) =>
       pictureIds[url] ? `<img src="sequill-picture:${pictureIds[url]}"` : tag,
     );
-  /** A picture the story no longer has is left out. */
   const unpackPictures = (html: string) =>
     html.replace(/<img src="sequill-picture:([^"]*)">/g, (_tag, id) =>
       pictures[id] ? `<img src="${pictures[id]}">` : "",
     );
-  /** `state` with its rendered HTML, but not the reader's replies, put through `convert`. */
   const convertHtml = (state: RunState, convert: (html: string) => string): RunState =>
     Object.assign({}, state, {
       outputLog: state.outputLog.map((entry) =>

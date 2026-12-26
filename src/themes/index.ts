@@ -1398,10 +1398,7 @@ interface PixelAdventure {
   endRule: string;
 }
 
-/**
- * Latest picture above the current step; only the text area scrolls. Chained sibling searches inside
- * `:has()` make each step of a long run slower than the last.
- */
+/** Latest picture above the current step; only the text area scrolls. */
 const pixelAdventureCss = (t: PixelAdventure) => `
 @font-face {
   font-family: "${t.font}";
@@ -1528,7 +1525,7 @@ body:has(#output .previousResponse) #blurb { display: none; }
 
 #output { display: flex; flex-direction: column; }
 
-/* Hide earlier steps without removing their pictures. A reply that got an error starts no step. */
+/* Hide earlier steps without removing their pictures. */
 #output { position: relative; }
 #output > * { margin: 0 0 1em; }
 
@@ -1544,7 +1541,6 @@ body:has(#output .previousResponse) #blurb { display: none; }
   visibility: hidden;
 }
 
-/* Keep a few earlier pictures underneath while the latest loads; painting them all slows long runs. */
 .node:nth-last-child(n + 6 of .node:has(img)) img { display: none; }
 
 .node p { margin: 0 0 0.5em; }

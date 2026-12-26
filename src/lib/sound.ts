@@ -121,7 +121,10 @@ export const createSoundPlayer = (
 
   const end = (voice: Voice, seconds: number) => {
     voice.ended = true;
-    if (!voice.source) return;
+    if (!voice.source) {
+      drop(voice);
+      return;
+    }
     fade(voice.gain, 0, seconds);
     voice.source.stop(context.currentTime + seconds * 5);
   };

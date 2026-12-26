@@ -74,6 +74,7 @@ describe("music", () => {
     player.update([{ id: "theme" }], [], "reply");
     await decoded();
     expect(audio.played.map((p) => p.file)).toEqual(["theme"]);
+    expect(audio.connected()).toBe(1);
   });
 
   it("plays tracks over each other, and fades out only the one stopped", async () => {
@@ -228,6 +229,15 @@ describe("before the browser allows sound", () => {
     audio.allow();
     document.body.click();
     expect(audio.playing()).toContain("door");
+  });
+
+  it("disconnects a held sound when the run restarts", async () => {
+    const { audio, player } = setup(undefined, { allowed: false });
+    player.update([], ["door"], "start");
+    await decoded();
+    expect(audio.connected()).toBe(1);
+    player.update([], [], "start");
+    expect(audio.connected()).toBe(0);
   });
 });
 

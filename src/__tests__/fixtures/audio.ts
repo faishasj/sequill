@@ -14,6 +14,8 @@ export interface FakeAudio {
   /** Lets sound start, as the browser does after a click or key. */
   allow: () => void;
   opened: () => number;
+  /** How many sounds are connected to the output. */
+  connected: () => number;
 }
 
 export const soundFile = (text: string) => `data:audio/mpeg;base64,${btoa(text)}`;
@@ -77,6 +79,7 @@ export const installAudio = ({ allowed = true } = {}): FakeAudio => {
     currentTime = 0;
     destination = {};
     master: FakeGain;
+    gains: FakeGain[] = [];
     private started: PlayedSound[] = [];
     constructor() {
       super();
@@ -92,6 +95,7 @@ export const installAudio = ({ allowed = true } = {}): FakeAudio => {
     createGain() {
       const gain = new FakeGain();
       this.master ??= gain;
+      this.gains.push(gain);
       return gain;
     }
     createBufferSource() {
@@ -125,6 +129,7 @@ export const installAudio = ({ allowed = true } = {}): FakeAudio => {
     state: () => context?.state,
     allow: () => (isAllowed = true),
     opened: () => opened,
+    connected: () => context.gains.filter((gain) => gain.outputs.includes(context.master)).length,
   };
 };
 

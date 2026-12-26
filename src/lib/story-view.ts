@@ -1,6 +1,7 @@
 import type { createEngine, Engine, MusicChange, OutputEntry, RunState, RunStory } from "./engine";
 import type { createRuntimeScope } from "./runtime";
 import type { createScriptHost, ScriptNodeInfo } from "./script-host";
+import type { createPictureStore } from "./picture-store";
 import type { createMeaningModel, decodeMeaningModel, MeaningModel } from "./meaning";
 import type { createSoundPlayer } from "./sound";
 import { getSoundIconHtml } from "./sound";
@@ -585,6 +586,7 @@ export interface PlayerParts {
   createStoryView: typeof createStoryView;
   createPlayer: typeof createPlayer;
   createScriptHost: typeof createScriptHost;
+  createPictureStore: typeof createPictureStore;
   createMeaningModel: typeof createMeaningModel;
   decodeMeaningModel: typeof decodeMeaningModel;
   createSoundPlayer: typeof createSoundPlayer;
@@ -655,12 +657,13 @@ export const playStory = (
   mutedKey: string,
 ) => {
   const store = saveKey ? storage : null;
+  const pictures = store ? parts.createPictureStore(story) : null;
   let saving = !!store;
 
   const save = (state: RunState) => {
     if (!saving) return;
     try {
-      store.setItem(saveKey, JSON.stringify({ v: 1, state: state }));
+      store.setItem(saveKey, JSON.stringify({ v: 1, state: pictures.pack(state) }));
     } catch (e) {
       saving = false;
       console.error("Sequill: can't save progress: " + (e instanceof Error ? e.message : String(e)));
@@ -670,22 +673,22 @@ export const playStory = (
   /** The saved state, or null when there's none or it isn't one this player wrote. */
   const load = (): RunState | null => {
     if (!store) return null;
-    let saved;
     try {
-      saved = JSON.parse(store.getItem(saveKey));
+      const saved = JSON.parse(store.getItem(saveKey));
+      const state = saved && saved.v === 1 ? saved.state : null;
+      const valid =
+        !!state &&
+        typeof state.currentNodeId === "string" &&
+        !!state.variables &&
+        Array.isArray(state.outputLog) &&
+        state.outputLog.every((entry: OutputEntry) => typeof entry.content === "string") &&
+        Array.isArray(state.callStack) &&
+        Array.isArray(state.buttons) &&
+        (!state.music || Array.isArray(state.music));
+      return valid ? pictures.unpack(state) : null;
     } catch (e) {
       return null;
     }
-    const state = saved && saved.v === 1 ? saved.state : null;
-    const valid =
-      !!state &&
-      typeof state.currentNodeId === "string" &&
-      !!state.variables &&
-      Array.isArray(state.outputLog) &&
-      Array.isArray(state.callStack) &&
-      Array.isArray(state.buttons) &&
-      (!state.music || Array.isArray(state.music));
-    return valid ? state : null;
   };
 
   const restart = () => {

@@ -3,6 +3,7 @@ import { createRuntimeScope } from "../lib/runtime";
 import { buildRunStory, createEngine } from "../lib/engine";
 import { assemblePlayer, createPlayer, createStoryView, getStoryBodyHtml, playStory } from "../lib/story-view";
 import { createScriptHost } from "../lib/script-host";
+import { createPictureStore } from "../lib/picture-store";
 import { createMeaningModel, decodeMeaningModel } from "../lib/meaning";
 import { createSoundPlayer, getSoundIconHtml } from "../lib/sound";
 import { isSoundData } from "../sound-files";
@@ -82,6 +83,7 @@ export const getPlayerPartsJs = () => `{
   createStoryView: ${createStoryView.toString()},
   createPlayer: ${createPlayer.toString()},
   createScriptHost: ${createScriptHost.toString()},
+  createPictureStore: ${createPictureStore.toString()},
   createMeaningModel: ${createMeaningModel.toString()},
   decodeMeaningModel: ${decodeMeaningModel.toString()},
   createSoundPlayer: ${createSoundPlayer.toString()},

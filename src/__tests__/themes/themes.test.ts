@@ -71,6 +71,46 @@ describe("built-in themes", () => {
     expect(getThemeCss(id)).toContain(rule);
   });
 
+  it.each([["bitquest"], ["gloam"]])("%s finds the latest step without chained sibling searches", (id) => {
+    expect(getThemeCss(id)).not.toMatch(/:has\([^)]*~[^)]*~/);
+  });
+
+  it.each([["spotlight"], ["rosewater"], ["pocket"], ["letterbox"]])(
+    "%s finds the latest node without searching every node's siblings",
+    (id) => {
+      const css = getThemeCss(id);
+      expect(css).toContain("#output:not(:has(.current)) > .node:nth-last-child(1 of .node)");
+      expect(css).not.toContain(":has(~ .node)");
+    },
+  );
+
+  it.each([["spotlight"], ["rosewater"], ["pocket"], ["letterbox"]])(
+    "%s shows the current node in browsers without :nth-last-child(… of …)",
+    (id) => {
+      const rule = getThemeCss(id).match(/\n\.node\.current,[^{]*\{[^}]*visibility: visible;/)?.[0];
+      expect(rule).toBeDefined();
+      expect(rule).not.toContain(":nth-last-child");
+    },
+  );
+
+  it.each([["spotlight"], ["rosewater"], ["pocket"], ["letterbox"], ["bitquest"], ["gloam"]])(
+    "%s shows only the pictures of the latest node that has any",
+    (id) => {
+      expect(getThemeCss(id)).toContain(
+        ".node:nth-last-child(n + 2 of .node:has(img)) img { visibility: hidden; }",
+      );
+    },
+  );
+
+  it.each([["spotlight"], ["rosewater"], ["pocket"], ["letterbox"]])(
+    "%s keeps the previous picture until the next one has faded in",
+    (id) => {
+      const css = getThemeCss(id);
+      const [, fade] = css.match(/\.node\.current[^{]*\{ animation: scene-(?:fade|rise) ([\d.]+s)/);
+      expect(css).toContain(`.node:nth-last-child(2 of .node:has(img)) img { animation: scene-hold ${fade}; }`);
+    },
+  );
+
   it("leaves #stage::before to Spotlight stories' own CSS", () => {
     expect(getThemeCss("spotlight")).not.toContain("#stage::before");
   });

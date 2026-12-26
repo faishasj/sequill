@@ -319,16 +319,18 @@ export const createEngine = (rt: ReturnType<typeof createRuntimeScope>) => {
   const runActions = (story: RunStory, groups: ActionGroup[] | undefined, s: RunState) => {
     (groups || []).forEach((group) =>
       rt.executeActionGroup(group, s.variables, story.bounds, (a) => {
-        if (a.action !== "PLAY_SOUND") {
-          if (a.action === "PLAY_MUSIC" && !hasSound(story, a.sound)) return;
-          if (a.action === "SET_MUSIC_VOLUME" && a.value === "") return;
-          s.music = withMusic(s.music || [], {
-            action: a.action as MusicChange["action"],
-            sound: a.sound,
-            volume: a.action === "SET_MUSIC_VOLUME" ? rt.trueValue(a.value, "NUMBER", s.variables) : undefined,
-          });
-        } else if (!hasSound(story, a.sound)) return;
-        else if ((s.cues || []).indexOf(a.sound) < 0) s.cues = (s.cues || []).concat(a.sound);
+        if (a.action === "PLAY_SOUND") {
+          const cues = s.cues || [];
+          if (hasSound(story, a.sound) && cues.indexOf(a.sound) < 0) s.cues = cues.concat(a.sound);
+          return;
+        }
+        if (a.action === "PLAY_MUSIC" && !hasSound(story, a.sound)) return;
+        if (a.action === "SET_MUSIC_VOLUME" && a.value === "") return;
+        s.music = withMusic(s.music || [], {
+          action: a.action as MusicChange["action"],
+          sound: a.sound,
+          volume: a.action === "SET_MUSIC_VOLUME" ? rt.trueValue(a.value, "NUMBER", s.variables) : undefined,
+        });
       }),
     );
   };

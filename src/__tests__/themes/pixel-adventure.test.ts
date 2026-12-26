@@ -40,7 +40,7 @@ describe.each([["bitquest"], ["gloam"]])("%s", (id) => {
     expect(css).toContain("#output > * { position: relative;");
   });
 
-  it("draws only the five latest pictures", () => {
-    expect(css).toContain(".node:nth-last-child(n + 6 of .node:has(img)) img { display: none; }");
+  it("draws pictures from only the 20 latest nodes that have one", () => {
+    expect(css).toContain(".node:nth-last-child(n + 21 of .node:has(img)) img { display: none; }");
   });
 });

@@ -1541,7 +1541,7 @@ body:has(#output .previousResponse) #blurb { display: none; }
   visibility: hidden;
 }
 
-.node:nth-last-child(n + 6 of .node:has(img)) img { display: none; }
+.node:nth-last-child(n + 21 of .node:has(img)) img { display: none; }
 
 .node p { margin: 0 0 0.5em; }
 .node p:last-child { margin-bottom: 0; }

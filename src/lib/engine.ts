@@ -399,6 +399,12 @@ export const createEngine = (rt: ReturnType<typeof createRuntimeScope>) => {
     });
   };
 
+  /** On exit after a choice or a link click, while `response` is still its ID. */
+  const exitGroups = (node: RunNode, s: RunState): ActionGroup[] =>
+    (node.onExit || []).map((group) =>
+      Object.assign({}, group, { conditions: replyConditions(group.conditions || [], s, "button") }),
+    );
+
   /** First matching path, or a weighted random match on a random fork. Use one roll even for equal weights. */
   const findNext = (
     story: RunStory,
@@ -589,7 +595,7 @@ export const createEngine = (rt: ReturnType<typeof createRuntimeScope>) => {
     s.variables["turns"].value += 1;
     s.variables["lastNode"].value = node.id;
     s.variables["nextNode"].value = next.id;
-    cue(s, runActions(story, node.onExit, s));
+    cue(s, runActions(story, isTyped ? node.onExit : exitGroups(node, s), s));
     s.variables["response"].value = label;
     return arrive(story, s, next);
   };
@@ -668,16 +674,61 @@ export const createEngine = (rt: ReturnType<typeof createRuntimeScope>) => {
     return link ? link.id : undefined;
   };
 
+  /** The filled-in `means` phrases the next step may check, up to the nodes it can stop at, nearest first. */
+  const phrasesAhead = (story: RunStory, state: RunState): string[] => {
+    const means: RuntimeCondition[] = [];
+    const collect = (conditions?: RuntimeCondition[]) =>
+      (conditions || []).forEach((c) => {
+        if (c.comparator === "MEANS" && !(c as Condition).choice) means.push(c);
+      });
+    const collectContent = (content: RuntimeContent) =>
+      content.forEach((part) => {
+        if (typeof part === "string") return;
+        part.branches.forEach((b) => {
+          collect(b.requires);
+          collectContent(b.content);
+        });
+      });
+
+    const steps: { id: string; leaving: boolean }[] = [{ id: state.currentNodeId, leaving: true }];
+    const add = (id: string | undefined, leaving: boolean) => {
+      if (id && !steps.some((step) => step.id === id && step.leaving === leaving)) steps.push({ id, leaving });
+    };
+    for (let i = 0; i < steps.length; i++) {
+      const node = story.nodes[steps[i].id];
+      if (!node) continue;
+      if (steps[i].leaving) {
+        if (node.isPortalExit) {
+          add(state.callStack[state.callStack.length - 1], true);
+          continue;
+        }
+        node.transitions.forEach((t) => {
+          collect(t.requires);
+          add(t.to, false);
+        });
+        (node.onExit || []).forEach((group) => collect(group.conditions));
+        continue;
+      }
+      (node.onEnter || []).forEach((group) => collect(group.conditions));
+      collectContent(node.content);
+      if (node.isPortalRef) add(node.portalEntryId, false);
+      const mode = getShownMode(node);
+      if (!mode || mode === "auto") add(node.id, true);
+    }
+    return rt.getPhrases(means, state.variables);
+  };
+
   /**
-   * Texts to embed before submit: filled-in `means` phrases and the typed reply, excluding blank
-   * replies and link clicks.
+   * Texts to embed ahead: with a `reply`, those submitting it scores (none for a blank reply or a link
+   * click); without, the phrases the next step may check.
    */
   const meaningTexts = (story: RunStory, state: RunState, reply?: string): string[] => {
-    if (state.inputMode !== "text") return [];
     const node = story.nodes[state.currentNodeId];
-    if (!node) return [];
+    if (!node || state.inputMode === "ended") return [];
+    if (reply === undefined) return phrasesAhead(story, state);
+    if (state.inputMode !== "text") return [];
     const phrases = nodePhrases(node, state);
-    if (!phrases.length || reply === undefined) return phrases;
+    if (!phrases.length) return [];
     const typed = reply.replace(/\s+/g, " ").trim();
     if (!typed || (node.links && node.links.some((l) => l.id === typed))) return [];
     return [typed].concat(phrases);

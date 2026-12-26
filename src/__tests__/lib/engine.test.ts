@@ -1560,6 +1560,25 @@ describe("means conditions", () => {
     expect(calls).toEqual([]);
   });
 
+  it("never holds in On exit after a choice or a link's click, when response is an ID, but does after a typed reply", () => {
+    const onExit = [
+      { actions: [{ variable: "asked", action: ACTION.SET, value: "yes" }], conditions: [responseMeans("ask for help")] },
+    ];
+    const ending = (a: Node) =>
+      story([a, node("b", "B")], [path(a.id, "b")], { variables: [textVariable("asked", "no")] });
+    const chosen = node("a", "A", {
+      pathType: PATH_TYPE.BUTTON,
+      pathOptions: { buttons: [{ id: "id", label: "Help!" }] },
+      onExit,
+    });
+    const linked = linkNode("a", ["Call ", link("id", "for help")], { pathType: PATH_TYPE.TEXT, onExit });
+    const { engine: eng, calls } = scoredEngine({ id: { "ask for help": 1 }, "help me": { "ask for help": 1 } });
+    expect(vars(playWith(eng, ending(chosen), "id").state, "asked")).toBe("no");
+    expect(vars(playWith(eng, ending(linked), "id").state, "asked")).toBe("no");
+    expect(calls).toEqual([]);
+    expect(vars(playWith(eng, ending(linked), "help me").state, "asked")).toBe("yes");
+  });
+
   describe("on a variable", () => {
     const moods = { glad: { happy: 0.5, relieved: 0.8 }, meh: { happy: 0.1, relieved: 0.2 } };
     const forked = (mood: string, extra: Partial<Story> = {}) =>
@@ -1704,6 +1723,56 @@ describe("means conditions", () => {
 
     it("lists the node's phrases while it waits for a typed reply", () => {
       expect(engine.meaningTexts(run, waiting)).toEqual(["take the lantern", "light the lantern"]);
+    });
+
+    it("lists what the next step may check, up to the nodes it can stop at, nearest first", () => {
+      const means = (phrase: string) => [textMeans("mood", phrase)];
+      const actions = (phrase: string) => set("mood", "x").map((group) => ({ ...group, conditions: means(phrase) }));
+      const run = buildRunStory(
+        story(
+          [
+            node("a", "A", { onExit: actions("on exit") }),
+            fork("f"),
+            node("auto", "Auto", { pathType: PATH_TYPE.AUTO }),
+            portalRef("ref", "inn"),
+            node("in", "In", { portalMembership: "inn", isPortalEntry: true, pathType: PATH_TYPE.AUTO }),
+            node("out", "Out", { portalMembership: "inn", isPortalExit: true }),
+            blocksNode("b", [conditional(branch(means("in the text"), paragraph("Hi")))], { onEnter: actions("on enter") }),
+            node("later", "Later"),
+          ],
+          [
+            path("a", "f", [responseMeans("leave")]),
+            path("f", "auto", means("at the fork")),
+            path("f", "ref"),
+            path("auto", "a"),
+            path("ref", "b", means("on return")),
+            path("in", "out", means("inside {{mood}}")),
+            path("b", "later", means("a step away")),
+          ],
+          { variables: [textVariable("mood", "it")], portals: [{ id: "inn", name: "Inn" }] },
+        ),
+      );
+      expect(engine.meaningTexts(run, engine.start(run))).toEqual([
+        "leave",
+        "on exit",
+        "at the fork",
+        "on return",
+        "inside it",
+        "on enter",
+        "in the text",
+      ]);
+      expect(engine.meaningTexts(run, engine.start(run), "go")).toEqual(["go", "leave"]);
+    });
+
+    it("lists what follows a choice", () => {
+      const run = buildRunStory(
+        story(
+          [linkNode("a", [link("l", "go")]), fork("f"), node("b", "B")],
+          [path("a", "f"), path("f", "b", [textMeans("mood", "happy")])],
+          { variables: [textVariable("mood")] },
+        ),
+      );
+      expect(engine.meaningTexts(run, engine.start(run))).toEqual(["happy"]);
     });
 
     it("puts the reply first, as it will be scored", () => {

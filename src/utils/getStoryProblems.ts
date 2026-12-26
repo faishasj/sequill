@@ -327,9 +327,14 @@ const analyseStory = ({
         add({ severity: "warning", message: t("problems.conditionInvalidExpression", { ...at, value: invalid }), tab });
     });
 
-  const checkActionGroups = (groups: ActionGroup[] | undefined, where: Where, add: (p: Problem) => void) =>
+  const checkActionGroups = (
+    groups: ActionGroup[] | undefined,
+    where: Where,
+    add: (p: Problem) => void,
+    onChoice = false,
+  ) =>
     (groups ?? []).forEach((group) => {
-      checkConditions(group.conditions, where, "actions", add);
+      checkConditions(group.conditions, where, "actions", add, onChoice);
       const at = { where: t(`problems.where.${where}`) };
       group.actions.forEach((a) => {
         if (isSoundAction(a)) {
@@ -511,7 +516,7 @@ const analyseStory = ({
     outgoingOf(node.id).forEach((p) => checkConditions(p.data?.conditions, "path", "paths", add, onChoice));
 
     checkActionGroups(data.onEnter, "onEnter", add);
-    if (!isPathless(data)) checkActionGroups(data.onExit, "onExit", add);
+    if (!isPathless(data)) checkActionGroups(data.onExit, "onExit", add, onChoice);
 
     return problems;
   };

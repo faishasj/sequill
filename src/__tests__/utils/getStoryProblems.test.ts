@@ -344,6 +344,19 @@ describe("getStoryProblems", () => {
       ]);
     });
 
+    it("reports means on a Choice node's response in On exit, but not a Text node's", () => {
+      const onExit = set("mood", "glad").map((group) => ({ ...group, conditions: [responseMeans("go north")] }));
+      const s = story(
+        [choice("a", ["North"]), node("t", "Hi", { ...text, onExit }), end("z")].map((n) =>
+          n.id === "a" ? { ...n, data: { ...n.data, onExit } } : n,
+        ),
+        [path("a", "t", [chose("North")]), path("t", "z")],
+        { variables: [textVariable("mood")] },
+      );
+      expect(problemsOf(s, "node:a")).toEqual(["On exit condition can never be met: only text can match by meaning"]);
+      expect(problemsOf(s, "node:t")).toEqual([]);
+    });
+
     it("reports means on what isn't text: a Choice node's response, a link's condition, a number, the last node", () => {
       const s = story(
         [choice("a", ["North"]), fork("f"), fork("g"), linkNode("t", [link("l", "go")], text), end("z")],

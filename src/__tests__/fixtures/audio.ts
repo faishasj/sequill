@@ -47,6 +47,7 @@ export const installAudio = ({ allowed = true } = {}): FakeAudio => {
     onended: () => void;
     private output: FakeGain;
     private entry: PlayedSound;
+    constructor(private started: PlayedSound[]) {}
     connect(node: FakeGain) {
       this.output = node;
     }
@@ -63,6 +64,7 @@ export const installAudio = ({ allowed = true } = {}): FakeAudio => {
         },
       };
       played.push(this.entry);
+      this.started.push(this.entry);
     }
     stop() {
       if (!this.entry) throw new Error("stop before start");
@@ -75,6 +77,7 @@ export const installAudio = ({ allowed = true } = {}): FakeAudio => {
     currentTime = 0;
     destination = {};
     master: FakeGain;
+    private started: PlayedSound[] = [];
     constructor() {
       super();
       opened++;
@@ -92,7 +95,7 @@ export const installAudio = ({ allowed = true } = {}): FakeAudio => {
       return gain;
     }
     createBufferSource() {
-      return new FakeSource();
+      return new FakeSource(this.started);
     }
     decodeAudioData(bytes: ArrayBuffer) {
       const file = new TextDecoder().decode(bytes);
@@ -107,9 +110,14 @@ export const installAudio = ({ allowed = true } = {}): FakeAudio => {
       this.setState("suspended");
       return Promise.resolve();
     }
+    close() {
+      this.started.forEach((sound) => (sound.playing = false));
+      this.setState("closed");
+      return Promise.resolve();
+    }
   }
 
-  Object.assign(window, { AudioContext: FakeContext });
+  Object.assign(window, { AudioContext: FakeContext, OfflineAudioContext: FakeContext });
   return {
     played,
     playing: () => played.filter((p) => p.playing).map((p) => p.file),
@@ -120,7 +128,10 @@ export const installAudio = ({ allowed = true } = {}): FakeAudio => {
   };
 };
 
-export const uninstallAudio = () => Reflect.deleteProperty(window, "AudioContext");
+export const uninstallAudio = () => {
+  Reflect.deleteProperty(window, "AudioContext");
+  Reflect.deleteProperty(window, "OfflineAudioContext");
+};
 
 /** Lets decoding, which takes a few promise turns, finish. */
 export const decoded = async () => {

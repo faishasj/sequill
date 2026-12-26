@@ -1,4 +1,4 @@
-import { checkScriptSyntax, ScriptToken } from "./checkScriptSyntax";
+import { parseScript } from "./checkScriptSyntax";
 
 export interface ScriptString {
   value: string;
@@ -12,8 +12,8 @@ const SOUND_CALL = /^sequill(\.|\?\.)(play|playMusic|stopMusic|setMusicVolume)\(
 
 /** Every literal string in the script, escapes resolved; null when its syntax is wrong. */
 export const getScriptStrings = (script: string | undefined): ScriptString[] | null => {
-  const tokens: ScriptToken[] = [];
-  if (checkScriptSyntax(script ?? "", tokens)) return null;
+  const { tokens, syntaxError } = parseScript(script ?? "");
+  if (syntaxError) return null;
   const labelAt = (i: number) => tokens[i]?.type.label;
   const textAt = (i: number) => (labelAt(i) === "name" ? String(tokens[i].value) : labelAt(i));
 

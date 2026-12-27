@@ -1,5 +1,4 @@
 import { useTranslation } from "react-i18next";
-import { t as translate } from "@i18n";
 import React, { useCallback, useEffect, useMemo, useRef } from "react";
 import { Box, Button, IconButton, Typography } from "@mui/material";
 import {
@@ -10,6 +9,7 @@ import {
   DropResult,
 } from "@hello-pangea/dnd";
 import {
+  selectPastedIds,
   selectScriptFunctionNames,
   selectSelectedNode,
   selectSounds,
@@ -32,10 +32,24 @@ import {
   Variable,
   VARIABLE_TYPE,
 } from "@models";
-import { ActionSelect, FunctionSelect, Hint, Section, SoundSelect, TrashIcon, ValueSelect, VariableSelect } from "@ui";
-import { getActionRightHandType, getActionVariables, getContentLinks, getNewSoundName, getNodeChoices, isPathless } from "@utils";
+import {
+  ActionSelect,
+  ContextMenuAction,
+  ContextMenuPosition,
+  FunctionSelect,
+  Hint,
+  Section,
+  SoundSelect,
+  TrashIcon,
+  useRowMenu,
+  ValueSelect,
+  VariableSelect,
+} from "@ui";
+import { ActionContext, getActionRightHandType, getActionVariables, getContentLinks, getNewSoundName, getNodeChoices, isPathless } from "@utils";
+import { useCopiedIds, useInspectorClipboard } from "../../../hooks/use-inspector-clipboard";
 import { useSoundPicker } from "../../../hooks/use-sound-picker";
 import {
+  CardButtons,
   ConditionList,
   Field,
   InspectorCard,
@@ -47,9 +61,9 @@ import {
   smallButtonSx,
 } from "../inspector-card/inspector-card.component";
 
-type ActionContext = "onEnter" | "onExit";
-
 type SetGroups = (modifier: (groups: ActionGroup[]) => ActionGroup[], name: string) => void;
+
+const getGroupId = (group: ActionGroup, index: number) => group.id ?? String(index);
 
 const blankAction = (): Action => ({ variable: "", action: "" as ACTION, value: "" });
 
@@ -140,71 +154,129 @@ const ActionSection: React.FC<{
   /** A Text node's links, for the link row of On exit conditions. */
   links?: NodeButton[];
   setGroups: SetGroups;
-}> = ({ context, label, hint, groups, variableList, buttons, links, setGroups }) => (
-  <Section
-    title={label}
-    bodySx={{ gap: "8px" }}
-    actions={
-      <Button
-        variant="text"
-        onClick={() =>
-          setGroups((gs) => [...gs, { id: crypto.randomUUID(), actions: [blankAction()] }], translate("undo.addAction"))
-        }
-        sx={smallButtonSx}
-      >
-        {translate("inspector.actions.addAction")}
-      </Button>
-    }
-  >
-    {!groups.length && <Hint>{hint}</Hint>}
-    {/* A distinct type per section keeps a card from being dropped into the other. */}
-    <Droppable droppableId={context} type={context}>
-      {(provided) => (
-        <Box
-          ref={provided.innerRef}
-          {...provided.droppableProps}
-          sx={{ display: "flex", flexDirection: "column" }}
-        >
-          {groups.map((group, index) => (
-            <Draggable
-              key={group.id ?? String(index)}
-              draggableId={`${context}-${group.id ?? index}`}
-              index={index}
-            >
-              {(draggable, snapshot) => (
-                <Box
-                  ref={draggable.innerRef}
-                  {...draggable.draggableProps}
-                  sx={{ paddingBottom: "8px" }}
-                >
-                  <ActionCard
-                    group={group}
-                    index={index}
-                    variableList={variableList}
-                    buttons={buttons}
-                    links={links}
-                    dragHandleProps={draggable.dragHandleProps}
-                    isDragging={snapshot.isDragging}
-                    setGroup={(modifier, name) =>
-                      setGroups(
-                        (gs) => gs.map((g, i) => (i === index ? modifier(g) : g)),
-                        name,
-                      )
-                    }
-                    onDelete={() =>
-                      setGroups((gs) => gs.filter((_, i) => i !== index), translate("undo.deleteAction"))
-                    }
-                  />
-                </Box>
-              )}
-            </Draggable>
-          ))}
-          {provided.placeholder}
-        </Box>
-      )}
-    </Droppable>
-  </Section>
-);
+}> = ({ context, label, hint, groups, variableList, buttons, links, setGroups }) => {
+  const { t } = useTranslation();
+  const selectedNode = useStore(selectSelectedNode);
+  const pastedIds = useStore(selectPastedIds);
+  const clipboard = useInspectorClipboard();
+  const [copiedIds, setCopiedIds] = useCopiedIds();
+  const { open: openMenu, element: menu } = useRowMenu();
+
+  const copy = (copied: ActionGroup[]) => {
+    clipboard.copyActions(selectedNode, context, copied);
+    setCopiedIds(copied.map((group) => getGroupId(group, groups.indexOf(group))));
+  };
+  const paste = () => clipboard.pasteActions(selectedNode.id, context);
+  const deleteGroup = (index: number) =>
+    setGroups((gs) => gs.filter((_, i) => i !== index), t("undo.deleteAction"));
+
+  const sectionMenu: ContextMenuAction[] = [
+    ...(groups.length
+      ? [
+          {
+            label: context === "onEnter" ? t("inspector.actions.copyOnEnter") : t("inspector.actions.copyOnExit"),
+            action: () => copy(groups),
+          },
+        ]
+      : []),
+    ...(clipboard.copiedContext ? [{ label: t("inspector.actions.pasteActions"), action: paste }] : []),
+  ];
+
+  return (
+    <Section
+      title={label}
+      bodySx={{ gap: "8px" }}
+      onMenu={sectionMenu.length ? (position) => openMenu(sectionMenu, position) : undefined}
+      actions={
+        <>
+          {groups.length > 0 && (
+            <Button variant="text" onClick={() => copy(groups)} sx={smallButtonSx}>
+              {t("inspector.card.copyAll")}
+            </Button>
+          )}
+          {clipboard.copiedContext && (
+            <Button variant="text" onClick={paste} sx={smallButtonSx}>
+              {t("inspector.card.paste")}
+            </Button>
+          )}
+          <Button
+            variant="text"
+            onClick={() =>
+              setGroups((gs) => [...gs, { id: crypto.randomUUID(), actions: [blankAction()] }], t("undo.addAction"))
+            }
+            sx={smallButtonSx}
+          >
+            {t("inspector.actions.addAction")}
+          </Button>
+        </>
+      }
+    >
+      {!groups.length && <Hint>{hint}</Hint>}
+      {/* A distinct type per section keeps a card from being dropped into the other. */}
+      <Droppable droppableId={context} type={context}>
+        {(provided) => (
+          <Box
+            ref={provided.innerRef}
+            {...provided.droppableProps}
+            sx={{ display: "flex", flexDirection: "column" }}
+          >
+            {groups.map((group, index) => (
+              <Draggable
+                key={getGroupId(group, index)}
+                draggableId={`${context}-${getGroupId(group, index)}`}
+                index={index}
+              >
+                {(draggable, snapshot) => (
+                  <Box
+                    ref={draggable.innerRef}
+                    {...draggable.draggableProps}
+                    sx={{ paddingBottom: "8px" }}
+                  >
+                    <ActionCard
+                      group={group}
+                      index={index}
+                      variableList={variableList}
+                      buttons={buttons}
+                      links={links}
+                      dragHandleProps={draggable.dragHandleProps}
+                      isDragging={snapshot.isDragging}
+                      setGroup={(modifier, name) =>
+                        setGroups(
+                          (gs) => gs.map((g, i) => (i === index ? modifier(g) : g)),
+                          name,
+                        )
+                      }
+                      isPasted={pastedIds.includes(group.id)}
+                      isCopied={copiedIds.includes(getGroupId(group, index))}
+                      onCopy={() => copy([group])}
+                      onDelete={() => deleteGroup(index)}
+                      onMenu={(position) =>
+                        openMenu(
+                          [
+                            { label: t("inspector.actions.copyAction"), action: () => copy([group]) },
+                            ...sectionMenu,
+                            {
+                              label: t("inspector.actions.deleteAction"),
+                              action: () => deleteGroup(index),
+                              divider: true,
+                            },
+                          ],
+                          position,
+                        )
+                      }
+                    />
+                  </Box>
+                )}
+              </Draggable>
+            ))}
+            {provided.placeholder}
+          </Box>
+        )}
+      </Droppable>
+      {menu}
+    </Section>
+  );
+};
 
 const ActionCard: React.FC<{
   group: ActionGroup;
@@ -215,8 +287,26 @@ const ActionCard: React.FC<{
   dragHandleProps?: DraggableProvidedDragHandleProps | null;
   isDragging: boolean;
   setGroup: (modifier: (group: ActionGroup) => ActionGroup, name: string) => void;
+  isPasted: boolean;
+  isCopied: boolean;
+  onCopy: () => void;
   onDelete: () => void;
-}> = ({ group, index, variableList, buttons, links, dragHandleProps, isDragging, setGroup, onDelete }) => {
+  onMenu: (position: ContextMenuPosition) => void;
+}> = ({
+  group,
+  index,
+  variableList,
+  buttons,
+  links,
+  dragHandleProps,
+  isDragging,
+  setGroup,
+  isPasted,
+  isCopied,
+  onCopy,
+  onDelete,
+  onMenu,
+}) => {
   const { t } = useTranslation();
   const variables = useStore(selectVariables);
   const functions = useStore(selectScriptFunctionNames);
@@ -276,19 +366,20 @@ const ActionCard: React.FC<{
       dragLabel={t("inspector.actions.reorderAction", { number: index + 1 })}
       dragHandleProps={dragHandleProps}
       isDragging={isDragging}
+      isPasted={isPasted}
+      onMenu={onMenu}
       header={
         <>
           <Typography variant="subtitle1" component="span" sx={{ color: "text.primary" }}>
             {index === 0 ? t("inspector.actions.do") : t("inspector.actions.then")}
           </Typography>
-          <Box sx={{ flex: 1 }} />
-          <IconButton
-            aria-label={t("inspector.actions.deleteAction")}
-            onClick={onDelete}
-            sx={{ ...iconButtonSx, width: "28px", height: "28px" }}
-          >
-            <TrashIcon sx={{ fontSize: "12px" }} />
-          </IconButton>
+          <CardButtons
+            copyLabel={t("inspector.actions.copyAction")}
+            isCopied={isCopied}
+            onCopy={onCopy}
+            deleteLabel={t("inspector.actions.deleteAction")}
+            onDelete={onDelete}
+          />
         </>
       }
     >

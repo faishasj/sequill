@@ -24,7 +24,10 @@
     "node": "Node",
     "if": "If",
     "deleteCondition": "Delete condition",
-    "connective": "Join conditions"
+    "connective": "Join conditions",
+    "copyAll": "Copy all",
+    "copied": "Copied",
+    "paste": "Paste"
   },
   "paths": {
     "text": "Text",
@@ -48,6 +51,9 @@
     "pathType": "Path type",
     "addCondition": "+ Condition",
     "reorderPath": "Reorder path {number}",
+    "copyPath": "Copy path",
+    "copyAllPaths": "Copy all paths",
+    "pastePaths": "Paste paths",
     "deletePath": "Delete path",
     "goTo": "Go to",
     "goToNode": "Go to {node}",
@@ -78,6 +84,10 @@
     "reorderAction": "Reorder action {number}",
     "do": "Do",
     "then": "Then",
+    "copyAction": "Copy action",
+    "copyOnEnter": "Copy On enter actions",
+    "copyOnExit": "Copy On exit actions",
+    "pasteActions": "Paste actions",
     "deleteAction": "Delete action",
     "from": "From",
     "to": "to",

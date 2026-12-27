@@ -3,7 +3,7 @@ import React, { useCallback, useState } from "react";
 import { NEW_NODE_SIZE, Node, PATH_TYPE } from "@models";
 import { useStore } from "@store";
 import { AlertDialog, AlertDialogProps, ContextMenuAction } from "@ui";
-import { AlignEdge, getPathlessWarning } from "@utils";
+import { AlignEdge, getPathlessWarning, isPathless } from "@utils";
 import { commandSpec, CommandId } from "@features/commands/command-specs";
 import {
   doMarkNodeAsStart,
@@ -15,6 +15,7 @@ import {
   doUpdateNode,
   selectStartNodeId,
 } from "@features/story-editor/store";
+import { useInspectorClipboard } from "./use-inspector-clipboard";
 import { useSelectionActions } from "./use-selection-actions";
 
 const ALIGN_COMMANDS: [CommandId, AlignEdge][] = [
@@ -34,6 +35,7 @@ const hasContent = (node: Node): boolean =>
 /** Render `confirmDialog` for destructive node actions. */
 export const useNodeMenu = () => {
   const selection = useSelectionActions();
+  const clipboard = useInspectorClipboard();
   const startNodeId = useStore(selectStartNodeId);
   const selectNode = useStore(doSelectNode);
   const setActivePortalId = useStore(doSetActivePortalId);
@@ -101,6 +103,43 @@ export const useNodeMenu = () => {
       const inPortal = !!data.portalMembership;
       const isStart = node.id === startNodeId;
 
+      const outgoing = useStore.getState().story.paths.filter((p) => p.source === node.id);
+      const exitActions = isPathless(data) ? [] : (data.onExit ?? []);
+      const { copiedContext } = clipboard;
+
+      const clipboardActions: ContextMenuAction[] = [
+        ...(outgoing.length
+          ? [{ label: t("canvas.copyPaths"), action: () => clipboard.copyPaths(node, outgoing) }]
+          : []),
+        ...(data.onEnter?.length
+          ? [
+              {
+                label: t("inspector.actions.copyOnEnter"),
+                action: () => clipboard.copyActions(node, "onEnter", data.onEnter),
+              },
+            ]
+          : []),
+        ...(exitActions.length
+          ? [
+              {
+                label: t("inspector.actions.copyOnExit"),
+                action: () => clipboard.copyActions(node, "onExit", exitActions),
+              },
+            ]
+          : []),
+        ...(clipboard.canPastePaths(node)
+          ? [{ label: t("inspector.paths.pastePaths"), action: () => clipboard.pastePaths(node.id) }]
+          : []),
+        ...(copiedContext && !(copiedContext === "onExit" && isPathless(data))
+          ? [
+              {
+                label: copiedContext === "onEnter" ? t("canvas.pasteOnEnter") : t("canvas.pasteOnExit"),
+                action: () => clipboard.pasteActions(node.id, copiedContext),
+              },
+            ]
+          : []),
+      ];
+
       const removeContent = () => {
         const convert = () =>
           updateNode(
@@ -140,7 +179,6 @@ export const useNodeMenu = () => {
       };
 
       const markPathless = (role: "end" | "portal exit", mark: () => void) => {
-        const outgoing = useStore.getState().story.paths.filter((p) => p.source === node.id);
         const warning = getPathlessWarning(outgoing);
         if (!warning) {
           mark();
@@ -227,11 +265,13 @@ export const useNodeMenu = () => {
             ]
           : []),
         { label: commandSpec("node.moveToPortal").label, action: selection.openMoveToPortal },
+        ...clipboardActions.map((item, i) => ({ ...item, divider: i === 0 })),
         { label: t("canvas.deleteNode"), action: selection.deleteSelected, divider: true },
       ];
     },
     [
       selection,
+      clipboard,
       startNodeId,
       setActivePortalId,
       markNodeAsStart,

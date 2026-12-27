@@ -65,7 +65,7 @@ const MAC_ORDER = ["Alt", "Shift", "Mod"];
 /** Display form: `⌥⇧⌘P` on macOS (Apple's modifier order), `Ctrl+Shift+P` elsewhere. */
 export const formatShortcut = (shortcut: Shortcut, mac: boolean): string => {
   const { key, mods } = parse(shortcut);
-  const label = key.length === 1 ? key.toUpperCase() : key;
+  const label = key === "Enter" ? "↵" : key.length === 1 ? key.toUpperCase() : key;
   if (mac) {
     return MAC_ORDER.filter((m) => mods.has(m)).map((m) => MAC_SYMBOLS[m]).join("") + label;
   }

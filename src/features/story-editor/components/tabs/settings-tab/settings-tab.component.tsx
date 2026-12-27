@@ -146,7 +146,7 @@ export const SettingsTab: React.FC = () => {
             value={story.blurb ?? ""}
             placeholder=""
             describedBy="story-blurb-hint"
-            boxLabel={t("storySettings.description")}
+            label={t("storySettings.description")}
             onChange={(blurb) => updateStory({ blurb }, t("undo.updateStoryDescription"))}
             sx={descriptionSx}
           />

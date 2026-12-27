@@ -249,6 +249,10 @@ describe("formatInitialValue", () => {
     );
   });
 
+  it("shows ↵ for each line break in text", () => {
+    expect(formatInitialValue(makeVariable({ type: VARIABLE_TYPE.TEXT, initialValue: "one\ntwo" }))).toBe('"one↵two"');
+  });
+
   it("brackets lists", () => {
     expect(
       formatInitialValue(makeVariable({ type: VARIABLE_TYPE.LIST, initialValue: ["a", "b"] })),

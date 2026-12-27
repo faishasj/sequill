@@ -2,7 +2,7 @@
  * @jest-environment jsdom
  */
 import React from "react";
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ValueSelect } from "../../ui/value-select/value-select.component";
 import { TextValueField } from "../../ui/text-value-field/text-value-field.component";
@@ -47,6 +47,38 @@ describe("TextValueField", () => {
     field().focus();
     await user.keyboard("{Enter}");
     expect(box()).toHaveValue("one");
+  });
+
+  it("opens on typing, adding what's typed to the value", async () => {
+    const { onChange, user } = setup("one");
+    field().focus();
+    await user.keyboard(" two{Escape}");
+    expect(onChange).not.toHaveBeenCalled();
+    await user.keyboard("s too{Enter}");
+    expect(onChange).toHaveBeenCalledWith("ones too");
+  });
+
+  it("replaces a variable with what's typed", async () => {
+    const { onChange, user } = setup(`{{${textVar.id}}}`);
+    field().focus();
+    await user.keyboard("Ada{Enter}");
+    expect(onChange).toHaveBeenCalledWith("Ada");
+  });
+
+  it.each(["{Control>}c{/Control}", "{Meta>}c{/Meta}", "{Alt>}c{/Alt}", "{ArrowRight}"])(
+    "stays closed on %s",
+    async (keys) => {
+      const { user } = setup("one");
+      field().focus();
+      await user.keyboard(keys);
+      expect(screen.queryByRole("textbox", { name: "Text value" })).not.toBeInTheDocument();
+    },
+  );
+
+  it("stays closed while composing", () => {
+    setup("one");
+    fireEvent.keyDown(field(), { key: "a", isComposing: true });
+    expect(screen.queryByRole("textbox", { name: "Text value" })).not.toBeInTheDocument();
   });
 
   it("commits on Enter, with Shift+Enter adding a line, as one change", async () => {

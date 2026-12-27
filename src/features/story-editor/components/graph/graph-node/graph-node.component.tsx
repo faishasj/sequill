@@ -8,7 +8,6 @@ import {
   NodeProps,
   useConnection,
   useStore as useFlowStore,
-  useUpdateNodeInternals,
 } from "@xyflow/react";
 import { Box, IconButton, Typography, useTheme } from "@mui/material";
 import { useEffect, useMemo, useState } from "react";
@@ -46,6 +45,7 @@ import {
   selectVariables,
 } from "@features/story-editor/store";
 import { useNodeResize } from "@features/story-editor/hooks/use-node-resize";
+import { useRemeasureNode } from "@features/story-editor/hooks/use-remeasure-node";
 import { ChevronLeftIcon, ChevronRightIcon, NodeKindIcon } from "@ui";
 import "./graph-node.component.css";
 
@@ -93,7 +93,7 @@ export const GraphNode: React.FC<NodeProps<Node>> = ({
   const nodeLabels = useStore(useShallow(selectNodeLabels));
   const selectedNodeIds = useStore(selectSelectedNodeIds);
   const imagePosition = useStore(selectImagePosition);
-  const updateNodeInternals = useUpdateNodeInternals();
+  const remeasureNode = useRemeasureNode();
   const isDropTarget = useConnection(
     (c) => c.inProgress && !!c.isValid && c.toNode?.id === id,
   );
@@ -207,8 +207,8 @@ export const GraphNode: React.FC<NodeProps<Node>> = ({
 
   // GraphEditor supplies `measured`, so React Flow needs an explicit handle remeasure after ports move.
   useEffect(
-    () => updateNodeInternals(id),
-    [id, portKey, enterRows.length, height, framed, updateNodeInternals],
+    () => remeasureNode(id),
+    [id, portKey, enterRows.length, height, framed, remeasureNode],
   );
   const portRight = `${-(NODE_BORDER_WIDTH + 4)}px`;
   /** Frame border past the padding edge, where absolutely positioned children measure from. */

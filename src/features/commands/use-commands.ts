@@ -13,6 +13,7 @@ import {
 } from "@store";
 import {
   selectActivePortalId,
+  selectPortals,
   selectSelectedNode,
 } from "@features/story-editor/store/selectors";
 import { doSetActivePortalId } from "@features/story-editor/store/actions";
@@ -49,6 +50,7 @@ export const useCommands = (files: FileHandlers): Command[] => {
   const setUserData = useStore((state) => state.setUserData);
   const selectedNode = useStore(selectSelectedNode);
   const activePortalId = useStore(selectActivePortalId);
+  const portals = useStore(selectPortals);
   const setActivePortalId = useStore(doSetActivePortalId);
   const { undo, redo } = useStoryUndo();
   const zoom = useCanvasZoom();
@@ -101,7 +103,7 @@ export const useCommands = (files: FileHandlers): Command[] => {
       "inspector.actions": { run: showInspectorTab("actions"), enabled: !!node },
       "inspector.properties": {
         run: showInspectorTab("properties"),
-        enabled: !!node && hasProperties(node),
+        enabled: !!node && hasProperties(node, portals),
       },
       "node.add": { run: () => addNodeAt("node", canvasCentre()) },
       "node.addFork": { run: () => addNodeAt("fork", canvasCentre()) },
@@ -166,6 +168,7 @@ export const useCommands = (files: FileHandlers): Command[] => {
     setUserData,
     selectedNode,
     activePortalId,
+    portals,
     setActivePortalId,
     undo,
     redo,

@@ -5,7 +5,7 @@ import React from "react";
 import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Inspector } from "@features/story-editor/components/inspector/inspector.component";
-import { newForkNode, NodeData } from "@models";
+import { newForkNode, newPortalRefNode, NodeData } from "@models";
 import { useStore } from "@store";
 import { node } from "../../fixtures/storyBuilder";
 import { installEditorDom, openStory, undo } from "../../helpers/editor";
@@ -59,5 +59,68 @@ describe("a fork's properties", () => {
     await userEvent.type(nameField(), "B");
     expect(savedName()).toBe("B");
     expect(screen.getByRole("checkbox", { name: "Portal exit" })).toBeChecked();
+  });
+});
+
+const openPortalRef = (portalId = "inn") => {
+  openStory({
+    nodes: [node("start", "Start"), { ...newPortalRefNode(portalId), id: "ref" }],
+    portals: [
+      { id: "inn", name: "The Inn" },
+      { id: "mill", name: "The Mill" },
+    ],
+  });
+  act(() => {
+    useStore.getState().setSelection(["ref"], []);
+    useStore.getState().setLayout({ inspectorTab: "properties" });
+  });
+  renderWithTheme(<Inspector width={320} />);
+};
+
+const portalNames = () => useStore.getState().story.portals?.map((p) => p.name);
+
+describe("a placed portal's properties", () => {
+  it("renames the portal in one undo step", async () => {
+    openPortalRef();
+    expect(nameField()).toHaveValue("The Inn");
+    await userEvent.clear(nameField());
+    await userEvent.type(nameField(), " The Tavern {Enter}");
+    expect(portalNames()).toEqual(["The Tavern", "The Mill"]);
+    expect(screen.getByText("The Tavern")).toBeInTheDocument();
+    undo();
+    expect(portalNames()).toEqual(["The Inn", "The Mill"]);
+    expect(nameField()).toHaveValue("The Inn");
+  });
+
+  it("renames when the field loses focus", async () => {
+    openPortalRef();
+    await userEvent.type(nameField(), " Yard");
+    expect(portalNames()).toEqual(["The Inn", "The Mill"]);
+    await userEvent.tab();
+    expect(portalNames()).toEqual(["The Inn Yard", "The Mill"]);
+  });
+
+  it("keeps the name when it's blank or Escape is pressed", async () => {
+    openPortalRef();
+    await userEvent.clear(nameField());
+    await userEvent.tab();
+    expect(nameField()).toHaveValue("The Inn");
+    await userEvent.type(nameField(), " Yard{Escape}");
+    expect(nameField()).toHaveValue("The Inn");
+    await userEvent.tab();
+    expect(portalNames()).toEqual(["The Inn", "The Mill"]);
+    expect(useStore.getState()._undoStack).toHaveLength(0);
+  });
+
+  it("offers only the name", () => {
+    openPortalRef();
+    expect(screen.getAllByRole("textbox")).toHaveLength(1);
+    expect(screen.queryByRole("group", { name: "Role" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Delay")).not.toBeInTheDocument();
+  });
+
+  it("has no Properties tab when the portal is missing", () => {
+    openPortalRef("gone");
+    expect(screen.getByRole("tab", { name: /^Prop/ })).toBeDisabled();
   });
 });

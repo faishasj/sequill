@@ -29,7 +29,7 @@ export const Inspector: React.FC<{ width: number }> = ({ width }) => {
   const data = selectedNode?.data;
   const contentless = !!data && isContentless(data);
   const pathless = !!data && isPathless(data);
-  const propertyless = !!data && !hasProperties(data);
+  const propertyless = !!data && !hasProperties(data, portals);
 
   useEffect(() => {
     const available = (

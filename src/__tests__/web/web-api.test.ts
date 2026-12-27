@@ -820,6 +820,20 @@ describe("menu events", () => {
   });
 });
 
+describe("Open recent", () => {
+  it("hands the chosen story over once, as the latest request", async () => {
+    const onOpenFile = jest.fn();
+    const stop = api.onOpenFile(onOpenFile);
+    fireMenuAction("openRecent", "browser:storm");
+    fireMenuAction("openRecent", "browser:gale");
+    expect(onOpenFile).toHaveBeenCalledTimes(2);
+    expect(await api.takeFileToOpen()).toEqual({ filePath: "browser:gale", request: 2 });
+    expect(await api.takeFileToOpen()).toBeNull();
+    stop();
+    expect(fireMenuAction("openRecent", "browser:storm")).toBe(false);
+  });
+});
+
 describe("the rest of the bridge", () => {
   it("reports the build's version", async () => {
     expect(await api.getVersion()).toBe("1.2.3");

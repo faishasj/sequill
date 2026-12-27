@@ -59,6 +59,7 @@ import {
   readStoryFile,
   StoryFileRead,
 } from "./story-files";
+import { readRecentStories } from "./recent-stories";
 import { createChosenFiles, getPermittedPath } from "./chosen-files";
 import {
   canUpdate,
@@ -88,7 +89,7 @@ import {
 import { toLoggedError } from "./utils/watchErrors";
 import { repository } from "../package.json";
 import { AppLocale, i18n, isAppLocale, isLanguageSetting, resolveLocale, setLocale, t } from "./i18n";
-import { AppMenuAction, AppMenuItem, getAppMenu } from "./app-menu";
+import { AppMenuAction, AppMenuItem, getAppMenu, RecentStory } from "./app-menu";
 declare const MAIN_WINDOW_WEBPACK_ENTRY: string;
 declare const MAIN_WINDOW_PRELOAD_WEBPACK_ENTRY: string;
 
@@ -234,7 +235,7 @@ const launchFile = findStoryPath(process.argv, process.cwd());
 if (launchFile && isFirstInstance) fileToOpen = { filePath: chooseFile(launchFile), request: ++latestOpenRequest };
 
 const requestOpenFile = (filePath: string) => {
-  fileToOpen = { filePath: chooseFile(filePath), request: ++latestOpenRequest };
+  fileToOpen = { filePath, request: ++latestOpenRequest };
   if (!editorWindow) {
     // On macOS the app outlives its window; a new one takes the file as it starts. Before ready,
     // the first window does.
@@ -249,12 +250,12 @@ const requestOpenFile = (filePath: string) => {
 // macOS passes files by event, at launch too (before ready), and never on the command line.
 app.on("open-file", (event, filePath) => {
   event.preventDefault();
-  requestOpenFile(filePath);
+  requestOpenFile(chooseFile(filePath));
 });
 
 app.on("second-instance", (_event, argv, workingDirectory) => {
   const filePath = findStoryPath(argv, workingDirectory);
-  if (filePath) requestOpenFile(filePath);
+  if (filePath) requestOpenFile(chooseFile(filePath));
   else if (editorWindow) {
     if (editorWindow.isMinimized()) editorWindow.restore();
     editorWindow.focus();
@@ -312,6 +313,16 @@ const readSavedUserData = (): unknown => {
   } catch {
     return null;
   }
+};
+
+let recentStories: RecentStory[] = [];
+let refreshMenu = (): void => undefined;
+
+const setRecentStories = (userData: unknown) => {
+  const stories = readRecentStories(userData, app.getPath("home"));
+  if (JSON.stringify(stories) === JSON.stringify(recentStories)) return;
+  recentStories = stories;
+  refreshMenu();
 };
 
 const readSavedAppearance = (): { colorMode: ColorMode; uiScale: UiScale; locale: AppLocale } => {
@@ -458,6 +469,7 @@ const createWindow = (): void => {
     else if (item.action === "docs") shell.openExternal(getDocsUrl());
     else if (item.action === "reportProblem") reportProblem();
     else if (item.action === "crashReports") showCrashReports();
+    else if (item.action === "openRecent") requestOpenFile(item.value);
     else if (item.action === "openExample") mainWindow.webContents.send("menu-open-example", item.value);
     else if (MENU_CHANNELS[item.action]) mainWindow.webContents.send(MENU_CHANNELS[item.action]);
   };
@@ -469,7 +481,7 @@ const createWindow = (): void => {
       case "role":
         return { role: item.role };
       case "submenu":
-        return { label: t(item.label), submenu: item.items.map(toTemplateItem) };
+        return { label: t(item.label), enabled: item.items.length > 0, submenu: item.items.map(toTemplateItem) };
       case "action": {
         const undo = item.action === "undo";
         const redo = item.action === "redo";
@@ -477,7 +489,7 @@ const createWindow = (): void => {
           ? undoAction ? t("menu.undoAction", { action: undoAction }) : t("menu.undo")
           : redo
             ? redoAction ? t("menu.redoAction", { action: redoAction }) : t("menu.redo")
-            : item.text ?? t(item.label);
+            : item.text?.replace(/&/g, "&&") ?? t(item.label);
         return {
           label,
           ...(item.shortcut && { accelerator: item.shortcut.replace(/^Mod\+/, "CmdOrCtrl+") }),
@@ -489,12 +501,17 @@ const createWindow = (): void => {
   };
 
   const buildMenuTemplate = (): MenuTemplateItem[] =>
-    getAppMenu(isMac ? "mac" : "desktop", { devTools: !app.isPackaged, updates: updatesSupported }).map((group) => ({
+    getAppMenu(isMac ? "mac" : "desktop", {
+      devTools: !app.isPackaged,
+      updates: updatesSupported,
+      recentStories,
+    }).map((group) => ({
       label: group.label ? t(group.label) : app.name,
       submenu: group.items.map(toTemplateItem),
     }));
 
-  const refreshMenu = () => {
+  setRecentStories(readSavedUserData());
+  refreshMenu = () => {
     Menu.setApplicationMenu(Menu.buildFromTemplate(buildMenuTemplate()));
   };
 
@@ -581,11 +598,13 @@ const setUpdatesOn = (on: boolean) => {
   }
 };
 
-const followUpdatesSetting = (data: string | Uint8Array) => {
+const followUserData = (data: string | Uint8Array) => {
   try {
-    setUpdatesOn(readUpdatesSetting(JSON.parse(typeof data === "string" ? data : new TextDecoder().decode(data))));
+    const userData: unknown = JSON.parse(typeof data === "string" ? data : new TextDecoder().decode(data));
+    setUpdatesOn(readUpdatesSetting(userData));
+    setRecentStories(userData);
   } catch {
-    // Saved data that doesn't parse leaves the checks as they were.
+    // Saved data that doesn't parse leaves the checks and the menu as they were.
   }
 };
 
@@ -706,7 +725,7 @@ handleIpc(
   async (_event, data: string | Uint8Array) => {
     try {
       await writeFileAtomic(userDataFile(), data);
-      followUpdatesSetting(data);
+      followUserData(data);
       return true;
     } catch (error) {
       console.error("Error writing user data file:", error);

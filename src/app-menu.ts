@@ -9,6 +9,7 @@ export type AppMenuAction =
   | "settings"
   | "new"
   | "open"
+  | "openRecent"
   | "openExample"
   | "save"
   | "saveAs"
@@ -32,9 +33,9 @@ export type AppMenuItem =
       label: MessageKey;
       /** As `COMMAND_SPECS` writes it (`Mod+S`); the command with this shortcut is `native`. */
       shortcut?: string;
-      /** For `openExample`: the example's theme. */
+      /** For `openExample`: the example's theme. For `openRecent`: the story's file path. */
       value?: string;
-      /** Shown as it is, in place of `label` (an example's title). */
+      /** Shown as it is, in place of `label` (a story's title). */
       text?: string;
     }
   | { type: "submenu"; label: MessageKey; items: AppMenuItem[] }
@@ -57,6 +58,13 @@ export const APP_MENU_EXAMPLES: { theme: string; title: string }[] = [
   { theme: "bitquest", title: "Dungeon of DOOM.EXE (Bitquest)" },
 ];
 
+export interface RecentStory {
+  filePath: string;
+  title: string;
+}
+
+const MAX_RECENT_STORIES = 10;
+
 const separator: AppMenuItem = { type: "separator" };
 
 const action = (
@@ -69,7 +77,10 @@ const action = (
  * Web has no New shortcut (browser-reserved), Cut/Copy/Paste menu items or Exit; Download saves a
  * browser-stored story as a file.
  */
-export const getAppMenu = (platform: AppMenuPlatform, { devTools = false, updates = false } = {}): AppMenuGroup[] => {
+export const getAppMenu = (
+  platform: AppMenuPlatform,
+  { devTools = false, updates = false, recentStories = [] as RecentStory[] } = {},
+): AppMenuGroup[] => {
   const mac = platform === "mac";
   const web = platform === "web";
   const checkForUpdates = updates ? [action("checkForUpdates", "menu.checkForUpdates")] : [];
@@ -96,6 +107,17 @@ export const getAppMenu = (platform: AppMenuPlatform, { devTools = false, update
     items: [
       action("new", "menu.new", web ? undefined : "Mod+N"),
       action("open", "menu.open", "Mod+O"),
+      {
+        type: "submenu",
+        label: "menu.openRecent",
+        items: recentStories.slice(0, MAX_RECENT_STORIES).map(({ filePath, title }) => ({
+          type: "action",
+          action: "openRecent",
+          label: "menu.openRecent",
+          value: filePath,
+          text: title,
+        })),
+      },
       {
         type: "submenu",
         label: "menu.openExample",

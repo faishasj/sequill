@@ -10,7 +10,7 @@ import type { StoryFileRead } from "../../../story-files";
 import { exampleStories } from "../../../examples";
 import { storyFileWrites, useAutosave } from "./use-autosave";
 import { addStoryToRecent, keepOpenedStory } from "./keep-opened-story";
-import { Opening, pickStory, readStory } from "./opening-story";
+import { getRecentTitle, Opening, pickStory, readStory } from "./opening-story";
 
 /**
  * Render `dialogs`: the New story form, and the question before replacing unsaved changes. Flush
@@ -79,7 +79,7 @@ export const useStoryFileHandlers = () => {
   // Recheck after autosave and discard confirmation. The final synchronous check cannot race the load.
   const openResult = useCallback(
     (read: StoryFileRead, opening: Opening, stillWanted?: () => boolean) => {
-      const opened = openStoryFile(read);
+      const opened = openStoryFile(read, getRecentTitle(read.filePath));
       if ("error" in opened) {
         opening.hide();
         setLayout({ errorMessage: opened.error });

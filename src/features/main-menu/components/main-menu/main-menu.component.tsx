@@ -14,7 +14,7 @@ import { openStoryFile, parseRecovery, Recovery } from "@utils";
 import type { StoryFileRead } from "../../../../story-files";
 import { exampleStories } from "../../../../examples";
 import { addStoryToRecent, keepOpenedStory } from "@features/story-editor/hooks/keep-opened-story";
-import { Opening, pickStory, readStory } from "@features/story-editor/hooks/opening-story";
+import { getRecentTitle, Opening, pickStory, readStory } from "@features/story-editor/hooks/opening-story";
 import {
   autosaveSettled,
   forgetUnkeptStory,
@@ -92,7 +92,7 @@ export const MainMenu = () => {
 
   const openResult = useCallback(
     (read: StoryFileRead, opening: Opening) => {
-      const opened = openStoryFile(read);
+      const opened = openStoryFile(read, getRecentTitle(read.filePath));
       if ("error" in opened) {
         opening.hide();
         setError(opened.error);

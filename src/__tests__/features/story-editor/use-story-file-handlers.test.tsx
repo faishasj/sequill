@@ -231,6 +231,38 @@ describe("opening", () => {
     await waitFor(() => expect(state().story.title).toBe("Gale"));
   });
 
+  describe("a story kept in the browser, from Recent", () => {
+    const KEY = "browser:gale";
+    const keepOpenedStory = jest.fn();
+
+    beforeEach(async () => {
+      window.menuAPI.keepOpenedStory = keepOpenedStory.mockReset().mockResolvedValue("no longer waiting");
+      await setup(FILE);
+      const at = "2026-01-01T00:00:00.000Z";
+      act(() => state().setUserData({ recentFiles: [{ filePath: KEY, title: "Gale", modifiedAt: at, createdAt: at }] }));
+      api.takeFileToOpen.mockResolvedValue({ filePath: KEY, request: 1 });
+    });
+    afterEach(() => {
+      delete window.menuAPI.keepOpenedStory;
+      state().setUserData({ recentFiles: [] });
+    });
+
+    it("opens as saved, without importing it again", async () => {
+      api.openStoryByPath.mockResolvedValue(file(KEY, "Gale"));
+      await choose("onOpenFile");
+      await waitFor(() => expect(state().story.title).toBe("Gale"));
+      expect(state().filePath).toBe(KEY);
+      expect(keepOpenedStory).not.toHaveBeenCalled();
+    });
+
+    it("is named by its title when it's gone", async () => {
+      api.openStoryByPath.mockResolvedValue({ filePath: KEY, missing: true });
+      await choose("onOpenFile");
+      await waitFor(() => expect(state().layout.errorMessage).toContain("Gale"));
+      expect(state().story.title).toBe("Storm");
+    });
+  });
+
   it("opens an example as an unsaved story", async () => {
     await setup(FILE);
     await choose("onOpenExample", "bitquest");

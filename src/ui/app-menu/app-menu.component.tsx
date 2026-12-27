@@ -1,13 +1,13 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Box, Divider, Menu, MenuItem } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import { AppMenuItem, getAppMenu } from "../../app-menu";
 import { fireMenuAction, hasMenuListener, MenuAction, undoLabels } from "../../web/menu-events";
-import { formatShortcut, isMacPlatform } from "@utils";
+import { selectUserData, useStore } from "@store";
+import { formatShortcut, isMacPlatform, storyTitle } from "@utils";
 import { ChevronRightIcon } from "../icons";
 
 const MAC = isMacPlatform(navigator.platform);
-const GROUPS = getAppMenu("web");
 const SUBMENU_KEY = "submenu";
 const SUBMENU_HOVER_MS = 200;
 
@@ -27,6 +27,14 @@ export interface AppMenuProps {
 /** Use shared menu definitions; disable actions without listeners. */
 export const AppMenu: React.FC<AppMenuProps> = ({ anchorEl, onClose }) => {
   const { t } = useTranslation();
+  const { recentFiles } = useStore(selectUserData);
+  const groups = useMemo(
+    () =>
+      getAppMenu("web", {
+        recentStories: recentFiles.map((file) => ({ filePath: file.filePath, title: storyTitle(file) })),
+      }),
+    [recentFiles],
+  );
   const [submenu, setSubmenu] = useState<Submenu | null>(null);
   const hoverTimer = useRef<ReturnType<typeof setTimeout>>();
 
@@ -94,6 +102,7 @@ export const AppMenu: React.FC<AppMenuProps> = ({ anchorEl, onClose }) => {
         return (
           <MenuItem
             key={id}
+            disabled={item.items.length === 0}
             aria-haspopup="menu"
             aria-expanded={submenu?.items === item.items}
             onClick={open}
@@ -123,7 +132,7 @@ export const AppMenu: React.FC<AppMenuProps> = ({ anchorEl, onClose }) => {
     });
 
   // Read translated labels and enabled states each time the menu opens.
-  const items = GROUPS.flatMap((group, index) => [
+  const items = groups.flatMap((group, index) => [
     ...(index > 0 ? [<Divider key={`group-${index}`} />] : []),
     ...renderItems(group.items, `group-${index}`),
   ]);

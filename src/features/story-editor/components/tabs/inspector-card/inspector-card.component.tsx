@@ -21,6 +21,7 @@ import {
   LinkResponseVariable,
   Connectives,
   NodeButton,
+  Value,
   Variable,
   VARIABLE_TYPE,
   VisitsVariable,
@@ -28,7 +29,7 @@ import {
 } from "@models";
 import { selectNodes, selectPortals, selectScriptFunctionNames } from "@features/story-editor/store";
 import { useStore } from "@store";
-import { getComparatorRightHandType, getNodeLabel, getVariableLabel } from "@utils";
+import { getComparatorRightHandType, getNodeLabel, getVariableLabel, isSameVariableType } from "@utils";
 
 export const sectionSx: SxProps<Theme> = { display: "flex", flexDirection: "column", gap: "8px" };
 
@@ -184,6 +185,9 @@ const NodeField: React.FC<{
 export const keyFor = (variableId: string, variables: Variable[]): string | undefined =>
   variables.some((v) => v.id === variableId && v.type === VARIABLE_TYPE.MAP) ? "" : undefined;
 
+export const withoutSelfReference = <T extends Value | undefined>(variableId: string, value: T): T | "" =>
+  value === `{{${variableId}}}` ? "" : value;
+
 export const blankCondition = (): Condition => ({
   id: crypto.randomUUID(),
   variable: "",
@@ -331,16 +335,17 @@ export const ConditionList: React.FC<{
                                 })
                             : undefined
                         }
-                        onChange={(id) =>
+                        onChange={(id) => {
+                          const isSameType = isSameVariableType(variable, variableList.find((v) => v.id === id));
                           onUpdate(i, {
                             variable: id,
                             key: keyFor(id, variableList),
-                            comparator: "" as COMPARATOR,
-                            value: "",
+                            comparator: isSameType ? c.comparator : ("" as COMPARATOR),
+                            value: isSameType ? withoutSelfReference(id, c.value) : "",
                             function: undefined,
                             choice: undefined,
-                          })
-                        }
+                          });
+                        }}
                       />
                     </Field>
                     {isFunctionCondition(c) ? (

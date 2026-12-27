@@ -5,10 +5,10 @@ import React from "react";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ActionsTab } from "@features/story-editor/components";
-import { ACTION, NodeData, PATH_TYPE, Story, VARIABLE_TYPE } from "@models";
+import { ACTION, COMPARATOR, Condition, NodeData, PATH_TYPE, Story, VARIABLE_TYPE } from "@models";
 import { useStore } from "@store";
 import { installAudio, soundFile, uninstallAudio } from "../../fixtures/audio";
-import { mapVariable, node, numberVariable, playMusic, set, setMusicVolume, sound, stopMusic, textVariable } from "../../fixtures/storyBuilder";
+import { add, mapVariable, node, numberVariable, playMusic, set, setMusicVolume, sound, stopMusic, textVariable } from "../../fixtures/storyBuilder";
 import { installEditorDom, openStory, undo } from "../../helpers/editor";
 import { renderWithTheme } from "../../helpers/renderWithTheme";
 
@@ -222,6 +222,85 @@ describe("a variable action", () => {
     expect(enterActions()[0][0]).toMatchObject({ action: ACTION.CALL, value: "" });
     await choose(fields()[2], "ƒ double");
     expect(enterActions()[0][0].value).toBe("double");
+  });
+});
+
+describe("switching an action's variable", () => {
+  const variables = [
+    textVariable("name"),
+    numberVariable("gold"),
+    numberVariable("silver"),
+    mapVariable("scores", VARIABLE_TYPE.NUMBER),
+    mapVariable("prices", VARIABLE_TYPE.NUMBER),
+    mapVariable("titles", VARIABLE_TYPE.TEXT),
+  ];
+
+  it("keeps the action and value for one of the same type, in one undo step", async () => {
+    setup({ onEnter: add("gold", 5) }, { variables });
+    await choose(fields()[0], "silver");
+    expect(enterActions()[0][0]).toMatchObject({ variable: "silver", action: ACTION.ADD, value: 5 });
+    undo();
+    expect(enterActions()).toEqual(add("gold", 5).map((group) => group.actions));
+  });
+
+  it("keeps both ends of a random number", async () => {
+    setup(
+      { onEnter: [{ actions: [{ variable: "gold", action: ACTION.RANDOM, value: "1", to: "6" }] }] },
+      { variables },
+    );
+    await choose(fields()[0], "silver");
+    expect(enterActions()[0][0]).toMatchObject({ variable: "silver", action: ACTION.RANDOM, value: "1", to: "6" });
+  });
+
+  it("resets the action and value for one of another type", async () => {
+    setup({ onEnter: add("gold", 5) }, { variables });
+    await choose(fields()[0], "name");
+    expect(enterActions()[0][0]).toMatchObject({ variable: "name", action: "", value: "" });
+  });
+
+  it("clears a value that was the variable switched to", async () => {
+    setup({ onEnter: set("gold", "{{silver}}") }, { variables });
+    await choose(fields()[0], "silver");
+    expect(enterActions()[0][0]).toMatchObject({ variable: "silver", action: ACTION.SET, value: "" });
+  });
+
+  it("compares maps by the type of their entries", async () => {
+    setup(
+      { onEnter: [{ actions: [{ variable: "scores", key: "ann", action: ACTION.ADD, value: "5" }] }] },
+      { variables },
+    );
+    await choose(fields()[0], "prices");
+    expect(enterActions()[0][0]).toMatchObject({ variable: "prices", key: "", action: ACTION.ADD, value: "5" });
+    await choose(fields()[0], "titles");
+    expect(enterActions()[0][0]).toMatchObject({ variable: "titles", key: "", action: "", value: "" });
+  });
+});
+
+describe("switching a condition's variable", () => {
+  const variables = [textVariable("name"), numberVariable("gold"), numberVariable("silver")];
+  const isRich: Condition = { id: "rich", variable: "gold", comparator: COMPARATOR.GREATER_THAN, value: "5" };
+  const setupCondition = (condition: Condition) =>
+    setup({ onEnter: [{ ...playMusic("rain")[0], conditions: [condition] }] }, { variables });
+  const condition = () => data().onEnter[0].conditions[0];
+
+  it("keeps the comparator and value for one of the same type, in one undo step", async () => {
+    setupCondition(isRich);
+    await choose(fields()[2], "silver");
+    expect(condition()).toMatchObject({ variable: "silver", comparator: COMPARATOR.GREATER_THAN, value: "5" });
+    undo();
+    expect(condition()).toEqual(isRich);
+  });
+
+  it("resets the comparator and value for one of another type", async () => {
+    setupCondition(isRich);
+    await choose(fields()[2], "name");
+    expect(condition()).toMatchObject({ variable: "name", comparator: "", value: "" });
+  });
+
+  it("clears a value that was the variable switched to", async () => {
+    setupCondition({ ...isRich, value: "{{silver}}" });
+    await choose(fields()[2], "silver");
+    expect(condition()).toMatchObject({ variable: "silver", comparator: COMPARATOR.GREATER_THAN, value: "" });
   });
 });
 

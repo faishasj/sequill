@@ -12,7 +12,18 @@ import {
 } from "@models";
 import { messageRecord } from "@i18n";
 import { Keycap, OutlinedSelect, SelectCaret, TextValueField, VariableIcon } from "@ui";
-import { isBoundable, toVariableDraft, VariableDraft, VariableDraftError } from "@utils";
+import {
+  formatShortcut,
+  isBoundable,
+  isMacPlatform,
+  matchesShortcut,
+  toVariableDraft,
+  VariableDraft,
+  VariableDraftError,
+} from "@utils";
+
+const IS_MAC = isMacPlatform(navigator.platform);
+const SAVE_SHORTCUT = "Mod+Enter";
 
 const VALUE_PLACEHOLDER: Record<VariableType, string> = messageRecord({
   [VARIABLE_TYPE.TEXT]: "explorer.editor.placeholders.text",
@@ -78,10 +89,22 @@ export const VariableEditor: React.FC<{
     [onCancel, onSave],
   );
 
+  const handleKeyDownCapture = useCallback(
+    (e: React.KeyboardEvent) => {
+      // React also delivers events from portalled popovers here.
+      if (!e.currentTarget.contains(e.target as Node) || !matchesShortcut(e, SAVE_SHORTCUT, IS_MAC)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      onSave();
+    },
+    [onSave],
+  );
+
   return (
     <Box
       role="group"
       aria-label={isNew ? t("explorer.editor.newVariable") : t("explorer.editVariableNamed", { name: draft.name })}
+      onKeyDownCapture={handleKeyDownCapture}
       onKeyDown={handleKeyDown}
       sx={{
         display: "flex",
@@ -183,7 +206,6 @@ export const VariableEditor: React.FC<{
           placeholder={VALUE_PLACEHOLDER[VARIABLE_TYPE.TEXT]}
           label={t("explorer.editor.initialValue")}
           onChange={(value) => onChange({ ...draft, value })}
-          sx={{ "& .MuiInputBase-input": { fontSize: "12px" } }}
           {...fieldLabel(t("explorer.editor.initial"))}
         />
       ) : (
@@ -234,8 +256,8 @@ export const VariableEditor: React.FC<{
           <Keycap tone="inherit">esc</Keycap>
           {t("ui.cancel")}
         </Button>
-        <Button variant="contained" disableElevation onClick={onSave} aria-keyshortcuts="Enter">
-          <Keycap tone="inherit">↵</Keycap>
+        <Button variant="contained" disableElevation onClick={onSave} aria-keyshortcuts={IS_MAC ? "Meta+Enter" : "Control+Enter"}>
+          <Keycap tone="inherit">{formatShortcut(SAVE_SHORTCUT, IS_MAC)}</Keycap>
           {isNew ? t("explorer.editor.create") : t("explorer.editor.save")}
         </Button>
       </Box>

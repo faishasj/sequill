@@ -60,11 +60,14 @@ export const TextValueField: React.FC<TextValueFieldProps> = ({
   const variable = variableId !== undefined ? variables?.find((v) => v.id === variableId) : undefined;
   const initialDraft = variable ? "" : value;
 
-  const open = useCallback(() => {
-    if (disabled || !fieldRef.current) return;
-    setDraft(initialDraft);
-    setAnchor(fieldRef.current);
-  }, [disabled, initialDraft]);
+  const open = useCallback(
+    (typed = "") => {
+      if (disabled || !fieldRef.current) return;
+      setDraft(initialDraft + typed);
+      setAnchor(fieldRef.current);
+    },
+    [disabled, initialDraft],
+  );
 
   const close = useCallback(() => setAnchor(null), []);
 
@@ -83,10 +86,13 @@ export const TextValueField: React.FC<TextValueFieldProps> = ({
 
   const handleFieldKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
-      if (e.key !== "Enter" && e.key !== " ") return;
+      const opens = e.key === "Enter" || e.key === " ";
+      const isTyping =
+        e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && !e.nativeEvent.isComposing;
+      if (!opens && !isTyping) return;
       // Keeps the key from reaching the box once it opens.
       e.preventDefault();
-      open();
+      open(opens ? "" : e.key);
     },
     [open],
   );
@@ -124,7 +130,7 @@ export const TextValueField: React.FC<TextValueFieldProps> = ({
         disabled={disabled}
         value={shown}
         placeholder={disabled ? t("ui.valueSelect.selectOperator") : placeholder}
-        onClick={open}
+        onClick={() => open()}
         onKeyDown={handleFieldKeyDown}
         title={variable ? undefined : value || undefined}
         sx={[

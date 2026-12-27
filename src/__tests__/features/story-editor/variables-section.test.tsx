@@ -56,6 +56,25 @@ it("opens the popover on Enter instead of saving the variable", async () => {
   expect(variables()).toContainEqual(expect.objectContaining({ name: "mood", initialValue: "calm" }));
 });
 
+it("keeps what's typed into the closed field, and saves it with Ctrl+Enter", async () => {
+  const user = setup();
+  await user.click(screen.getByRole("button", { name: "New variable…" }));
+  await user.keyboard("mood{Tab}calm{Enter}");
+  expect(initialField()).toHaveValue("calm");
+  await user.keyboard("{Control>}{Enter}{/Control}");
+  expect(variables()).toContainEqual(expect.objectContaining({ name: "mood", initialValue: "calm" }));
+});
+
+it("finishes the popover without saving on Ctrl+Enter in it", async () => {
+  const user = setup();
+  await user.click(screen.getByRole("button", { name: "Edit variable greeting" }));
+  await user.click(initialField());
+  await user.keyboard(" Hi.{Control>}{Enter}{/Control}");
+  expect(isPopoverOpen()).toBe(false);
+  expect(initialField()).toHaveValue("Hello. Hi.");
+  expect(variables()).toEqual([greeting]);
+});
+
 it("closes only the popover on Escape", async () => {
   const user = setup();
   await user.click(screen.getByRole("button", { name: "Edit variable greeting" }));

@@ -55,6 +55,7 @@ describe("formatShortcut", () => {
   it("uses symbols in Apple's modifier order on macOS", () => {
     expect(formatShortcut("Mod+Shift+P", true)).toBe("⇧⌘P");
     expect(formatShortcut("Mod+Alt+N", true)).toBe("⌥⌘N");
+    expect(formatShortcut("Mod+Enter", true)).toBe("⌘↵");
     expect(formatShortcut("Alt+c", true)).toBe("⌥C");
   });
 

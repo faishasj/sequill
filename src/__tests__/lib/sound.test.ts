@@ -319,11 +319,13 @@ describe("sounds asked for at once", () => {
 });
 
 describe("a long file", () => {
-  const holdWhole = () => {
+  const isWhole = (file: string) => file.length >= 1_000_000;
+
+  const holdDecoding = (isHeld: (file: string) => boolean) => {
     const decode = window.AudioContext.prototype.decodeAudioData;
     const releases: (() => void)[] = [];
     window.AudioContext.prototype.decodeAudioData = function (this: AudioContext, bytes: ArrayBuffer) {
-      if (bytes.byteLength < 1_000_000) return decode.call(this, bytes);
+      if (!isHeld(new TextDecoder().decode(bytes))) return decode.call(this, bytes);
       return new Promise<void>((resolve) => releases.push(resolve)).then(() => decode.call(this, bytes));
     };
     return () => releases.forEach((release) => release());
@@ -331,7 +333,7 @@ describe("a long file", () => {
 
   const startRain = async () => {
     const setUp = setup();
-    const release = holdWhole();
+    const release = holdDecoding(isWhole);
     setUp.player.load({ rain: longSoundFile("rain") });
     setUp.player.update([{ id: "rain" }], [], "start");
     await decoded();
@@ -396,7 +398,7 @@ describe("a long file", () => {
     ["replaced", { door: longSoundFile("knock") }],
   ])("plays on to its end when %s during its opening", async (_change, next) => {
     const { audio, player, onError } = setup();
-    const release = holdWhole();
+    const release = holdDecoding(isWhole);
     player.load({ door: longSoundFile("door") });
     player.play("door");
     await decoded();
@@ -406,6 +408,20 @@ describe("a long file", () => {
     expect(audio.played.map((p) => p.file)).toEqual(["door", "door"]);
     expect(audio.playing()).toEqual(["door"]);
     expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("keeps to its own file when its replacement is decoded first", async () => {
+    const { audio, player } = setup();
+    const release = holdDecoding((file) => file.startsWith("door") && !isWhole(file));
+    player.load({ door: longSoundFile("door") });
+    player.play("door");
+    await decoded();
+    player.load({ door: longSoundFile("knock") });
+    player.play("door");
+    await decoded();
+    release();
+    await decoded();
+    expect(audio.played.map((p) => p.file)).toEqual(["knock", "knock", "door", "door"]);
   });
 
   it("plays its replacement once replaced", async () => {

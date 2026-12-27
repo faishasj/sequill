@@ -7,6 +7,7 @@ export interface PlayedSound {
   at: number;
   offset: number;
   seconds: number;
+  stopsAt?: number;
   finish: () => void;
 }
 
@@ -87,7 +88,9 @@ export const installAudio = ({ allowed = true } = {}): FakeAudio => {
     stop(at = 0) {
       if (!this.entry) throw new Error("stop before start");
       if (context.state !== "running" && at > context.currentTime) return;
-      this.entry.finish();
+      this.entry.playing = false;
+      this.entry.stopsAt = at;
+      if (at <= context.currentTime) this.entry.finish();
     }
   }
 
@@ -147,7 +150,10 @@ export const installAudio = ({ allowed = true } = {}): FakeAudio => {
     state: () => context?.state,
     allow: () => (isAllowed = true),
     opened: () => opened,
-    setTime: (seconds) => (context.currentTime = seconds),
+    setTime: (seconds) => {
+      context.currentTime = seconds;
+      played.filter((p) => p.stopsAt <= seconds).forEach((p) => p.finish());
+    },
     connected: () => context.gains.filter((gain) => gain.outputs.includes(context.master)).length,
   };
 };

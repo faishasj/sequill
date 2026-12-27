@@ -52,6 +52,7 @@ export const createSoundPlayer = (
   let muted = false;
   let wanted: MusicTrack[] = [];
   let music: Voice[] = [];
+  let fading: Voice[] = [];
   let effects: Voice[] = [];
   let held: { voice: Voice; start: Cue["start"]; until: number }[] = [];
   let requested: Promise<Cue | null>[] = [];
@@ -72,6 +73,7 @@ export const createSoundPlayer = (
   const drop = (voice: Voice) => {
     voice.gain.disconnect();
     effects = effects.filter((v) => v !== voice);
+    fading = fading.filter((v) => v !== voice);
   };
 
   const wake = () => {
@@ -249,15 +251,17 @@ export const createSoundPlayer = (
     });
   };
 
-  const endMusic = (voice: Voice) => {
-    end(voice, MUSIC_FADE);
+  const endMusic = (voice: Voice, seconds: number) => {
     music = music.filter((v) => v !== voice);
+    fading.push(voice);
+    end(voice, seconds);
   };
 
   /** Music already playing reaches its volume over `seconds`. */
   const syncMusic = (seconds: number) => {
     const tracks = wanted.filter((track) => data[track.id] && find(track.id));
-    music.filter((voice) => !tracks.some((track) => track.id === voice.id)).forEach(endMusic);
+    const stopped = music.filter((voice) => !tracks.some((track) => track.id === voice.id));
+    stopped.forEach((voice) => endMusic(voice, MUSIC_FADE));
     if (!tracks.length || !open()) return;
     tracks.forEach((track) => {
       const playing = music.filter((voice) => voice.id === track.id)[0];
@@ -267,6 +271,7 @@ export const createSoundPlayer = (
         else playing.gain.gain.value = to;
         return;
       }
+      fading.forEach((old) => end(old, QUICK_FADE));
       const voice = newVoice(track.id, trackLevel(track));
       music.push(voice);
       startTogether(prepare(voice, find(track.id), true));
@@ -340,12 +345,12 @@ export const createSoundPlayer = (
       Object.keys(decoded).forEach((id) => {
         if (previous[id] !== next[id]) delete decoded[id];
       });
-      music.filter((voice) => previous[voice.id] !== next[voice.id]).forEach(endMusic);
+      music.filter((voice) => previous[voice.id] !== next[voice.id]).forEach((voice) => endMusic(voice, MUSIC_FADE));
       syncMusic(QUICK_FADE);
     },
     update: (tracks: MusicTrack[], cues: string[], cause: StateCause) => {
       wanted = tracks;
-      if (cause === "start") music.forEach(endMusic);
+      if (cause === "start") music.forEach((voice) => endMusic(voice, QUICK_FADE));
       if (cause === "start" || cause === "resume") endEffects();
       syncMusic(MUSIC_FADE);
       if (cause !== "resume") cues.forEach(play);

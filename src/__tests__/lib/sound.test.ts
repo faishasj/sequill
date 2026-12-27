@@ -173,6 +173,51 @@ describe("music", () => {
     expect(audio.connected()).toBe(1);
   });
 
+  describe("fades out", () => {
+    const QUICKLY = 0.1;
+    const SLOWLY = 1.5;
+
+    const startRain = async () => {
+      const setUp = setup();
+      setUp.player.update([{ id: "rain" }], [], "start");
+      await decoded();
+      return setUp;
+    };
+
+    it("slowly when it's stopped", async () => {
+      const { audio, player } = await startRain();
+      player.update([], [], "reply");
+      expect(audio.played[0].stopsAt).toBeCloseTo(SLOWLY);
+    });
+
+    it("slowly when other music plays on", async () => {
+      const { audio, player } = await startRain();
+      player.update([{ id: "rain" }, { id: "theme" }], [], "reply");
+      await decoded();
+      player.update([{ id: "theme" }], [], "reply");
+      expect(audio.played[0].stopsAt).toBeCloseTo(SLOWLY);
+    });
+
+    it("quickly when other music replaces it", async () => {
+      const { audio, player } = await startRain();
+      player.update([{ id: "theme" }], [], "reply");
+      expect(audio.played[0].stopsAt).toBeCloseTo(QUICKLY);
+    });
+
+    it("quickly when a script stops it and then plays other music", async () => {
+      const { audio, player } = await startRain();
+      player.update([], [], "script");
+      player.update([{ id: "theme" }], [], "script");
+      expect(audio.played[0].stopsAt).toBeCloseTo(QUICKLY);
+    });
+
+    it("quickly when the story starts over", async () => {
+      const { audio, player } = await startRain();
+      player.update([], [], "start");
+      expect(audio.played[0].stopsAt).toBeCloseTo(QUICKLY);
+    });
+  });
+
   it("begins again when the story starts over", async () => {
     const { audio, player } = setup();
     player.update([{ id: "rain" }], [], "start");
@@ -396,6 +441,7 @@ describe("a long file", () => {
     await decoded();
     expect(audio.played).toHaveLength(1);
     expect(audio.playing()).toEqual([]);
+    audio.setTime(audio.played[0].stopsAt);
     expect(audio.connected()).toBe(0);
   });
 

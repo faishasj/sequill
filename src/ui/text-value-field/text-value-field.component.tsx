@@ -131,7 +131,7 @@ export const TextValueField: React.FC<TextValueFieldProps> = ({
           {
             "& .MuiInputBase-root, & .MuiInputBase-input": { cursor: disabled ? "default" : "text" },
             "& .MuiInputBase-input": {
-              fontSize: "14px",
+              fontSize: "12px",
               fontStyle: variable?.isMagic ? "italic" : "normal",
               textOverflow: "ellipsis",
             },
@@ -179,7 +179,7 @@ export const TextValueField: React.FC<TextValueFieldProps> = ({
             sx={{
               // Adjust MUI's multiline padding to balance vertical and horizontal spacing.
               "& .MuiInputBase-root": { padding: "10px 14px" },
-              "& .MuiInputBase-input": { fontSize: "14px" },
+              "& .MuiInputBase-input": { fontSize: "12px" },
             }}
           />
         </Box>

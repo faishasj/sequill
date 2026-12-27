@@ -44,7 +44,7 @@ const FIELDS: Record<SettingsField, { section: SettingsSection; id: string }> = 
 
 const descriptionSx = {
   "& .MuiInputBase-root": { height: "30px" },
-  "& .MuiInputBase-input": { padding: "0 10px", fontSize: "12px" },
+  "& .MuiInputBase-input": { padding: "0 10px" },
 };
 
 const REPLIES_LABEL_WIDTH = 104;

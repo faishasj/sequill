@@ -12,9 +12,10 @@ export interface Sound {
 }
 
 export const DEFAULT_SOUND_VOLUME = 100;
+export const MAX_SOUND_VOLUME = 200;
 
 export const LARGE_SOUND_BYTES = 5_000_000;
 export const LARGE_SOUNDS_BYTES = 20_000_000;
 
 export const getSoundVolume = ({ volume }: Pick<Sound, "volume">): number =>
-  typeof volume === "number" && volume >= 0 && volume <= 100 ? volume : DEFAULT_SOUND_VOLUME;
+  typeof volume === "number" && volume >= 0 && volume <= MAX_SOUND_VOLUME ? volume : DEFAULT_SOUND_VOLUME;

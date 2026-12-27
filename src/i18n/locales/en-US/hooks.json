@@ -53,7 +53,7 @@
     "play": "play a sound once",
     "playMusic": "loop a sound as music",
     "stopMusic": "stop one track, or all music",
-    "setMusicVolume": "0 to 100",
+    "setMusicVolume": "0 to 200",
     "random": "random number from 0 to less than 1",
     "render": "after each page render",
     "entry": "when a node entry is inserted",

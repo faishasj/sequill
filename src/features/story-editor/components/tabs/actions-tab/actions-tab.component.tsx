@@ -382,7 +382,7 @@ const ActionCard: React.FC<{
                       hasUpperEnd
                         ? t("inspector.actions.from")
                         : a.action === ACTION.SET_MUSIC_VOLUME
-                          ? "0–100"
+                          ? "0–200"
                           : undefined
                     }
                     multiline

@@ -37,7 +37,7 @@ describe("built-in themes", () => {
     ["phosphor", "VT323"],
     ["console", "IBM Plex Mono"],
     ["bitquest", "Press Start 2P"],
-    ["gloam", "Pixelify Sans"],
+    ["gloam", "Ahmi Pixel"],
     ["spotlight", "Noto Sans"],
     ["rosewater", "Shippori Mincho"],
     ["pocket", "Nunito"],

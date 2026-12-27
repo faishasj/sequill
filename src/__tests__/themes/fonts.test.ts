@@ -7,10 +7,10 @@ const readLicence = (file: string) =>
 
 describe("font notices", () => {
   it.each([
+    ["Ahmi Pixel", "ahmi-pixel-OFL.txt"],
     ["IBM Plex Mono", "ibm-plex-mono-OFL.txt"],
     ["Noto Sans", "noto-sans-OFL.txt"],
     ["Nunito", "nunito-OFL.txt"],
-    ["Pixelify Sans", "pixelify-sans-OFL.txt"],
     ["Press Start 2P", "press-start-2p-OFL.txt"],
     ["Shippori Mincho", "shippori-mincho-OFL.txt"],
     ["VT323", "vt323-OFL.txt"],

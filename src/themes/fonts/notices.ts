@@ -2,13 +2,12 @@
 
 /** Each embedded family's copyright line, from its `*-OFL.txt`, keyed by its `@font-face` family name. */
 export const FONT_COPYRIGHT: Record<string, string> = {
+  "Ahmi Pixel": "Copyright 2026 Ahmi Darrow",
   "IBM Plex Mono": "Copyright 2017 IBM Corp. All rights reserved.",
   "Noto Sans":
     "Copyright 2022 The Noto Project Authors (https://github.com/notofonts/latin-greek-cyrillic)",
   Nunito:
     "Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito)",
-  "Pixelify Sans":
-    "Copyright 2021 The Pixelify Sans Project Authors (https://github.com/eifetx/Pixelify-Sans)",
   "Press Start 2P":
     'Copyright 2012 The Press Start 2P Project Authors (cody@zone38.net), with Reserved Font Name "Press Start 2P"',
   "Shippori Mincho":

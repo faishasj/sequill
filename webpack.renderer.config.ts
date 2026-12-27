@@ -15,9 +15,9 @@ rules.push({
  * editor's own copy from Fontsource is, under the same licence.
  */
 export const themeFonts: LicensedFile[] = [
+  ["Ahmi Pixel", "ahmi-pixel"],
   ["Noto Sans", "noto-sans"],
   ["Nunito", "nunito"],
-  ["Pixelify Sans", "pixelify-sans"],
   ["Press Start 2P", "press-start-2p"],
   ["Shippori Mincho", "shippori-mincho"],
   ["VT323", "vt323"],

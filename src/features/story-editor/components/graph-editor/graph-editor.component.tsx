@@ -98,6 +98,7 @@ import {
 } from "../../hooks/use-selection-actions";
 import { useNodeMenu } from "../../hooks/use-node-menu";
 import { useCommentMenu } from "../../hooks/use-comment-menu";
+import { selectCanvasMinZoom } from "../../hooks/use-canvas-zoom";
 
 const getFrameHeight = (node: Node, paths: Path[]) => getNodeBox(node, paths).height;
 
@@ -141,6 +142,13 @@ const CanvasZoomVar: React.FC<{ target: RefObject<HTMLElement> }> = ({ target })
   useEffect(() => {
     target.current?.style.setProperty("--canvas-zoom", String(zoom));
   }, [target, zoom]);
+  return null;
+};
+
+const CanvasMinZoom: React.FC = () => {
+  const minZoom = useFlowStore(selectCanvasMinZoom);
+  const setMinZoom = useFlowStore((s) => s.setMinZoom);
+  useEffect(() => setMinZoom(minZoom), [setMinZoom, minZoom]);
   return null;
 };
 
@@ -776,6 +784,7 @@ export const GraphEditor = () => {
         }}
       >
         <CanvasZoomVar target={canvasRef} />
+        <CanvasMinZoom />
         <CanvasControls />
         <Background
           variant={BackgroundVariant.Dots}

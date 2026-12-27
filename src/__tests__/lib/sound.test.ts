@@ -4,7 +4,7 @@
 import { RunSound, RunStory } from "../../lib/engine";
 import { createSoundPlayer, getSoundIconHtml } from "../../lib/sound";
 import { getStoryBodyHtml } from "../../lib/story-view";
-import { decoded, FakeAudio, installAudio, soundFile, uninstallAudio } from "../fixtures/audio";
+import { decoded, FakeAudio, installAudio, longSoundFile, soundFile, uninstallAudio } from "../fixtures/audio";
 
 const rain: RunSound = { id: "rain", name: "Rain", volume: 80 };
 const theme: RunSound = { id: "theme", name: "Theme", volume: 50 };
@@ -203,6 +203,200 @@ describe("one-off sounds", () => {
     await decoded();
     setHidden(false);
     expect(audio.played).toEqual([]);
+  });
+});
+
+describe("sounds asked for at once", () => {
+  const starts = (audio: FakeAudio) => audio.played.map(({ file, at, offset }) => ({ file, at, offset }));
+
+  it("start with a long music file's opening, which the whole file takes over from", async () => {
+    const { audio, player } = setup();
+    player.load({ rain: longSoundFile("rain"), door: soundFile("door") });
+    player.update([{ id: "rain" }], ["door"], "start");
+    await decoded();
+    expect(starts(audio)).toEqual([
+      { file: "rain", at: 0.05, offset: 0 },
+      { file: "door", at: 0.05, offset: 0 },
+      { file: "rain", at: 0.05, offset: 0 },
+    ]);
+    expect(audio.played[0].seconds).toBeLessThan(audio.played[2].seconds);
+    expect(audio.played[0].loop).toBe(false);
+    expect(audio.played[2].loop).toBe(true);
+    expect(audio.playing()).toEqual(["door", "rain"]);
+    expect(volumeOf(audio, "rain")).toBe(0.8);
+  });
+
+  it("wait for a file that can't be decoded in part", async () => {
+    const { audio, player, onError } = setup();
+    player.load({ rain: longSoundFile("indexed"), door: soundFile("door") });
+    player.update([{ id: "rain" }], ["door"], "start");
+    await decoded();
+    expect(starts(audio)).toEqual([
+      { file: "indexed", at: 0, offset: 0 },
+      { file: "door", at: 0, offset: 0 },
+    ]);
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("start without one that can't be played", async () => {
+    const { audio, player, onError } = setup();
+    player.load({ rain: soundFile("broken"), door: soundFile("door") });
+    player.update([{ id: "rain" }], ["door"], "start");
+    await decoded();
+    expect(audio.playing()).toEqual(["door"]);
+    expect(onError).toHaveBeenCalledWith("Can't play the sound “Rain”");
+  });
+
+  it("start together when a script plays them", async () => {
+    const { audio, player } = setup();
+    player.load({ rain: longSoundFile("rain"), door: soundFile("door") });
+    player.play("door");
+    player.update([{ id: "rain" }], [], "script");
+    await decoded();
+    expect(starts(audio).slice(0, 2)).toEqual([
+      { file: "door", at: 0.05, offset: 0 },
+      { file: "rain", at: 0.05, offset: 0 },
+    ]);
+  });
+
+  it("start even if one is removed while it's decoding", async () => {
+    const { audio, player, onError } = setup();
+    player.load({ rain: longSoundFile("indexed"), door: soundFile("door") });
+    player.update([], ["rain", "door"], "reply");
+    player.load({ door: soundFile("door") });
+    await decoded();
+    expect(audio.playing()).toEqual(["indexed", "door"]);
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("start together at the click that allows sound", async () => {
+    const { audio, player } = setup(undefined, { allowed: false });
+    player.update([{ id: "rain" }], ["door"], "start");
+    await decoded();
+    audio.allow();
+    document.body.click();
+    expect(starts(audio)).toEqual([
+      { file: "rain", at: 0.05, offset: 0 },
+      { file: "door", at: 0.05, offset: 0 },
+    ]);
+  });
+});
+
+describe("a long file", () => {
+  const isWhole = (file: string) => file.length >= 1_000_000;
+
+  const holdDecoding = (isHeld: (file: string) => boolean) => {
+    const decode = window.AudioContext.prototype.decodeAudioData;
+    const releases: (() => void)[] = [];
+    window.AudioContext.prototype.decodeAudioData = function (this: AudioContext, bytes: ArrayBuffer) {
+      if (!isHeld(new TextDecoder().decode(bytes))) return decode.call(this, bytes);
+      return new Promise<void>((resolve) => releases.push(resolve)).then(() => decode.call(this, bytes));
+    };
+    return () => releases.forEach((release) => release());
+  };
+
+  const startRain = async () => {
+    const setUp = setup();
+    const release = holdDecoding(isWhole);
+    setUp.player.load({ rain: longSoundFile("rain") });
+    setUp.player.update([{ id: "rain" }], [], "start");
+    await decoded();
+    return { ...setUp, release };
+  };
+
+  it("carries on from where its opening has got to", async () => {
+    const { audio, release } = await startRain();
+    audio.setTime(3);
+    release();
+    await decoded();
+    expect(audio.played).toHaveLength(2);
+    const { at, offset } = audio.played[1];
+    expect(offset).toBe(3);
+    expect(at).toBeCloseTo(3.05);
+  });
+
+  it("carries on from the end of an opening that ran out", async () => {
+    const { audio, player, release } = await startRain();
+    const [opening] = audio.played;
+    opening.finish();
+    player.update([{ id: "rain", volume: 20 }], [], "reply");
+    audio.setTime(opening.seconds + 10);
+    release();
+    await decoded();
+    expect(audio.played[1].offset).toBe(opening.seconds);
+    expect(audio.played[1].at).toBeCloseTo(opening.seconds + 10.05);
+    expect(volumeOf(audio, "rain")).toBe(0.2);
+  });
+
+  it("stays stopped when stopped during its opening", async () => {
+    const { audio, player, release } = await startRain();
+    player.update([], [], "reply");
+    release();
+    await decoded();
+    expect(audio.played).toHaveLength(1);
+    expect(audio.playing()).toEqual([]);
+    expect(audio.connected()).toBe(0);
+  });
+
+  it("starts from its opening again when restarted before it's decoded", async () => {
+    const { audio, player } = await startRain();
+    player.update([{ id: "rain" }], [], "start");
+    await decoded();
+    expect(audio.played.map((p) => p.playing)).toEqual([false, true]);
+  });
+
+  it("is played whole once it has been decoded", async () => {
+    const { audio, player } = setup();
+    player.load({ door: longSoundFile("door") });
+    player.play("door");
+    await decoded();
+    expect(audio.played).toHaveLength(2);
+    player.play("door");
+    await decoded();
+    expect(audio.played).toHaveLength(3);
+    expect(audio.played[2]).toMatchObject({ at: 0, offset: 0, seconds: audio.played[1].seconds });
+  });
+
+  it.each([
+    ["removed", {}],
+    ["replaced", { door: longSoundFile("knock") }],
+  ])("plays on to its end when %s during its opening", async (_change, next) => {
+    const { audio, player, onError } = setup();
+    const release = holdDecoding(isWhole);
+    player.load({ door: longSoundFile("door") });
+    player.play("door");
+    await decoded();
+    player.load(next);
+    release();
+    await decoded();
+    expect(audio.played.map((p) => p.file)).toEqual(["door", "door"]);
+    expect(audio.playing()).toEqual(["door"]);
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("keeps to its own file when its replacement is decoded first", async () => {
+    const { audio, player } = setup();
+    const release = holdDecoding((file) => file.startsWith("door") && !isWhole(file));
+    player.load({ door: longSoundFile("door") });
+    player.play("door");
+    await decoded();
+    player.load({ door: longSoundFile("knock") });
+    player.play("door");
+    await decoded();
+    release();
+    await decoded();
+    expect(audio.played.map((p) => p.file)).toEqual(["knock", "knock", "door", "door"]);
+  });
+
+  it("plays its replacement once replaced", async () => {
+    const { audio, player } = setup();
+    player.load({ door: longSoundFile("door") });
+    player.play("door");
+    player.load({ door: longSoundFile("knock") });
+    await decoded();
+    player.play("door");
+    await decoded();
+    expect(audio.playing()).toEqual(["door", "knock"]);
   });
 });
 

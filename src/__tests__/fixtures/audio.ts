@@ -3,6 +3,9 @@ export interface PlayedSound {
   loop: boolean;
   volume: () => number;
   playing: boolean;
+  at: number;
+  offset: number;
+  seconds: number;
   finish: () => void;
 }
 
@@ -14,13 +17,19 @@ export interface FakeAudio {
   /** Lets sound start, as the browser does after a click or key. */
   allow: () => void;
   opened: () => number;
+  setTime: (seconds: number) => void;
   /** How many sounds are connected to the output. */
   connected: () => number;
 }
 
 export const soundFile = (text: string) => `data:audio/mpeg;base64,${btoa(text)}`;
 
-/** Web Audio for jsdom, which has none. A file decodes to its text; one that says "broken" fails. */
+export const longSoundFile = (text: string) => soundFile(text.padEnd(1_000_000));
+
+/**
+ * Web Audio for jsdom, which has none. A file decodes to its text, a second for every 100,000 characters;
+ * one that says "broken" fails, and one that says "indexed" fails unless it's whole.
+ */
 export const installAudio = ({ allowed = true } = {}): FakeAudio => {
   const played: PlayedSound[] = [];
   let context: FakeContext | undefined;
@@ -44,7 +53,7 @@ export const installAudio = ({ allowed = true } = {}): FakeAudio => {
   }
 
   class FakeSource {
-    buffer: { file: string; duration: number };
+    buffer: { file: string; duration: number; sampleRate: number };
     loop = false;
     onended: () => void;
     private output: FakeGain;
@@ -53,13 +62,16 @@ export const installAudio = ({ allowed = true } = {}): FakeAudio => {
     connect(node: FakeGain) {
       this.output = node;
     }
-    start() {
+    start(at = 0, offset = 0) {
       const { output, buffer, loop } = this;
       this.entry = {
         file: buffer.file,
         loop,
         volume: () => output.gain.value,
         playing: true,
+        at,
+        offset,
+        seconds: buffer.duration,
         finish: () => {
           this.entry.playing = false;
           this.onended();
@@ -104,7 +116,8 @@ export const installAudio = ({ allowed = true } = {}): FakeAudio => {
     decodeAudioData(bytes: ArrayBuffer) {
       const file = new TextDecoder().decode(bytes);
       if (file.includes("broken")) return Promise.reject(new Error("Unable to decode"));
-      return Promise.resolve({ file, duration: 1 });
+      if (file.includes("indexed") && file.length < 1_000_000) return Promise.reject(new Error("Unable to decode"));
+      return Promise.resolve({ file: file.trim(), duration: Math.max(1, file.length / 100_000), sampleRate: 100 });
     }
     resume() {
       if (isAllowed) this.setState("running");
@@ -129,6 +142,7 @@ export const installAudio = ({ allowed = true } = {}): FakeAudio => {
     state: () => context?.state,
     allow: () => (isAllowed = true),
     opened: () => opened,
+    setTime: (seconds) => (context.currentTime = seconds),
     connected: () => context.gains.filter((gain) => gain.outputs.includes(context.master)).length,
   };
 };
@@ -140,5 +154,5 @@ export const uninstallAudio = () => {
 
 /** Lets decoding, which takes a few promise turns, finish. */
 export const decoded = async () => {
-  for (let i = 0; i < 10; i++) await Promise.resolve();
+  for (let i = 0; i < 20; i++) await Promise.resolve();
 };

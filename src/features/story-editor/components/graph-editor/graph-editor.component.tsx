@@ -98,6 +98,7 @@ import {
 } from "../../hooks/use-selection-actions";
 import { useNodeMenu } from "../../hooks/use-node-menu";
 import { useCommentMenu } from "../../hooks/use-comment-menu";
+import { selectCanvasMinZoom } from "../../hooks/use-canvas-zoom";
 
 const getFrameHeight = (node: Node, paths: Path[]) => getNodeBox(node, paths).height;
 
@@ -148,6 +149,7 @@ export const GraphEditor = () => {
   const { t } = useTranslation();
   const theme = useTheme();
   const onCanvasKeyDown = useCanvasKeyboard();
+  const minZoom = useFlowStore(selectCanvasMinZoom);
   const addNodeAt = useAddNode();
   const pathDrop = useStore(selectPathDrop);
   const addCommentAt = useAddComment();
@@ -768,6 +770,7 @@ export const GraphEditor = () => {
             { zoom: 1, duration: prefersReducedMotion() ? 0 : 1000 },
           );
         }}
+        minZoom={minZoom}
         fitView={!opensOnStart}
         fitViewOptions={{
           minZoom: 1,

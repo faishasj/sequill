@@ -60,6 +60,7 @@ const RAW_SPECS = {
     allowInInput: true,
     fromRunFrame: true,
   },
+  "view.assets": { group: "View" },
   "view.settings": { group: "View" },
   "view.export": {
     group: "File",

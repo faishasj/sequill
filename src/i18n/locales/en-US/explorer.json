@@ -2,7 +2,6 @@
   "mainGraph": "Main graph",
   "goTo": "Go to",
   "noteToSelf": "Note to self",
-  "filter": "Filter",
   "filterLabel": "Filter explorer",
   "filterByTag": "Filter by tag",
   "renameTag": "Rename tag…",
@@ -13,7 +12,6 @@
     "newName": "New name",
     "rename": "Rename"
   },
-  "noMatches": "No matches",
   "empty": "Empty",
   "resizeVariables": "Resize variables",
   "variables": "Variables",

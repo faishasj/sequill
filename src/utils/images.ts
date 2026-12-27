@@ -66,6 +66,13 @@ export const newImage = ({ name: file, data }: ImageFile, images: StoryImage[]):
   data,
 });
 
+export const fromImageDraft = (draft: StoryImage, images: StoryImage[]): { image: StoryImage } | { error: string } => {
+  const name = draft.name.trim();
+  if (!name) return { error: t("images.nameEmpty") };
+  if (images.some((image) => image.id !== draft.id && image.name === name)) return { error: t("images.nameTaken") };
+  return { image: { ...draft, name } };
+};
+
 const references = new WeakMap<StoryImage, string>();
 
 /** Readers' saves hold these, so exports of a story must keep giving the same data the same reference. */

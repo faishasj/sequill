@@ -8,7 +8,7 @@ import {
   SidebarView,
   useStore,
 } from "@store";
-import { DownloadIcon, SettingsIcon, SitemapIcon } from "@ui";
+import { DownloadIcon, ImagesIcon, SettingsIcon, SitemapIcon } from "@ui";
 import { formatShortcut, isMacPlatform } from "@utils";
 import { CommandId, commandSpec } from "@features/commands/command-specs";
 
@@ -25,6 +25,14 @@ export const SIDEBAR_VIEWS: {
     },
     Icon: SitemapIcon,
     command: "view.explorer",
+  },
+  {
+    view: "assets",
+    get label() {
+      return translate("editor.views.assets");
+    },
+    Icon: ImagesIcon,
+    command: "view.assets",
   },
   {
     view: "export",

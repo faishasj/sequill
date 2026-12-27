@@ -140,7 +140,7 @@ const useGoToSubject = () => {
           setLayout({ sidebarView: "explorer", explorerFocus: "variables" });
           return;
         case "sound":
-          setLayout({ sidebarView: "explorer", explorerFocus: "sounds" });
+          setLayout({ sidebarView: "assets", assetsFocus: "sounds" });
           return;
         case "story":
           setActivePortalId(null);

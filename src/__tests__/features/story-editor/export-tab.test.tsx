@@ -2,11 +2,11 @@
  * @jest-environment jsdom
  */
 import React from "react";
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ExportTab } from "@features/story-editor/components";
 import { useStore } from "@store";
-import { node, path, playSound, responseMeans, sound } from "../../fixtures/storyBuilder";
+import { image, node, path, picture, playSound, responseMeans, sound } from "../../fixtures/storyBuilder";
 import { installEditorDom, openStory } from "../../helpers/editor";
 import { renderWithTheme } from "../../helpers/renderWithTheme";
 
@@ -38,8 +38,14 @@ describe("ExportTab", () => {
   it("summarises the sounds and goes to them", async () => {
     setup({ sounds: [sound("bell"), sound("rain")] });
     act(() => useStore.getState().setLayout({ sidebarView: "export" }));
-    await userEvent.click(button(/^Sounds\s*2 · 1 kB/));
-    expect(layout()).toMatchObject({ sidebarView: "explorer", explorerFocus: "sounds" });
+    await userEvent.click(button(/^Sounds\s*2 \(1 kB\)/));
+    expect(layout()).toMatchObject({ sidebarView: "assets", assetsFocus: "sounds" });
+  });
+
+  it("summarises the images and goes to them", async () => {
+    setup({ nodes: [node("start", "Start", { content: { children: [picture("hall")] } })], images: [image("hall")] });
+    await userEvent.click(button(/^Images\s*1 \(1 kB\)/));
+    expect(layout()).toMatchObject({ sidebarView: "assets", assetsFocus: "images" });
   });
 
   it("goes to a setting in Story settings", async () => {
@@ -60,6 +66,16 @@ describe("ExportTab", () => {
     expect(files).toHaveTextContent("js/sounds.js");
     act(() => useStore.getState().updateStory({ sounds: undefined }, "edit"));
     expect(files).not.toHaveTextContent("js/sounds.js");
+  });
+
+  it("lists one folder for a ZIP's images", async () => {
+    setup({
+      nodes: [node("start", "Start", { content: { children: [picture("hall"), picture("cave")] } })],
+      images: [image("hall"), image("cave")],
+    });
+    await userEvent.click(button("ZIP"));
+    const rows = within(screen.getByRole("list", { name: "Storm.zip" })).getAllByRole("listitem");
+    expect(rows.filter((row) => row.textContent.includes("images/"))).toHaveLength(1);
   });
 
   it("exports the story and remembers where", async () => {

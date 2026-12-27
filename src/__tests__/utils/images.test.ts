@@ -3,6 +3,7 @@ import {
   addImageFiles,
   fitClipboardImages,
   getImageReference,
+  fromImageDraft,
   getImageUses,
   getUsedImages,
   mapNodeImages,
@@ -100,6 +101,19 @@ describe("getImageUses", () => {
 
   it("tells used images from unused ones", () => {
     expect(getUsedImages(nodes, [image("attic"), image("hall")])).toEqual([image("hall")]);
+  });
+});
+
+describe("fromImageDraft", () => {
+  const images = [image("hall"), image("cave")];
+
+  it("trims the name", () => {
+    expect(fromImageDraft({ ...images[0], name: " Long hall " }, images)).toEqual({ image: { ...images[0], name: "Long hall" } });
+  });
+
+  it("refuses a blank name or another image's", () => {
+    expect(fromImageDraft({ ...images[0], name: " " }, images)).toEqual({ error: "Image name cannot be empty." });
+    expect(fromImageDraft({ ...images[0], name: images[1].name }, images)).toEqual({ error: "Another image already uses this name." });
   });
 });
 

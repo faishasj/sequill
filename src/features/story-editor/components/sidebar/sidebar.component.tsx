@@ -1,6 +1,7 @@
 import React from "react";
 import { Box } from "@mui/material";
 import { SidebarView } from "@store";
+import { Assets } from "../assets";
 import { Explorer } from "../explorer/explorer.component";
 import { SettingsTab } from "../tabs/settings-tab/settings-tab.component";
 import { ExportTab } from "../tabs/export-tab/export-tab.component";
@@ -9,6 +10,7 @@ import { SIDEBAR_VIEWS } from "../activity-bar/activity-bar.component";
 
 const VIEWS: Record<SidebarView, React.FC> = {
   explorer: Explorer,
+  assets: Assets,
   settings: SettingsTab,
   export: ExportTab,
 };
@@ -40,7 +42,7 @@ export const Sidebar: React.FC<{ view: SidebarView; width: number }> = ({
           minHeight: 0,
           display: "flex",
           flexDirection: "column",
-          overflowY: view === "explorer" ? "hidden" : "auto",
+          overflowY: view === "explorer" || view === "assets" ? "hidden" : "auto",
         }}
       >
         <View />

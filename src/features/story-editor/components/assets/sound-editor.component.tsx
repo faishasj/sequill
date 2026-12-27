@@ -147,7 +147,7 @@ export const SoundEditor: React.FC<{
           >
             {reading !== null ? t("sounds.reading", { file: reading }) : draft.file}
           </Typography>
-          {reading === null && `${formatDuration(draft.duration)} · ${formatFileSize(bytes)}`}
+          {reading === null && `${formatDuration(draft.duration)} (${formatFileSize(bytes)})`}
         </Box>
         {reading !== null ? (
           <LoadingBar size="small" />

@@ -2,7 +2,7 @@ import { RootState, selectLocale } from "@store";
 import { t } from "@i18n";
 import { createSelector } from "reselect";
 import { Node, Portal, Sound, StoryComment, StoryImage } from "@models";
-import { countProblems, getNodeLabel, getScriptFunctions, getStoryJson, getStoryProblems, NodeLabels } from "@utils";
+import { countProblems, getImageUses, getNodeLabel, getScriptFunctions, getStoryJson, getStoryProblems, NodeLabels } from "@utils";
 
 export const selectStory = (state: RootState) => state.story;
 export const selectNodes = (state: RootState) => state.story.nodes;
@@ -41,6 +41,7 @@ export const selectComments = (state: RootState) =>
   state.story.comments ?? NO_COMMENTS;
 const NO_IMAGES: StoryImage[] = [];
 export const selectImages = (state: RootState) => state.story.images ?? NO_IMAGES;
+export const selectImageUses = createSelector([selectNodes], getImageUses);
 export const selectImageData = createSelector([selectImages], (images) => new Map(images.map(({ id, data }) => [id, data])));
 
 const NO_SOUNDS: Sound[] = [];

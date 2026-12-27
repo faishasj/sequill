@@ -3,10 +3,11 @@ import {
   getChoiceDeletionWarning,
   getPathlessWarning,
   getPathTypeWarning,
+  getImageDeletionWarning,
   getSoundDeletionWarning,
   getVariableDeletionWarning,
 } from "@utils";
-import { link, linkNode, node, numberVariable, path, playMusic, playSound, responseIs, setMusicVolume, sound, stopMusic, story } from "../fixtures/storyBuilder";
+import { image, link, linkNode, node, numberVariable, path, picture, playMusic, playSound, responseIs, setMusicVolume, sound, stopMusic, story } from "../fixtures/storyBuilder";
 
 const choiceNode = (labels: string[]) =>
   node("a", "Pick one", {
@@ -115,6 +116,13 @@ describe("getVariableDeletionWarning", () => {
     const s = story([node("a", "Hi")], [], { variables: [numberVariable("score")] });
     expect(getVariableDeletionWarning(s, "score")).toBeNull();
   });
+});
+
+it("getImageDeletionWarning counts the nodes using the image, and is null for an unused one", () => {
+  const using = (id: string) => node(id, id, { content: { children: [picture("hall"), picture("hall")] } });
+  const s = story([using("a"), using("b"), node("c", "End")], [], { images: [image("hall"), image("cave")] });
+  expect(getImageDeletionWarning(s, "hall")).toBe("2 nodes still use it. It will be removed from them too.");
+  expect(getImageDeletionWarning(s, "cave")).toBeNull();
 });
 
 describe("getSoundDeletionWarning", () => {

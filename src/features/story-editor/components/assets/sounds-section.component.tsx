@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Box, List, ListItemButton, Typography } from "@mui/material";
 import { DEFAULT_SOUND_VOLUME, getSoundVolume, Sound } from "@models";
 import { useStore } from "@store";
@@ -17,6 +17,7 @@ import {
   useRowMenu,
 } from "@ui";
 import {
+  filterByName,
   formatDuration,
   fromSoundDraft,
   getNewSoundName,
@@ -38,16 +39,17 @@ import {
   SectionHeader,
   SortableItem,
   SortableList,
-} from "./explorer-rows.component";
+} from "../explorer/explorer-rows.component";
 import { SoundEditor } from "./sound-editor.component";
 
 const NEW_SOUND = "new";
 
 export const SoundsSection: React.FC<{
+  filter: string;
   isOpen: (key: string) => boolean;
   toggle: (key: string) => void;
   open: (key: string) => void;
-}> = ({ isOpen, toggle, open }) => {
+}> = ({ filter, isOpen, toggle, open }) => {
   const { t } = useTranslation();
   const story = useStore(selectStory);
   const sounds = useStore(selectSounds);
@@ -147,6 +149,10 @@ export const SoundsSection: React.FC<{
     [draft, playingId, story, deleteSound, edit, stop, t],
   );
 
+  const shown = useMemo(() => {
+    const matching = new Set(filterByName(sounds, filter));
+    return sounds.filter((sound) => matching.has(sound) || sound.id === draft?.id);
+  }, [sounds, filter, draft?.id]);
   const sectionOpen = isOpen("sounds");
 
   const editor = draft && (
@@ -204,10 +210,10 @@ export const SoundsSection: React.FC<{
           )}
           {isNew && editor}
           <SortableList id="sounds" onMove={reorderSounds}>
-            {sounds.map((sound, index) => {
+            {shown.map((sound, index) => {
               const playing = playingId === sound.id;
               return (
-                <SortableItem key={sound.id} id={sound.id} index={index} disabled={!!draft || sounds.length < 2}>
+                <SortableItem key={sound.id} id={sound.id} index={index} disabled={!!draft || !!filter || sounds.length < 2}>
                   {(handleProps) =>
                     !isNew && draft?.id === sound.id ? (
                       editor
@@ -270,7 +276,9 @@ export const SoundsSection: React.FC<{
               );
             })}
           </SortableList>
-          {sounds.length === 0 && !isNew && adding === null && <EmptyRow depth={1}>{t("sounds.none")}</EmptyRow>}
+          {shown.length === 0 && !isNew && adding === null && (
+            <EmptyRow depth={1}>{t(sounds.length ? "ui.noMatches" : "sounds.none")}</EmptyRow>
+          )}
         </List>
       )}
       <AlertDialog open={!!dialog} dialog={dialog} onClose={() => setDialog(null)} />

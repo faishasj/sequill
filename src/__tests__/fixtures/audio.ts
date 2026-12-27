@@ -2,10 +2,12 @@ export interface PlayedSound {
   file: string;
   loop: boolean;
   volume: () => number;
+  fades: () => number;
   playing: boolean;
   at: number;
   offset: number;
   seconds: number;
+  stopsAt?: number;
   finish: () => void;
 }
 
@@ -40,8 +42,10 @@ export const installAudio = ({ allowed = true } = {}): FakeAudio => {
     outputs: unknown[] = [];
     gain = {
       value: 1,
+      fades: 0,
       setTargetAtTime(to: number) {
         this.value = to;
+        this.fades++;
       },
     };
     connect(node: unknown) {
@@ -68,6 +72,7 @@ export const installAudio = ({ allowed = true } = {}): FakeAudio => {
         file: buffer.file,
         loop,
         volume: () => output.gain.value,
+        fades: () => output.gain.fades,
         playing: true,
         at,
         offset,
@@ -80,9 +85,12 @@ export const installAudio = ({ allowed = true } = {}): FakeAudio => {
       played.push(this.entry);
       this.started.push(this.entry);
     }
-    stop() {
+    stop(at = 0) {
       if (!this.entry) throw new Error("stop before start");
-      this.entry.finish();
+      if (context.state !== "running" && at > context.currentTime) return;
+      this.entry.playing = false;
+      this.entry.stopsAt = at;
+      if (at <= context.currentTime) this.entry.finish();
     }
   }
 
@@ -142,7 +150,10 @@ export const installAudio = ({ allowed = true } = {}): FakeAudio => {
     state: () => context?.state,
     allow: () => (isAllowed = true),
     opened: () => opened,
-    setTime: (seconds) => (context.currentTime = seconds),
+    setTime: (seconds) => {
+      context.currentTime = seconds;
+      played.filter((p) => p.stopsAt <= seconds).forEach((p) => p.finish());
+    },
     connected: () => context.gains.filter((gain) => gain.outputs.includes(context.master)).length,
   };
 };

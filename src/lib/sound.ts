@@ -52,6 +52,7 @@ export const createSoundPlayer = (
   let muted = false;
   let wanted: MusicTrack[] = [];
   let music: Voice[] = [];
+  let fading: Voice[] = [];
   let effects: Voice[] = [];
   let held: { voice: Voice; start: Cue["start"]; until: number }[] = [];
   let requested: Promise<Cue | null>[] = [];
@@ -72,6 +73,7 @@ export const createSoundPlayer = (
   const drop = (voice: Voice) => {
     voice.gain.disconnect();
     effects = effects.filter((v) => v !== voice);
+    fading = fading.filter((v) => v !== voice);
   };
 
   const wake = () => {
@@ -145,7 +147,8 @@ export const createSoundPlayer = (
 
   const end = (voice: Voice, seconds: number) => {
     voice.ended = true;
-    if (!voice.source) {
+    if (!voice.source || context.state !== "running") {
+      if (voice.source) voice.source.stop();
       drop(voice);
       return;
     }
@@ -196,7 +199,7 @@ export const createSoundPlayer = (
     startWhole(voice, buffer, loop, at, offset);
   };
 
-  const prepare = (voice: Voice, sound: RunSound, loop: boolean, onStart: () => void): Promise<Cue | null> => {
+  const prepare = (voice: Voice, sound: RunSound, loop: boolean): Promise<Cue | null> => {
     const fail = (): null => {
       drop(voice);
       if (!voice.ended) onError(`Can't play the sound “${sound.name}”`);
@@ -211,7 +214,6 @@ export const createSoundPlayer = (
           start: (at: number) => {
             if (voice.ended) return;
             startWhole(voice, buffer, loop, at, 0);
-            onStart();
           },
         }));
       }
@@ -220,14 +222,12 @@ export const createSoundPlayer = (
         start: (at: number) => {
           if (voice.ended) return;
           const source = startOpening(voice, opening, at);
-          onStart();
           // Reading a long file blocks the page.
           Promise.resolve()
             .then(() => decode(voice.id, url))
             .then((buffer) => {
               if (voice.ended) return;
               joinWhole(voice, source, at, buffer, loop);
-              onStart();
             })
             .catch(fail);
         },
@@ -251,28 +251,38 @@ export const createSoundPlayer = (
     });
   };
 
-  const endMusic = (voice: Voice) => {
-    end(voice, MUSIC_FADE);
+  const endMusic = (voice: Voice, seconds: number) => {
     music = music.filter((v) => v !== voice);
+    fading.push(voice);
+    end(voice, seconds);
   };
 
   /** Music already playing reaches its volume over `seconds`. */
   const syncMusic = (seconds: number) => {
     const tracks = wanted.filter((track) => data[track.id] && find(track.id));
-    music.filter((voice) => !tracks.some((track) => track.id === voice.id)).forEach(endMusic);
+    const stopped = music.filter((voice) => !tracks.some((track) => track.id === voice.id));
+    stopped.forEach((voice) => endMusic(voice, MUSIC_FADE));
     if (!tracks.length || !open()) return;
     tracks.forEach((track) => {
       const playing = music.filter((voice) => voice.id === track.id)[0];
       if (playing) {
-        if (playing.source) fade(playing.gain, trackLevel(track), seconds);
+        const to = trackLevel(track);
+        if (playing.source && context.state === "running") fade(playing.gain, to, seconds);
+        else playing.gain.gain.value = to;
         return;
       }
-      const voice = newVoice(track.id, 0);
+      const voice = newVoice(track.id, trackLevel(track));
       music.push(voice);
       startTogether(
-        prepare(voice, find(track.id), true, () =>
-          // While the browser holds sound the context's clock stands still, so the fade begins with the music.
-          fade(voice.gain, trackLevel(wanted.filter((latest) => latest.id === voice.id)[0]), MUSIC_FADE),
+        prepare(voice, find(track.id), true).then(
+          (cue) =>
+            cue && {
+              hasOpening: cue.hasOpening,
+              start: (at) => {
+                if (!voice.ended) fading.forEach((old) => end(old, QUICK_FADE));
+                cue.start(at);
+              },
+            },
         ),
       );
     });
@@ -284,7 +294,7 @@ export const createSoundPlayer = (
     const voice = newVoice(id, level(sound));
     effects.push(voice);
     startTogether(
-      prepare(voice, sound, false, ignore).then(
+      prepare(voice, sound, false).then(
         (cue) =>
           cue && {
             hasOpening: cue.hasOpening,
@@ -345,12 +355,12 @@ export const createSoundPlayer = (
       Object.keys(decoded).forEach((id) => {
         if (previous[id] !== next[id]) delete decoded[id];
       });
-      music.filter((voice) => previous[voice.id] !== next[voice.id]).forEach(endMusic);
+      music.filter((voice) => previous[voice.id] !== next[voice.id]).forEach((voice) => endMusic(voice, MUSIC_FADE));
       syncMusic(QUICK_FADE);
     },
     update: (tracks: MusicTrack[], cues: string[], cause: StateCause) => {
       wanted = tracks;
-      if (cause === "start") music.forEach(endMusic);
+      if (cause === "start") music.forEach((voice) => endMusic(voice, QUICK_FADE));
       if (cause === "start" || cause === "resume") endEffects();
       syncMusic(MUSIC_FADE);
       if (cause !== "resume") cues.forEach(play);

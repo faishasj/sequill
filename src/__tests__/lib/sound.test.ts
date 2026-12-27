@@ -110,6 +110,130 @@ describe("music", () => {
     player.update([{ id: "rain", volume: 20 }], [], "script");
     await decoded();
     expect(volumeOf(audio, "rain")).toBe(0.2);
+    expect(audio.played[0].fades()).toBe(0);
+  });
+
+  it("starts at its volume, and fades to one set while it plays", async () => {
+    const { audio, player } = setup();
+    player.update([{ id: "rain" }], [], "start");
+    await decoded();
+    expect(volumeOf(audio, "rain")).toBe(0.8);
+    expect(audio.played[0].fades()).toBe(0);
+    player.update([{ id: "rain", volume: 20 }], [], "reply");
+    expect(volumeOf(audio, "rain")).toBe(0.2);
+    expect(audio.played[0].fades()).toBe(1);
+  });
+
+  it("starts at its volume when played again", async () => {
+    const { audio, player } = setup();
+    player.update([{ id: "rain", volume: 20 }], [], "start");
+    await decoded();
+    player.update([], [], "reply");
+    player.update([{ id: "rain" }], [], "reply");
+    await decoded();
+    expect(audio.played).toHaveLength(2);
+    expect(volumeOf(audio, "rain")).toBe(0.8);
+    expect(audio.played[1].fades()).toBe(0);
+  });
+
+  it("starts at its latest volume when the browser held it", async () => {
+    const { audio, player } = setup(undefined, { allowed: false });
+    player.update([{ id: "rain" }], [], "start");
+    await decoded();
+    player.update([{ id: "rain", volume: 20 }], [], "script");
+    audio.allow();
+    document.body.click();
+    expect(audio.state()).toBe("running");
+    expect(volumeOf(audio, "rain")).toBe(0.2);
+    expect(audio.played[0].fades()).toBe(0);
+  });
+
+  it("isn't heard when it's stopped before the browser lets it play", async () => {
+    const { audio, player } = setup(undefined, { allowed: false });
+    player.update([{ id: "rain" }], [], "start");
+    await decoded();
+    player.update([], [], "reply");
+    audio.allow();
+    document.body.click();
+    expect(audio.state()).toBe("running");
+    expect(audio.playing()).toEqual([]);
+    expect(audio.connected()).toBe(0);
+  });
+
+  it("isn't heard when other music replaces it before the browser lets it play", async () => {
+    const { audio, player } = setup(undefined, { allowed: false });
+    player.update([{ id: "rain" }], [], "start");
+    await decoded();
+    player.update([{ id: "theme" }], [], "reply");
+    await decoded();
+    audio.allow();
+    document.body.click();
+    expect(audio.playing()).toEqual(["theme"]);
+    expect(volumeOf(audio, "theme")).toBe(0.5);
+    expect(audio.connected()).toBe(1);
+  });
+
+  describe("fades out", () => {
+    const QUICKLY = 0.1;
+    const SLOWLY = 1.5;
+
+    const startRain = async () => {
+      const setUp = setup();
+      setUp.player.update([{ id: "rain" }], [], "start");
+      await decoded();
+      return setUp;
+    };
+
+    it("slowly when it's stopped", async () => {
+      const { audio, player } = await startRain();
+      player.update([], [], "reply");
+      expect(audio.played[0].stopsAt).toBeCloseTo(SLOWLY);
+    });
+
+    it("slowly when other music plays on", async () => {
+      const { audio, player } = await startRain();
+      player.update([{ id: "rain" }, { id: "theme" }], [], "reply");
+      await decoded();
+      player.update([{ id: "theme" }], [], "reply");
+      expect(audio.played[0].stopsAt).toBeCloseTo(SLOWLY);
+    });
+
+    it("quickly when other music replaces it", async () => {
+      const { audio, player } = await startRain();
+      player.update([{ id: "theme" }], [], "reply");
+      await decoded();
+      expect(audio.played[0].stopsAt).toBeCloseTo(QUICKLY);
+    });
+
+    it("slowly until the music replacing it is decoded", async () => {
+      const { audio, player } = await startRain();
+      player.update([{ id: "theme" }], [], "reply");
+      expect(audio.played[0].stopsAt).toBeCloseTo(SLOWLY);
+    });
+
+    it("slowly when the music replacing it can't be played", async () => {
+      const { audio, player } = setup();
+      player.load({ rain: soundFile("rain"), theme: soundFile("broken") });
+      player.update([{ id: "rain" }], [], "start");
+      await decoded();
+      player.update([{ id: "theme" }], [], "reply");
+      await decoded();
+      expect(audio.played[0].stopsAt).toBeCloseTo(SLOWLY);
+    });
+
+    it("quickly when a script stops it and then plays other music", async () => {
+      const { audio, player } = await startRain();
+      player.update([], [], "script");
+      player.update([{ id: "theme" }], [], "script");
+      await decoded();
+      expect(audio.played[0].stopsAt).toBeCloseTo(QUICKLY);
+    });
+
+    it("quickly when the story starts over", async () => {
+      const { audio, player } = await startRain();
+      player.update([], [], "start");
+      expect(audio.played[0].stopsAt).toBeCloseTo(QUICKLY);
+    });
   });
 
   it("begins again when the story starts over", async () => {
@@ -335,7 +459,23 @@ describe("a long file", () => {
     await decoded();
     expect(audio.played).toHaveLength(1);
     expect(audio.playing()).toEqual([]);
+    audio.setTime(audio.played[0].stopsAt);
     expect(audio.connected()).toBe(0);
+  });
+
+  it("leaves other music fading slowly when stopped while it's decoded", async () => {
+    const { audio, player } = setup();
+    const release = holdDecoding((file) => file === "theme");
+    player.load({ rain: soundFile("rain"), theme: soundFile("theme") });
+    player.update([{ id: "rain" }], [], "start");
+    await decoded();
+    player.update([{ id: "theme" }], [], "reply");
+    await decoded();
+    player.update([], [], "reply");
+    release();
+    await decoded();
+    expect(audio.played).toHaveLength(1);
+    expect(audio.played[0].stopsAt).toBeCloseTo(1.5);
   });
 
   it("starts from its opening again when restarted before it's decoded", async () => {

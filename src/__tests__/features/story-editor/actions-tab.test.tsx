@@ -105,7 +105,7 @@ describe("a sound action", () => {
     await addAction();
     await choose(fields()[0], "Set volume");
     await choose(screen.getByRole("combobox", { name: "Sound" }), "rain");
-    await userEvent.type(screen.getByPlaceholderText("0–100"), "40");
+    await userEvent.type(screen.getByPlaceholderText("0–200"), "40");
     expect(enterActions()).toEqual(setMusicVolume("rain", "40").map((group) => group.actions));
     await userEvent.clear(fields()[2]);
     await userEvent.click(await screen.findByRole("option", { name: /gold/ }));

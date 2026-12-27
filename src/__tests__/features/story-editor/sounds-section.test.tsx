@@ -260,8 +260,8 @@ describe("previewing a sound", () => {
     await click("Edit sound bell");
     await userEvent.click(within(editor("Edit sound bell")).getByRole("button", { name: "Play" }));
     await waitFor(() => expect(audio.playing()).toEqual(["bell"]));
-    fireEvent.change(screen.getByRole("slider", { name: "Volume" }), { target: { value: 25 } });
-    expect(audio.played[0].volume()).toBe(0.25);
+    fireEvent.change(screen.getByRole("slider", { name: "Volume" }), { target: { value: 150 } });
+    expect(audio.played[0].volume()).toBe(1.5);
     await userEvent.keyboard("{Escape}");
     expect(audio.playing()).toEqual([]);
   });

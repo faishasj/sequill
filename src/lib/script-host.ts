@@ -107,7 +107,7 @@ export const createScriptHost = (random: () => number, onError: (message: string
     setMusicVolume: (name: string, volume: number) => {
       const id = lookupSound(name, "setMusicVolume()");
       if (typeof volume !== "number" || !isFinite(volume))
-        throw new Error(`setMusicVolume("${name}") needs a volume from 0 to 100`);
+        throw new Error(`setMusicVolume("${name}") needs a volume from 0 to 200`);
       outsideCall("setMusicVolume()");
       player.changeMusic({ action: "SET_MUSIC_VOLUME", sound: id, volume: volume });
     },

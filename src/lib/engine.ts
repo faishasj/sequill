@@ -329,7 +329,7 @@ export const createEngine = (rt: ReturnType<typeof createRuntimeScope>) => {
       return track ? music.filter((m) => m !== track) : music;
     }
     if (!track || !isFinite(change.volume)) return music;
-    const volume = Math.min(100, Math.max(0, change.volume));
+    const volume = Math.min(200, Math.max(0, change.volume));
     return track.volume === volume ? music : music.map((m) => (m === track ? { id: m.id, volume } : m));
   };
 

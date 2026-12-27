@@ -9,6 +9,8 @@ import {
   IpcMainInvokeEvent,
   Menu,
   MenuItemConstructorOptions,
+  MessageBoxOptions,
+  MessageBoxReturnValue,
   nativeTheme,
   net,
   powerMonitor,
@@ -58,7 +60,15 @@ import {
   StoryFileRead,
 } from "./story-files";
 import { createChosenFiles, getPermittedPath } from "./chosen-files";
-import { canUpdate, getGitHubRepo, getUpdateFeedUrl, readUpdatesSetting, UPDATE_INTERVAL_MS } from "./updates";
+import {
+  canUpdate,
+  createUpdateChecks,
+  getGitHubRepo,
+  getUpdateFeedUrl,
+  readUpdatesSetting,
+  UPDATE_INTERVAL_MS,
+  UpdateNotice,
+} from "./updates";
 import {
   appendErrorLog,
   beginSession,
@@ -444,6 +454,7 @@ const createWindow = (): void => {
 
   const runMenuAction = (item: Extract<AppMenuItem, { type: "action" }>) => {
     if (item.action === "exit") app.quit();
+    else if (item.action === "checkForUpdates") updateChecks.checkNow();
     else if (item.action === "docs") shell.openExternal(getDocsUrl());
     else if (item.action === "reportProblem") reportProblem();
     else if (item.action === "crashReports") showCrashReports();
@@ -478,7 +489,7 @@ const createWindow = (): void => {
   };
 
   const buildMenuTemplate = (): MenuTemplateItem[] =>
-    getAppMenu(isMac ? "mac" : "desktop", { devTools: !app.isPackaged }).map((group) => ({
+    getAppMenu(isMac ? "mac" : "desktop", { devTools: !app.isPackaged, updates: updatesSupported }).map((group) => ({
       label: group.label ? t(group.label) : app.name,
       submenu: group.items.map(toTemplateItem),
     }));
@@ -515,18 +526,42 @@ const updateRepo = getGitHubRepo(repository.url);
 const updatesSupported = canUpdate(process.platform, app.isPackaged) && updateRepo !== null;
 let updateTimer: ReturnType<typeof setInterval> | null = null;
 let firstCheck: ReturnType<typeof setTimeout> | null = null;
-/** Prevent overlapping update checks and downloads. */
-let updateRunning = false;
-let updateDownloaded = false;
 
 /** Delay the first update check until Squirrel releases its Windows installer lock. */
 const FIRST_CHECK_DELAY_MS = 10_000;
 
-const checkForUpdates = () => {
-  if (updateRunning || updateDownloaded) return;
-  updateRunning = true;
-  autoUpdater.checkForUpdates();
+let updateFeedSet = false;
+let updateDialog: { closing: AbortController; answer: Promise<MessageBoxReturnValue> } | null = null;
+
+const showUpdateNotice = async (notice: UpdateNotice) => {
+  const ready = notice === "ready";
+  const closing = new AbortController();
+  const options: MessageBoxOptions = {
+    type: notice === "failed" ? "warning" : "info",
+    message: t(`updates.${notice}`),
+    detail: t(`updates.${notice}Detail`, { version: app.getVersion() }),
+    ...(ready && { buttons: [t("updates.restart"), t("updates.later")], defaultId: 0, cancelId: 1 }),
+    signal: closing.signal,
+  };
+  const previous = updateDialog;
+  const answer = Promise.resolve(previous?.answer).then(() =>
+    editorWindow ? dialog.showMessageBox(editorWindow, options) : dialog.showMessageBox(options),
+  );
+  updateDialog = { closing, answer };
+  previous?.closing.abort();
+  const { response } = await answer;
+  if (updateDialog.answer === answer) updateDialog = null;
+  // Restarting closes the window as quitting does, so autosave writes first and unsaved changes are asked about.
+  if (ready && response === 0) autoUpdater.quitAndInstall();
 };
+
+const updateChecks = createUpdateChecks({
+  check: () => {
+    if (updateFeedSet) autoUpdater.checkForUpdates();
+    else updateChecks.onError();
+  },
+  notify: showUpdateNotice,
+});
 
 const stopChecking = () => {
   if (firstCheck) clearTimeout(firstCheck);
@@ -537,10 +572,10 @@ const stopChecking = () => {
 
 /** Turning updates off does not cancel an in-progress check. */
 const setUpdatesOn = (on: boolean) => {
-  if (!updatesSupported || updateDownloaded) return;
+  if (!updatesSupported || updateChecks.isReady()) return;
   if (on && !updateTimer) {
-    firstCheck = setTimeout(checkForUpdates, FIRST_CHECK_DELAY_MS);
-    updateTimer = setInterval(checkForUpdates, UPDATE_INTERVAL_MS);
+    firstCheck = setTimeout(updateChecks.checkInBackground, FIRST_CHECK_DELAY_MS);
+    updateTimer = setInterval(updateChecks.checkInBackground, UPDATE_INTERVAL_MS);
   } else if (!on) {
     stopChecking();
   }
@@ -556,34 +591,25 @@ const followUpdatesSetting = (data: string | Uint8Array) => {
 
 if (updatesSupported) {
   // Register listeners before setting the feed URL; unsigned macOS builds can fail immediately.
+  updateFeedSet = true;
+  const onFeedError = () => {
+    updateFeedSet = false;
+  };
+  autoUpdater.on("error", onFeedError);
   autoUpdater.on("error", (error) => {
-    updateRunning = false;
     console.error("Couldn't update Sequill:", error);
+    updateChecks.onError();
   });
-  autoUpdater.on("update-not-available", () => {
-    updateRunning = false;
-  });
+  autoUpdater.on("update-available", updateChecks.onAvailable);
+  autoUpdater.on("update-not-available", updateChecks.onNotAvailable);
   autoUpdater.on("update-downloaded", () => {
-    updateRunning = false;
-    updateDownloaded = true;
     stopChecking();
-    const options = {
-      type: "info" as const,
-      message: t("updates.ready"),
-      detail: t("updates.readyDetail"),
-      buttons: [t("updates.restart"), t("updates.later")],
-      defaultId: 0,
-      cancelId: 1,
-    };
-    const answer = editorWindow ? dialog.showMessageBox(editorWindow, options) : dialog.showMessageBox(options);
-    // Restarting closes the window as quitting does, so autosave writes first and unsaved changes are asked about.
-    answer.then(({ response }) => {
-      if (response === 0) autoUpdater.quitAndInstall();
-    });
+    updateChecks.onDownloaded();
   });
   autoUpdater.setFeedURL({
     url: getUpdateFeedUrl(updateRepo, process.platform, process.arch, app.getVersion()),
   });
+  autoUpdater.off("error", onFeedError);
   app.whenReady().then(() => setUpdatesOn(readUpdatesSetting(readSavedUserData())));
 }
 

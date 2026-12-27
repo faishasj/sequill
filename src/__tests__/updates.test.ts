@@ -1,4 +1,11 @@
-import { canUpdate, getGitHubRepo, getUpdateFeedUrl, readUpdatesSetting, updatesOnPlatform } from "../updates";
+import {
+  canUpdate,
+  createUpdateChecks,
+  getGitHubRepo,
+  getUpdateFeedUrl,
+  readUpdatesSetting,
+  updatesOnPlatform,
+} from "../updates";
 import { repository } from "../../package.json";
 
 describe("canUpdate", () => {
@@ -52,5 +59,94 @@ describe("updatesOnPlatform", () => {
     expect(updatesOnPlatform("Win32")).toBe(true);
     expect(updatesOnPlatform("Linux x86_64")).toBe(false);
     expect(updatesOnPlatform("")).toBe(false);
+  });
+});
+
+describe("createUpdateChecks", () => {
+  const setUp = () => {
+    const check = jest.fn();
+    const notify = jest.fn();
+    return { check, notify, checks: createUpdateChecks({ check, notify }) };
+  };
+
+  it("keeps background checks quiet until an update is ready", () => {
+    const { check, notify, checks } = setUp();
+    checks.checkInBackground();
+    checks.onNotAvailable();
+    checks.checkInBackground();
+    checks.onError();
+    checks.checkInBackground();
+    checks.onAvailable();
+    expect(check).toHaveBeenCalledTimes(3);
+    expect(notify).not.toHaveBeenCalled();
+    checks.onDownloaded();
+    expect(notify.mock.calls).toEqual([["ready"]]);
+  });
+
+  it("answers a check the user asks for, once", () => {
+    const { notify, checks } = setUp();
+    checks.checkNow();
+    checks.onNotAvailable();
+    expect(notify.mock.calls).toEqual([["upToDate"]]);
+    checks.checkInBackground();
+    checks.onNotAvailable();
+    expect(notify).toHaveBeenCalledTimes(1);
+    checks.checkNow();
+    checks.onError();
+    expect(notify).toHaveBeenLastCalledWith("failed");
+  });
+
+  it("says an update is downloading, then that it's ready", () => {
+    const { notify, checks } = setUp();
+    checks.checkNow();
+    checks.onAvailable();
+    checks.onDownloaded();
+    expect(notify.mock.calls).toEqual([["downloading"], ["ready"]]);
+  });
+
+  it("reports a download that fails after the user asked", () => {
+    const { check, notify, checks } = setUp();
+    checks.checkNow();
+    checks.onAvailable();
+    checks.onError();
+    expect(notify.mock.calls).toEqual([["downloading"], ["failed"]]);
+    checks.checkNow();
+    expect(check).toHaveBeenCalledTimes(2);
+  });
+
+  it("joins a background check that's already running", () => {
+    const { check, notify, checks } = setUp();
+    checks.checkInBackground();
+    checks.checkNow();
+    expect(check).toHaveBeenCalledTimes(1);
+    checks.onNotAvailable();
+    expect(notify.mock.calls).toEqual([["upToDate"]]);
+  });
+
+  it("answers straight away while a background download runs", () => {
+    const { check, notify, checks } = setUp();
+    checks.checkInBackground();
+    checks.onAvailable();
+    checks.checkNow();
+    expect(check).toHaveBeenCalledTimes(1);
+    expect(notify.mock.calls).toEqual([["downloading"]]);
+  });
+
+  it("offers the restart again instead of checking once an update is ready", () => {
+    const { check, notify, checks } = setUp();
+    checks.checkInBackground();
+    checks.onAvailable();
+    checks.onDownloaded();
+    checks.checkNow();
+    checks.checkInBackground();
+    expect(check).toHaveBeenCalledTimes(1);
+    expect(notify.mock.calls).toEqual([["ready"], ["ready"]]);
+  });
+
+  it("answers when a check fails before it returns", () => {
+    const notify = jest.fn();
+    const checks = createUpdateChecks({ check: () => checks.onError(), notify });
+    checks.checkNow();
+    expect(notify.mock.calls).toEqual([["failed"]]);
   });
 });

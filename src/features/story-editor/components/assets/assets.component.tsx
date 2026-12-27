@@ -17,7 +17,7 @@ const StoryAssets: React.FC = () => {
   const setLayout = useStore(selectSetLayout);
 
   const [filter, setFilter] = useState("");
-  const { isOpen, toggle, open } = useOpenSections(hasSounds ? [] : ["sounds"]);
+  const { isOpen, toggle, open } = useOpenSections([]);
 
   useEffect(() => {
     if (hasSounds) open("sounds");

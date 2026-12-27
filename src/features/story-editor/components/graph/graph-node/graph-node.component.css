@@ -12,10 +12,10 @@
   z-index: 2;
 }
 
-/* Hit areas are invisible and hold at least 24 screen px (WCAG 2.5.8) at any zoom;
+/* Hit areas are invisible and hold at least 24 screen px (WCAG 2.5.8) down to 50% zoom;
    GraphEditor sets --canvas-zoom. */
 .react-flow {
-  --hit-min: max(24px, calc(24px / var(--canvas-zoom, 1)));
+  --hit-min: clamp(24px, calc(24px / var(--canvas-zoom, 1)), 48px);
   --resize-outset: max(6px, calc(6px / var(--canvas-zoom, 1)));
 }
 

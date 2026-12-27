@@ -132,10 +132,11 @@ export const getRunDirection = (from: XY, target: Rect): RunDirection => {
 
 /** Keep vertical runs disjoint: rising paths use inner lanes, falling paths use outer lanes. */
 export const assignLanes = (runs: RunDirection[]): number[] => {
-  const upCount = runs.filter((r) => r === "up").length;
-  return runs.map((run, i) => {
-    if (run === "up") return runs.slice(0, i).filter((r) => r === "up").length;
-    if (run === "down") return upCount + runs.slice(i + 1).filter((r) => r === "down").length;
+  let inner = 0;
+  let outer = runs.filter((r) => r !== null).length;
+  return runs.map((run) => {
+    if (run === "up") return inner++;
+    if (run === "down") return --outer;
     return 0;
   });
 };
@@ -158,4 +159,23 @@ export const routePath = (from: XY, target: Rect, lane: number) => {
   const entryX = clampEntry(runX, target.x, target.width);
   if (entryX === runX && !rises) return `${start} H${runX} V${target.y}`;
   return `${start} H${runX} V${target.y - APPROACH_HEIGHT} H${entryX} V${target.y}`;
+};
+
+export const groupPathsBySource = (paths: Path[]) => {
+  const groups = new Map<string, Path[]>();
+  paths.forEach((p) => {
+    const group = groups.get(p.source);
+    if (group) group.push(p);
+    else groups.set(p.source, [p]);
+  });
+  return groups;
+};
+
+export const routeOutgoingPaths = (source: Rect, targets: (Rect | undefined)[], rowsBelow = 0) => {
+  const ports = targets.map((_, i) => ({
+    x: source.x + source.width,
+    y: source.y + getPortOffsetY(source.height, i, targets.length, rowsBelow),
+  }));
+  const lanes = assignLanes(targets.map((target, i) => (target ? getRunDirection(ports[i], target) : null)));
+  return targets.map((target, i) => (target ? routePath(ports[i], target, lanes[i]) : null));
 };

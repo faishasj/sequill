@@ -8,11 +8,10 @@ import {
   NodeProps,
   useConnection,
   useStore as useFlowStore,
-  useUpdateNodeInternals,
 } from "@xyflow/react";
 import { Box, IconButton, Typography, useTheme } from "@mui/material";
 import { useEffect, useMemo, useState } from "react";
-import { NEW_NODE_SIZE_LIMITS, Node, Path, PATH_TYPE } from "@models";
+import { NEW_NODE_SIZE_LIMITS, Node, PATH_TYPE } from "@models";
 import {
   ActionRow,
   buttonHandleId,
@@ -38,14 +37,17 @@ import {
 import { selectImagePosition, useStore } from "@store";
 import { useShallow } from "zustand/react/shallow";
 import {
+  selectAnyPathSelected,
   selectImageData,
   selectNodeLabels,
+  selectOutgoingPaths,
   selectPortals,
   selectSelectedNodeIds,
   selectSounds,
   selectVariables,
 } from "@features/story-editor/store";
 import { useNodeResize } from "@features/story-editor/hooks/use-node-resize";
+import { useRemeasureNode } from "@features/story-editor/hooks/use-remeasure-node";
 import { ChevronLeftIcon, ChevronRightIcon, NodeKindIcon } from "@ui";
 import "./graph-node.component.css";
 
@@ -84,8 +86,8 @@ export const GraphNode: React.FC<NodeProps<Node>> = ({
   const { t: translate } = useTranslation();
   const theme = useTheme();
   const t = theme.palette.tokens;
-  // Flow edges arrive with the flow nodes' heights; the story's paths update a render earlier.
-  const paths = useFlowStore((s) => s.edges as Path[]);
+  const outgoing = useFlowStore(selectOutgoingPaths(id));
+  const anyPathSelected = useFlowStore(selectAnyPathSelected);
   const portals = useStore(selectPortals);
   const variables = useStore(selectVariables);
   const sounds = useStore(selectSounds);
@@ -93,7 +95,7 @@ export const GraphNode: React.FC<NodeProps<Node>> = ({
   const nodeLabels = useStore(useShallow(selectNodeLabels));
   const selectedNodeIds = useStore(selectSelectedNodeIds);
   const imagePosition = useStore(selectImagePosition);
-  const updateNodeInternals = useUpdateNodeInternals();
+  const remeasureNode = useRemeasureNode();
   const isDropTarget = useConnection(
     (c) => c.inProgress && !!c.isValid && c.toNode?.id === id,
   );
@@ -103,17 +105,12 @@ export const GraphNode: React.FC<NodeProps<Node>> = ({
 
   const [pickedImage, setPickedImage] = useState(0);
 
-  const outgoing = useMemo(
-    () => paths.filter((p) => p.source === id),
-    [paths, id],
-  );
   // A path selects its source for inspection, but Delete removes only the path.
   const selectedPathIds = useMemo(
     () => new Set(outgoing.filter((p) => p.selected).map((p) => p.id)),
     [outgoing],
   );
   const framed = selected && selectedPathIds.size === 0;
-  const anyPathSelected = useMemo(() => paths.some((p) => p.selected), [paths]);
 
   const imageUrls = useMemo(
     () =>
@@ -207,8 +204,8 @@ export const GraphNode: React.FC<NodeProps<Node>> = ({
 
   // GraphEditor supplies `measured`, so React Flow needs an explicit handle remeasure after ports move.
   useEffect(
-    () => updateNodeInternals(id),
-    [id, portKey, enterRows.length, height, framed, updateNodeInternals],
+    () => remeasureNode(id),
+    [id, portKey, enterRows.length, height, framed, remeasureNode],
   );
   const portRight = `${-(NODE_BORDER_WIDTH + 4)}px`;
   /** Frame border past the padding edge, where absolutely positioned children measure from. */

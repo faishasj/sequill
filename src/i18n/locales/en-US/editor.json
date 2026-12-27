@@ -26,6 +26,7 @@
   "saveFailed": "Couldn't save the story: {reason}",
   "autosaveFailed": "Couldn't save “{file}”: {reason}",
   "recoveryFailed": "Couldn't save a recovery copy: {reason}",
+  "recoveryFailedWeb": "Couldn't save a recovery copy: {reason}. Use Download in the menu to keep your changes.",
   "palette": {
     "label": "Commands",
     "commands": "Commands",

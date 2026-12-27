@@ -2,9 +2,10 @@
  * @jest-environment jsdom
  */
 import "fake-indexeddb/auto";
-import { IDBFactory } from "fake-indexeddb";
+import { IDBFactory, IDBObjectStore } from "fake-indexeddb";
 import JSZip from "jszip";
-import { closeIdb } from "../../web/idb";
+import * as idb from "../../web/idb";
+import * as storedText from "../../web/stored-text";
 import { downloadFile, pickFile, readAsDataUrl, readAsText } from "../../web/files";
 import { fireMenuAction } from "../../web/menu-events";
 import { isBrowserStoryKey } from "../../web/story-store";
@@ -65,7 +66,7 @@ const openTab = () => {
 let api: ReturnType<typeof createWebMenuAPI>;
 
 beforeEach(async () => {
-  await closeIdb();
+  await idb.closeIdb();
   globalThis.indexedDB = new IDBFactory();
   localStorage.clear();
   held.clear();
@@ -198,7 +199,7 @@ describe("user data", () => {
   it("reads and saves user data when the browser's stories can't be listed, dropping nothing", async () => {
     const { filePath: a } = (await api.saveStory("{}")) as { filePath: string };
     await api.saveUserData({ autosave: true, recentFiles: [recent(a, "2026-01-01")] } as unknown as UserData);
-    await closeIdb();
+    await idb.closeIdb();
     const open = jest.spyOn(globalThis.indexedDB, "open").mockImplementation(() => {
       throw new DOMException("blocked", "InvalidStateError");
     });
@@ -432,7 +433,7 @@ describe("stories", () => {
 
   it("says why a stored story couldn't be read", async () => {
     const { filePath: key } = (await api.saveStory('{"title":"A"}')) as { filePath: string };
-    await closeIdb();
+    await idb.closeIdb();
     const open = jest.spyOn(globalThis.indexedDB, "open").mockImplementation(() => {
       throw new DOMException("blocked", "InvalidStateError");
     });
@@ -494,6 +495,147 @@ describe("recovery", () => {
     expect(await openTab().readRecovery()).toBeNull();
     await next.clearRecovery();
     expect(await next.readRecovery()).toBeNull();
+  });
+
+  it("keeps a copy too large for one string, and offers it to the next tab", async () => {
+    const { structuredClone: clone, Blob: DomBlob } = globalThis;
+    const { MessageChannel, receiveMessageOnPort } = jest.requireActual("node:worker_threads");
+    globalThis.Blob = jest.requireActual("node:buffer").Blob;
+    globalThis.structuredClone = <T>(value: T): T => {
+      const { port1, port2 } = new MessageChannel();
+      port1.postMessage(value);
+      const { message } = receiveMessageOnPort(port2);
+      port1.close();
+      return message;
+    };
+    try {
+      const large = JSON.stringify({ story: "a".repeat(storedText.MAX_STORED_STRING) });
+      expect(await api.writeRecovery(large)).toBeNull();
+      const [key] = await idb.idbKeys("app");
+      expect((await idb.idbGet<{ json: unknown }>("app", key))?.json).toBeInstanceOf(Blob);
+      expect((await api.readRecovery()) === large).toBe(true);
+      held.clear(); // the tab closes
+      const next = openTab();
+      expect((await next.readRecovery()) === large).toBe(true);
+      expect((await next.readRecovery()) === large).toBe(true);
+    } finally {
+      globalThis.structuredClone = clone;
+      globalThis.Blob = DomBlob;
+    }
+  });
+
+  describe.each([
+    ["record", (): jest.SpyInstance => jest.spyOn(idb, "idbGet")],
+    ["text", (): jest.SpyInstance => jest.spyOn(storedText, "readStoredText")],
+  ])("when a copy's %s can't be read", (_, spyOnRead) => {
+    const failReads = async (count: number, act: () => Promise<void>) => {
+      const log = jest.spyOn(console, "error").mockImplementation(() => undefined);
+      const read = spyOnRead();
+      for (let i = 0; i < count; i++) read.mockRejectedValueOnce(new DOMException("gone", "NotReadableError"));
+      try {
+        await act();
+      } finally {
+        read.mockRestore();
+        log.mockRestore();
+      }
+    };
+
+    it("passes over it for one another tab left behind", async () => {
+      const copies = ['{"story":"first"}', '{"story":"mine"}', '{"story":"second"}'];
+      await openTab().writeRecovery(copies[0]);
+      await openTab().writeRecovery(copies[2]);
+      await openTab().writeRecovery(copies[1]);
+      held.clear(); // the tabs close
+      const reloaded = createWebMenuAPI();
+      await failReads(2, async () => {
+        expect([copies[0], copies[2]]).toContain(await reloaded.readRecovery());
+      });
+      const offered: (string | null)[] = [];
+      for (const tab of [reloaded, openTab(), openTab()]) offered.push(await tab.readRecovery());
+      expect(offered.sort()).toEqual(copies);
+    });
+
+    it("keeps the tab's own through a later write and clear, with no other to take", async () => {
+      await api.writeRecovery('{"story":"mine"}');
+      held.clear(); // the tab reloads
+      const reloaded = createWebMenuAPI();
+      await failReads(1, async () => expect(await reloaded.readRecovery()).toBeNull());
+      await reloaded.writeRecovery('{"story":"new"}');
+      expect(await reloaded.readRecovery()).toBe('{"story":"new"}');
+      await reloaded.clearRecovery();
+      expect(await openTab().readRecovery()).toBe('{"story":"mine"}');
+    });
+
+    it("keeps the tab's own through a later write and clear, with another taken over", async () => {
+      await openTab().writeRecovery('{"story":"left behind"}');
+      await openTab().writeRecovery('{"story":"mine"}');
+      held.clear(); // both tabs close, and the second reopens
+      const reloaded = createWebMenuAPI();
+      await failReads(1, async () => expect(await reloaded.readRecovery()).toBe('{"story":"left behind"}'));
+      await reloaded.writeRecovery('{"story":"edited"}');
+      expect(await reloaded.readRecovery()).toBe('{"story":"edited"}');
+      await reloaded.clearRecovery();
+      expect(await openTab().readRecovery()).toBe('{"story":"mine"}');
+      expect(await idb.idbKeys("app")).toHaveLength(1);
+    });
+
+    it("keeps the tab's own from a write made while it's still being read", async () => {
+      await api.writeRecovery('{"story":"mine"}');
+      held.clear(); // the tab reloads
+      const reloaded = createWebMenuAPI();
+      await failReads(1, async () => {
+        await Promise.all([reloaded.readRecovery(), reloaded.writeRecovery('{"story":"new"}')]);
+      });
+      expect(await openTab().readRecovery()).toBe('{"story":"mine"}');
+      expect(await reloaded.readRecovery()).toBe('{"story":"new"}');
+    });
+  });
+
+  it("starts a fresh session when it can't read its own copy or look for others", async () => {
+    await api.writeRecovery('{"story":"mine"}');
+    held.clear(); // the tab reloads
+    const log = jest.spyOn(console, "error").mockImplementation(() => undefined);
+    const lost = new DOMException("lost", "UnknownError");
+    const reads = [jest.spyOn(idb, "idbGet"), jest.spyOn(idb, "idbKeys")].map((spy: jest.SpyInstance) =>
+      spy.mockRejectedValueOnce(lost),
+    );
+    const reloaded = createWebMenuAPI();
+    expect(await reloaded.readRecovery()).toBeNull();
+    [...reads, log].forEach((spy) => spy.mockRestore());
+    await reloaded.writeRecovery('{"story":"new"}');
+    await reloaded.clearRecovery();
+    expect(await openTab().readRecovery()).toBe('{"story":"mine"}');
+  });
+
+  it("offers a closed tab's copy to one tab until it's discarded, even with no room to write", async () => {
+    await api.writeRecovery('{"story":"left behind"}');
+    held.clear(); // the tab closes
+    const put = jest.spyOn(IDBObjectStore.prototype, "put").mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    });
+    try {
+      const next = openTab();
+      expect(await next.readRecovery()).toBe('{"story":"left behind"}');
+      expect(await openTab().readRecovery()).toBeNull();
+      await next.clearRecovery();
+      expect(await next.readRecovery()).toBeNull();
+      expect(await openTab().readRecovery()).toBeNull();
+    } finally {
+      put.mockRestore();
+    }
+  });
+
+  it("keeps a copy it took over after a reload", async () => {
+    await api.writeRecovery('{"story":"left behind"}');
+    held.clear(); // the tab closes
+    await openTab().readRecovery();
+    held.clear(); // the next tab reloads
+    const reloaded = createWebMenuAPI();
+    expect(await reloaded.readRecovery()).toBe('{"story":"left behind"}');
+    await reloaded.writeRecovery('{"story":"edited"}');
+    held.clear(); // it reloads again
+    expect(await createWebMenuAPI().readRecovery()).toBe('{"story":"edited"}');
+    expect(await idb.idbKeys("app")).toHaveLength(1);
   });
 
   it("leaves a copy whose tab reopened, and takes the next one left behind", async () => {

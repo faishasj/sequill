@@ -16,6 +16,7 @@ import { exampleStories } from "../../../../examples";
 import { addStoryToRecent, keepOpenedStory } from "@features/story-editor/hooks/keep-opened-story";
 import { getRecentTitle, Opening, pickStory, readStory } from "@features/story-editor/hooks/opening-story";
 import { claimOpenRequest, newOpenRequest, OpenRequest } from "@features/story-editor/hooks/open-request";
+import { handOverStory, onStoryHandedOver } from "@features/story-editor/hooks/picked-story";
 import {
   autosaveSettled,
   forgetUnkeptStory,
@@ -125,6 +126,10 @@ export const MainMenu = () => {
       request = claimOpenRequest();
     });
     if (!picked) return;
+    if (!showing.current) {
+      handOverStory({ ...picked, request });
+      return;
+    }
     // A recovery prompt can appear while the picker is open; defer opening until ready.
     if (readyRef.current && request.isLatest()) openResult(picked.read, picked.opening, request);
     else picked.opening.hide();
@@ -189,14 +194,16 @@ export const MainMenu = () => {
     const unsubOpen = window.menuAPI.onOpen(handleOpen);
     const unsubOpenFile = window.menuAPI.onOpenFile(handleOpenFile);
     const unsubOpenExample = window.menuAPI.onOpenExample(handleOpenExample);
+    const unsubHandedOver = onStoryHandedOver(({ read, opening, request }) => openResult(read, opening, request));
     handleOpenFile();
     return () => {
       unsubNew();
       unsubOpen();
       unsubOpenFile();
       unsubOpenExample();
+      unsubHandedOver();
     };
-  }, [ready, handleNew, handleOpen, handleOpenFile, handleOpenExample]);
+  }, [ready, handleNew, handleOpen, handleOpenFile, handleOpenExample, openResult]);
 
   return (
     <>

@@ -11,6 +11,7 @@ import { exampleStories } from "../../../examples";
 import { storyFileWrites, useAutosave } from "./use-autosave";
 import { addStoryToRecent, keepOpenedStory } from "./keep-opened-story";
 import { claimOpenRequest, newOpenRequest, OpenRequest } from "./open-request";
+import { onStoryHandedOver } from "./picked-story";
 import { getRecentTitle, Opening, pickStory, readStory } from "./opening-story";
 
 /**
@@ -264,6 +265,11 @@ export const useStoryFileHandlers = () => {
       unsubDownload?.();
     };
   }, [handleNew, handleOpen, handleOpenFile, handleSave, handleSaveAs, handleOpenExample, handleDownload]);
+
+  useEffect(
+    () => onStoryHandedOver(({ read, opening, request }) => openResult(read, opening, request.isLatest)),
+    [openResult],
+  );
 
   useEffect(() => {
     const refuseUnload = (e: BeforeUnloadEvent) => {

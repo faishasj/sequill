@@ -3,9 +3,10 @@
  */
 import React from "react";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router";
+import { MemoryRouter, Navigate, Route, Routes } from "react-router";
 import { useStore } from "@store";
 import { MainMenu } from "../../../features/main-menu/components/main-menu/main-menu.component";
+import { useStoryFileHandlers } from "../../../features/story-editor/hooks/use-story-file-handlers";
 import { exampleStories } from "../../../examples";
 import type { StoryFileRead } from "../../../story-files";
 import { node, story as newStory } from "../../fixtures/storyBuilder";
@@ -23,6 +24,10 @@ const api = {
   openStory: jest.fn(),
   openStoryByPath: jest.fn((filePath: string) => new Promise((resolve) => reads.set(filePath, resolve))),
 };
+let editorFails = false;
+const Editor = () => <>{useStoryFileHandlers().dialogs}</>;
+const Edit = () => (editorFails ? <Navigate to="/" replace /> : <Editor />);
+
 let openPicker: (() => void) | undefined;
 let openFile: (() => void) | undefined;
 let openExample: ((themeId: string) => void) | undefined;
@@ -33,6 +38,12 @@ beforeAll(() =>
     getCrashNotice: jest.fn().mockResolvedValue(null),
     readRecovery: jest.fn().mockResolvedValue(null),
     onNew: jest.fn(() => jest.fn()),
+    onSave: jest.fn(() => jest.fn()),
+    onSaveAs: jest.fn(() => jest.fn()),
+    isSameFile: async (a: string, b: string) => a === b,
+    autosaveStory: jest.fn().mockResolvedValue(null),
+    writeRecovery: jest.fn().mockResolvedValue(null),
+    clearRecovery: jest.fn().mockResolvedValue(null),
     onOpen: (callback: () => void) => {
       openPicker = callback;
       return () => { openPicker = undefined; };
@@ -50,6 +61,7 @@ beforeAll(() =>
 
 beforeEach(async () => {
   reads.clear();
+  editorFails = false;
   api.takeFileToOpen.mockReset().mockResolvedValue(null);
   api.giveBackFileToOpen.mockReset();
   useStore.setState(useStore.getInitialState(), true);
@@ -61,7 +73,7 @@ beforeEach(async () => {
     <MemoryRouter>
       <Routes>
         <Route path="/" element={<MainMenu />} />
-        <Route path="/edit/:storyId" element={<div>Editor</div>} />
+        <Route path="/edit/:storyId" element={<Edit />} />
       </Routes>
     </MemoryRouter>,
   );
@@ -180,6 +192,64 @@ describe("picking a file while another story is chosen", () => {
     await clickRow(GALE);
     api.openStory.mockResolvedValueOnce(null);
     await act(async () => openPicker());
+    await finishReading(GALE);
+    expect(openPath()).toBe(GALE);
+  });
+});
+
+describe("picking a file once another story has opened behind the dialog", () => {
+  const openBehindDialog = async () => {
+    let pick: (filePath: string) => void;
+    api.openStory.mockImplementationOnce(
+      (onPicked: (name: string, size: number) => void) =>
+        new Promise((resolve) => {
+          pick = (filePath) => {
+            onPicked(filePath, 0);
+            reads.set(filePath, resolve);
+          };
+        }),
+    );
+    await clickRow(STORM);
+    await act(async () => void openPicker());
+    await finishReading(STORM);
+    return (filePath: string) => act(async () => pick(filePath));
+  };
+
+  it("opens the picked file", async () => {
+    const pick = await openBehindDialog();
+    expect(openPath()).toBe(STORM);
+    await pick(GALE);
+    await finishReading(GALE);
+    expect(openPath()).toBe(GALE);
+  });
+
+  it("asks before discarding changes made meanwhile", async () => {
+    const pick = await openBehindDialog();
+    act(() => {
+      useStore.getState().setFilePath(null);
+      useStore.getState().updateStory({ title: "Breeze" }, "rename");
+    });
+    await pick(GALE);
+    await finishReading(GALE);
+    expect(useStore.getState().story.title).toBe("Breeze");
+    fireEvent.click(await screen.findByRole("button", { name: "Discard changes" }));
+    await waitFor(() => expect(openPath()).toBe(GALE));
+  });
+
+  it("gives way to a story chosen later in the editor", async () => {
+    const pick = await openBehindDialog();
+    await pick(GALE);
+    await act(async () => openExample("bitquest"));
+    await finishReading(GALE);
+    expect(useStore.getState().story.theme).toBe("bitquest");
+  });
+
+  it("opens the picked file when the first story couldn't be shown", async () => {
+    editorFails = true;
+    const pick = await openBehindDialog();
+    await waitFor(() => expect(openPicker).toBeDefined());
+    editorFails = false;
+    await pick(GALE);
     await finishReading(GALE);
     expect(openPath()).toBe(GALE);
   });

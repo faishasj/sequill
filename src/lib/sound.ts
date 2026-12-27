@@ -46,7 +46,7 @@ export const createSoundPlayer = (
 
   const win = doc.defaultView;
   let data: Record<string, string> = {};
-  const decoded: Record<string, Promise<AudioBuffer>> = {};
+  const decoded: Record<string, { url: string; buffer: Promise<AudioBuffer>; isReady: boolean }> = {};
   let context: AudioContext | null = null;
   let master: GainNode;
   let muted = false;
@@ -99,7 +99,7 @@ export const createSoundPlayer = (
     return true;
   };
 
-  const base64Of = (id: string) => data[id].slice(data[id].indexOf(",") + 1);
+  const base64Of = (url: string) => url.slice(url.indexOf(",") + 1);
 
   const decodeBase64 = (base64: string) =>
     new Promise<AudioBuffer>((resolve) => {
@@ -109,26 +109,31 @@ export const createSoundPlayer = (
       resolve(context.decodeAudioData(bytes.buffer));
     });
 
-  const decodeOpening = (id: string): Promise<AudioBuffer | null> => {
-    const base64 = base64Of(id);
-    if (base64.length <= OPENING_CHARS) return Promise.resolve(null);
+  const findDecoded = (id: string, url: string) => (decoded[id] && decoded[id].url === url ? decoded[id] : undefined);
+
+  const decodeOpening = (id: string, url: string): Promise<AudioBuffer | null> => {
+    const base64 = base64Of(url);
+    const whole = findDecoded(id, url);
+    if (base64.length <= OPENING_CHARS || (whole && whole.isReady)) return Promise.resolve(null);
     return decodeBase64(base64.slice(0, OPENING_CHARS)).then(
       (buffer) => (buffer.duration < MIN_OPENING_SECONDS ? null : buffer),
       (): null => null,
     );
   };
 
-  const decode = (id: string): Promise<AudioBuffer> => {
-    if (decoded[id]) return decoded[id];
-    const decoding = decodeBase64(base64Of(id));
-    decoded[id] = decoding;
+  const decode = (id: string, url: string): Promise<AudioBuffer> => {
+    const known = findDecoded(id, url);
+    if (known) return known.buffer;
+    const decoding = { url, buffer: decodeBase64(base64Of(url)), isReady: false };
+    if (data[id] === url) decoded[id] = decoding;
     const forget = () => {
       if (decoded[id] === decoding) delete decoded[id];
     };
-    decoding.then((buffer) => {
+    decoding.buffer.then((buffer) => {
+      decoding.isReady = true;
       if (buffer.duration > KEEP_SECONDS) forget();
     }, forget);
-    return decoding;
+    return decoding.buffer;
   };
 
   const newVoice = (id: string, volume: number): Voice => {
@@ -197,19 +202,17 @@ export const createSoundPlayer = (
       if (!voice.ended) onError(`Can't play the sound “${sound.name}”`);
       return null;
     };
-    return decodeOpening(voice.id).then((opening): Cue | null | Promise<Cue | null> => {
+    const url = data[voice.id];
+    const prepared = decodeOpening(voice.id, url).then((opening): Cue | null | Promise<Cue> => {
       if (voice.ended) return null;
       if (!opening) {
-        return decode(voice.id).then(
-          (buffer) => ({
-            hasOpening: false,
-            start: (at: number) => {
-              if (voice.ended) return;
-              startWhole(voice, buffer, loop, at, 0);
-            },
-          }),
-          fail,
-        );
+        return decode(voice.id, url).then((buffer) => ({
+          hasOpening: false,
+          start: (at: number) => {
+            if (voice.ended) return;
+            startWhole(voice, buffer, loop, at, 0);
+          },
+        }));
       }
       return {
         hasOpening: true,
@@ -218,7 +221,7 @@ export const createSoundPlayer = (
           const source = startOpening(voice, opening, at);
           // Reading a long file blocks the page.
           Promise.resolve()
-            .then(() => decode(voice.id))
+            .then(() => decode(voice.id, url))
             .then((buffer) => {
               if (voice.ended) return;
               joinWhole(voice, source, at, buffer, loop);
@@ -227,6 +230,7 @@ export const createSoundPlayer = (
         },
       };
     });
+    return prepared.catch(fail);
   };
 
   const startTogether = (cue: Promise<Cue | null>) => {
@@ -237,7 +241,8 @@ export const createSoundPlayer = (
       requested = [];
       Promise.all(together).then((all) => {
         const cues = all.filter((c) => c);
-        const at = context.currentTime + (cues.some((c) => c.hasOpening) ? LEAD : 0);
+        const isExact = context.state !== "running" || cues.some((c) => c.hasOpening);
+        const at = context.currentTime + (isExact ? LEAD : 0);
         cues.forEach((c) => c.start(at));
       });
     });

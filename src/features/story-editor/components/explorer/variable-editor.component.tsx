@@ -11,7 +11,7 @@ import {
   VariableTypes,
 } from "@models";
 import { messageRecord } from "@i18n";
-import { Keycap, OutlinedSelect, SelectCaret, VariableIcon } from "@ui";
+import { Keycap, OutlinedSelect, SelectCaret, TextValueField, VariableIcon } from "@ui";
 import { isBoundable, toVariableDraft, VariableDraft, VariableDraftError } from "@utils";
 
 const VALUE_PLACEHOLDER: Record<VariableType, string> = messageRecord({
@@ -70,7 +70,7 @@ export const VariableEditor: React.FC<{
       if (e.key === "Escape") {
         e.stopPropagation();
         onCancel();
-      } else if (e.key === "Enter" && (e.target as HTMLElement).tagName === "INPUT") {
+      } else if (e.key === "Enter" && !e.defaultPrevented && (e.target as HTMLElement).tagName === "INPUT") {
         e.preventDefault();
         onSave();
       }
@@ -177,6 +177,15 @@ export const VariableEditor: React.FC<{
             sx={{ flex: 1, minWidth: 0 }}
           />
         </Box>
+      ) : draft.type === VARIABLE_TYPE.TEXT ? (
+        <TextValueField
+          value={draft.value}
+          placeholder={VALUE_PLACEHOLDER[VARIABLE_TYPE.TEXT]}
+          label={t("explorer.editor.initialValue")}
+          onChange={(value) => onChange({ ...draft, value })}
+          sx={{ "& .MuiInputBase-input": { fontSize: "12px" } }}
+          {...fieldLabel(t("explorer.editor.initial"))}
+        />
       ) : (
         <TextField
           size="small"

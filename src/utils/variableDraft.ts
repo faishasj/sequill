@@ -1,5 +1,6 @@
 import { t } from "@i18n";
 import { MapValue, MapValueType, PROSE_MAGIC_VARIABLES, Value, Variable, VARIABLE_TYPE, VariableType } from "@models";
+import { toOneLine } from "./getPathLabel";
 
 /**
  * A variable being edited in the Explorer; `value` is the initial value as typed. A map's is
@@ -48,7 +49,7 @@ export const formatBounds = (min?: number, max?: number): string => {
 
 const formatValue = (value: Value, type?: VARIABLE_TYPE): string => {
   if (Array.isArray(value)) return `[${value.join(", ")}]`;
-  if (type === VARIABLE_TYPE.TEXT) return `"${value}"`;
+  if (type === VARIABLE_TYPE.TEXT) return `"${toOneLine(String(value))}"`;
   return String(value);
 };
 

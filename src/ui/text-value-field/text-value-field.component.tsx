@@ -26,8 +26,9 @@ export interface TextValueFieldProps {
   disabled?: boolean;
   id?: string;
   describedBy?: string;
-  /** The multiline box's accessible name; `Text value` by default. */
-  boxLabel?: string;
+  /** Accessible name of the field and its multiline box; the box is `Text value` by default. */
+  label?: string;
+  startAdornment?: React.ReactNode;
   sx?: SxProps<Theme>;
   onChange: (value: string) => void;
 }
@@ -43,7 +44,8 @@ export const TextValueField: React.FC<TextValueFieldProps> = ({
   disabled,
   id,
   describedBy,
-  boxLabel,
+  label,
+  startAdornment,
   sx,
   onChange,
 }) => {
@@ -138,11 +140,17 @@ export const TextValueField: React.FC<TextValueFieldProps> = ({
         ]}
         InputProps={{
           readOnly: true,
+          startAdornment,
           endAdornment: variable ? <VariableIcon size="small" type={variable.type} /> : undefined,
         }}
         inputRef={inputRef}
         onFocus={showStart}
-        inputProps={{ "aria-haspopup": "dialog", "aria-expanded": !!anchor, "aria-describedby": describedBy }}
+        inputProps={{
+          "aria-label": label,
+          "aria-haspopup": "dialog",
+          "aria-expanded": !!anchor,
+          "aria-describedby": describedBy,
+        }}
       />
       <Popover
         open={!!anchor}
@@ -167,7 +175,7 @@ export const TextValueField: React.FC<TextValueFieldProps> = ({
               const end = e.target.value.length;
               e.target.setSelectionRange(end, end);
             }}
-            inputProps={{ "aria-label": boxLabel ?? t("ui.textValue.label") }}
+            inputProps={{ "aria-label": label ?? t("ui.textValue.label") }}
             sx={{
               // Adjust MUI's multiline padding to balance vertical and horizontal spacing.
               "& .MuiInputBase-root": { padding: "10px 14px" },

@@ -45,7 +45,7 @@ import {
   ValueSelect,
   VariableSelect,
 } from "@ui";
-import { ActionContext, getActionRightHandType, getActionVariables, getContentLinks, getNewSoundName, getNodeChoices, isPathless } from "@utils";
+import { ActionContext, getActionRightHandType, getActionVariables, getContentLinks, getNewSoundName, getNodeChoices, isPathless, isSameVariableType } from "@utils";
 import { useCopiedIds, useInspectorClipboard } from "../../../hooks/use-inspector-clipboard";
 import { useSoundPicker } from "../../../hooks/use-sound-picker";
 import {
@@ -55,6 +55,7 @@ import {
   InspectorCard,
   KeyField,
   keyFor,
+  withoutSelfReference,
   blankCondition,
   fieldRowSx,
   iconButtonSx,
@@ -398,15 +399,17 @@ const ActionCard: React.FC<{
                 <VariableSelect
                   variables={variables}
                   value={a.variable}
-                  onChange={(id) =>
+                  onChange={(id) => {
+                    const isSameType = isSameVariableType(variable, variables.find((v) => v.id === id));
                     updateAction(i, {
                       variable: id,
                       key: keyFor(id, variables),
-                      action: "" as ACTION,
-                      value: "",
+                      action: isSameType ? a.action : ("" as ACTION),
+                      value: isSameType ? withoutSelfReference(id, a.value) : "",
+                      to: isSameType ? withoutSelfReference(id, a.to) : undefined,
                       sound: undefined,
-                    })
-                  }
+                    });
+                  }}
                   onPickSoundAction={(action) =>
                     updateAction(i, { key: undefined, to: undefined, sound: undefined, ...newSoundAction(action, a.sound) })
                   }

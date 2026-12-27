@@ -73,3 +73,4 @@ export * from "./renameTag";
 export * from "./storyPreview";
 export * from "./storyLanguage";
 export * from "./keepUnchanged";
+export * from "./isSameVariableType";

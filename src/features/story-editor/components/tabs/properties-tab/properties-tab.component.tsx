@@ -22,6 +22,7 @@ import {
   doSetPortalExit,
   doUpdateNode,
   doUpdatePortal,
+  doDropMerged,
 } from "@features/story-editor/store";
 import { NodeData, Portal } from "@models";
 import { useStore } from "@store";
@@ -143,19 +144,21 @@ export const PropertiesTab = () => {
 const PortalNameField: React.FC<{ portal: Portal }> = ({ portal }) => {
   const { t } = useTranslation();
   const updatePortal = useStore(doUpdatePortal);
+  const dropMerged = useStore(doDropMerged);
   const [lastEdit, setLastEdit] = useState<{ draft: string; original: string; mergeKey: symbol } | null>(null);
 
   // Undo or redo can change the name mid-edit, which leaves the draft stale.
   const edit = lastEdit && (lastEdit.draft.trim() || lastEdit.original) === portal.name ? lastEdit : null;
 
-  const rename = (name: string, mergeKey: symbol) => {
+  const rename = (name: string, original: string, mergeKey: symbol) => {
     if (name !== portal.name) updatePortal(portal.id, { name }, t("undo.renamePortal"), mergeKey);
+    if (name === original) dropMerged(mergeKey);
   };
 
   const handleChange = (draft: string) => {
     const { original, mergeKey } = edit ?? { original: portal.name, mergeKey: Symbol() };
     setLastEdit({ draft, original, mergeKey });
-    rename(draft.trim() || original, mergeKey);
+    rename(draft.trim() || original, original, mergeKey);
   };
 
   return (
@@ -169,7 +172,7 @@ const PortalNameField: React.FC<{ portal: Portal }> = ({ portal }) => {
         onBlur={() => setLastEdit(null)}
         onKeyDown={(e) => {
           if (e.nativeEvent.isComposing || (e.key !== "Enter" && e.key !== "Escape")) return;
-          if (e.key === "Escape" && edit) rename(edit.original, edit.mergeKey);
+          if (e.key === "Escape" && edit) rename(edit.original, edit.original, edit.mergeKey);
           setLastEdit(null);
         }}
         sx={inputSx}

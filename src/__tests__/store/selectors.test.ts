@@ -93,6 +93,7 @@ const makeState = (
   executeCommand: jest.fn(),
   beginBatch: jest.fn(),
   commitBatch: jest.fn(),
+  dropMerged: jest.fn(),
   undo: jest.fn(),
   redo: jest.fn(),
   clearHistory: jest.fn(),

@@ -77,6 +77,7 @@ const openPortalRef = (portalId = "inn") => {
   renderWithTheme(<Inspector width={320} />);
 };
 
+const undoNames = () => useStore.getState()._undoStack.map((command) => command.name);
 const portalNames = () => useStore.getState().story.portals?.map((p) => p.name);
 
 describe("a placed portal's properties", () => {
@@ -130,12 +131,32 @@ describe("a placed portal's properties", () => {
     expect(portalNames()).toEqual(["The Inn", "The Mill"]);
     await userEvent.tab();
     expect(nameField()).toHaveValue("The Inn");
+    expect(undoNames()).toEqual([]);
   });
 
   it("restores the name on Escape", async () => {
     openPortalRef();
     await userEvent.type(nameField(), " Yard{Escape}");
     expect(nameField()).toHaveValue("The Inn");
+    expect(portalNames()).toEqual(["The Inn", "The Mill"]);
+    expect(undoNames()).toEqual([]);
+  });
+
+  it("keeps only earlier undo steps when a letter is typed then deleted", async () => {
+    openPortalRef();
+    act(() => useStore.getState().updateStory({ title: "Storm" }, "rename story"));
+    await userEvent.type(nameField(), "s{Backspace}");
+    expect(undoNames()).toEqual(["rename story"]);
+    expect(window.menuAPI.updateUndoLabel).toHaveBeenLastCalledWith("rename story");
+  });
+
+  it("renames in one undo step after the field has been blank", async () => {
+    openPortalRef();
+    await userEvent.type(nameField(), "s");
+    await userEvent.clear(nameField());
+    await userEvent.type(nameField(), "The Tavern");
+    expect(undoNames()).toEqual(["rename portal"]);
+    undo();
     expect(portalNames()).toEqual(["The Inn", "The Mill"]);
   });
 

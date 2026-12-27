@@ -48,6 +48,17 @@ describe("executeCommand", () => {
     expect(store.getState()._undoStack).toHaveLength(3);
   });
 
+  it("drops the last undo step only when it has the key", () => {
+    const store = makeStore();
+    store.getState().executeCommand(makeCommand("move"));
+    store.getState().executeCommand({ ...makeCommand("edit"), mergeKey: "k" });
+    store.getState().dropMerged("other");
+    expect(store.getState()._undoStack.map((c) => c.name)).toEqual(["move", "edit"]);
+    store.getState().dropMerged("k");
+    store.getState().dropMerged("k");
+    expect(store.getState()._undoStack.map((c) => c.name)).toEqual(["move"]);
+  });
+
   it("calls execute() on the command", () => {
     const store = makeStore();
     const cmd = makeCommand();

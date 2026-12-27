@@ -35,4 +35,6 @@ export type {
   SidebarView,
 } from "./slices/layout-slice";
 
+export { isRunVisible } from "./slices/layout-slice";
+
 export * from "./selectors";

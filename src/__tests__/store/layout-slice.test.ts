@@ -72,6 +72,28 @@ describe("requestRun", () => {
     });
   });
 
+  it("pops the run out when the Run tab is already open", () => {
+    const store = makeStore({ panelOpen: true, panelTab: "run" });
+    store.getState().requestRun();
+
+    expect(store.getState().layout).toMatchObject({
+      runPoppedOut: true,
+      panelOpen: false,
+      runRequest: 1,
+    });
+  });
+
+  it("switches an open panel from Problems to the Run tab without popping out", () => {
+    const store = makeStore({ panelOpen: true, panelTab: "problems" });
+    store.getState().requestRun();
+
+    expect(store.getState().layout).toMatchObject({
+      runPoppedOut: false,
+      panelOpen: true,
+      panelTab: "run",
+    });
+  });
+
   it("increments on every request so repeated runs restart", () => {
     const store = makeStore();
     store.getState().requestRun();

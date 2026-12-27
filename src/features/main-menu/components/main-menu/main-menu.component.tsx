@@ -15,7 +15,7 @@ import type { StoryFileRead } from "../../../../story-files";
 import { exampleStories } from "../../../../examples";
 import { addStoryToRecent, keepOpenedStory } from "@features/story-editor/hooks/keep-opened-story";
 import { getRecentTitle, Opening, pickStory, readStory } from "@features/story-editor/hooks/opening-story";
-import { newOpenRequest } from "../../hooks/open-request";
+import { newOpenRequest, OpenRequest } from "../../hooks/open-request";
 import {
   autosaveSettled,
   forgetUnkeptStory,
@@ -92,7 +92,7 @@ export const MainMenu = () => {
   );
 
   const openResult = useCallback(
-    (read: StoryFileRead, opening: Opening) => {
+    (read: StoryFileRead, opening: Opening, request: OpenRequest) => {
       const opened = openStoryFile(read, getRecentTitle(read.filePath));
       if ("error" in opened) {
         opening.hide();
@@ -103,7 +103,7 @@ export const MainMenu = () => {
       const { loadCount } = useStore.getState();
       keepOpenedStory(read.filePath, story.title, (filePath) => {
         // A completed import remains in Recent but must not replace a story opened meanwhile.
-        if (!showing.current || useStore.getState().loadCount !== loadCount) {
+        if (!showing.current || !request.isLatest() || useStore.getState().loadCount !== loadCount) {
           opening.hide();
           return;
         }
@@ -121,10 +121,14 @@ export const MainMenu = () => {
 
   const handleOpen = useCallback(async () => {
     if (!readyRef.current) return;
-    const picked = await pickStory();
+    let request: OpenRequest | null = null;
+    const picked = await pickStory(() => {
+      request = newOpenRequest();
+      request.claim();
+    });
     if (!picked) return;
     // A recovery prompt can appear while the picker is open; defer opening until ready.
-    if (readyRef.current) openResult(picked.read, picked.opening);
+    if (readyRef.current && request.isLatest()) openResult(picked.read, picked.opening, request);
     else picked.opening.hide();
   }, [openResult]);
 
@@ -143,7 +147,7 @@ export const MainMenu = () => {
       opening.hide();
       return;
     }
-    openResult(read, opening);
+    openResult(read, opening, request);
   }, [openResult]);
 
   useEffect(() => {

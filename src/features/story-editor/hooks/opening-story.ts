@@ -62,18 +62,24 @@ export const readStory = async (
   }
 };
 
-export const pickStory = async (): Promise<{ read: StoryFileRead; opening: Opening } | null> => {
+export const pickStory = async (
+  onPicked?: () => void,
+): Promise<{ read: StoryFileRead; opening: Opening } | null> => {
   let picked: ReturnType<typeof startOpening> | null = null;
+  const startPicked = (filePath: string) => {
+    onPicked?.();
+    return startOpening(storyFileName(filePath));
+  };
   try {
     const read = await window.menuAPI.openStory((name, size) => {
-      picked = startOpening(storyFileName(name));
+      picked = startPicked(name);
       picked.setSize(size);
     });
     if (!read) {
       picked?.hide();
       return null;
     }
-    const opening = picked ?? startOpening(storyFileName(read.filePath));
+    const opening = picked ?? startPicked(read.filePath);
     await finishReading(opening, read);
     return { read, opening };
   } catch (error) {

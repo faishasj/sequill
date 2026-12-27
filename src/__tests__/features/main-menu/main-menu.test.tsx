@@ -20,8 +20,10 @@ const reads = new Map<string, (read: StoryFileRead) => void>();
 const api = {
   takeFileToOpen: jest.fn(),
   giveBackFileToOpen: jest.fn(),
+  openStory: jest.fn(),
   openStoryByPath: jest.fn((filePath: string) => new Promise((resolve) => reads.set(filePath, resolve))),
 };
+let openPicker: (() => void) | undefined;
 let openFile: (() => void) | undefined;
 let openExample: ((themeId: string) => void) | undefined;
 
@@ -31,7 +33,10 @@ beforeAll(() =>
     getCrashNotice: jest.fn().mockResolvedValue(null),
     readRecovery: jest.fn().mockResolvedValue(null),
     onNew: jest.fn(() => jest.fn()),
-    onOpen: jest.fn(() => jest.fn()),
+    onOpen: (callback: () => void) => {
+      openPicker = callback;
+      return () => { openPicker = undefined; };
+    },
     onOpenFile: (callback: () => void) => {
       openFile = callback;
       return () => { openFile = undefined; };
@@ -77,6 +82,14 @@ const finishReading = (filePath: string) =>
       storyJson: JSON.stringify(newStory([node("start", "Start")], [], { title: TITLES[filePath] })),
     }),
   );
+const pickInDialog = (filePath: string) =>
+  act(async () => {
+    api.openStory.mockImplementationOnce((onPicked: (name: string, size: number) => void) => {
+      onPicked(filePath, 0);
+      return new Promise((resolve) => reads.set(filePath, resolve));
+    });
+    openPicker();
+  });
 const openPath = () => useStore.getState().filePath;
 
 describe("choosing two recent stories in quick succession", () => {
@@ -120,6 +133,53 @@ describe("choosing two recent stories in quick succession", () => {
     await clickRow(GALE);
     await act(async () => handOver({ filePath: STORM, request: 1 }));
     expect(reads.has(STORM)).toBe(false);
+    await finishReading(GALE);
+    expect(openPath()).toBe(GALE);
+  });
+});
+
+describe("picking a file while another story is chosen", () => {
+  it.each([
+    ["from the system or the menu", chooseInMenu],
+    ["from the list", clickRow],
+  ])("opens the one chosen %s after the pick, whichever is read first", async (_name, choose) => {
+    await pickInDialog(STORM);
+    await choose(GALE);
+    await finishReading(STORM);
+    expect(openPath()).toBeNull();
+    await finishReading(GALE);
+    expect(openPath()).toBe(GALE);
+  });
+
+  it.each([
+    ["from the system or the menu", chooseInMenu],
+    ["from the list", clickRow],
+  ])("opens the picked file over one chosen earlier %s", async (_name, choose) => {
+    await choose(STORM);
+    await pickInDialog(GALE);
+    await finishReading(STORM);
+    expect(openPath()).toBeNull();
+    await finishReading(GALE);
+    expect(openPath()).toBe(GALE);
+  });
+
+  it("opens the later choice while a picked file is being kept in the browser", async () => {
+    let keep: (error: string | null) => void;
+    window.menuAPI.keepOpenedStory = jest.fn(() => new Promise<string | null>((resolve) => (keep = resolve)));
+    await pickInDialog("browser:imported");
+    await finishReading("browser:imported");
+    await chooseInMenu(GALE);
+    await act(async () => keep(null));
+    delete window.menuAPI.keepOpenedStory;
+    expect(openPath()).toBeNull();
+    await finishReading(GALE);
+    expect(openPath()).toBe(GALE);
+  });
+
+  it("doesn't let a cancelled dialog cancel a story being read", async () => {
+    await clickRow(GALE);
+    api.openStory.mockResolvedValueOnce(null);
+    await act(async () => openPicker());
     await finishReading(GALE);
     expect(openPath()).toBe(GALE);
   });

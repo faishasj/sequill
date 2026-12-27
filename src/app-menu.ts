@@ -4,6 +4,8 @@ import type { MessageKey } from "./i18n";
 /** Actions map to `window.menuAPI` listeners unless noted. */
 export type AppMenuAction =
   | "about"
+  /** Desktop only, on installs that can update themselves. */
+  | "checkForUpdates"
   | "settings"
   | "new"
   | "open"
@@ -67,14 +69,16 @@ const action = (
  * Web has no New shortcut (browser-reserved), Cut/Copy/Paste menu items or Exit; Download saves a
  * browser-stored story as a file.
  */
-export const getAppMenu = (platform: AppMenuPlatform, { devTools = false } = {}): AppMenuGroup[] => {
+export const getAppMenu = (platform: AppMenuPlatform, { devTools = false, updates = false } = {}): AppMenuGroup[] => {
   const mac = platform === "mac";
   const web = platform === "web";
+  const checkForUpdates = updates ? [action("checkForUpdates", "menu.checkForUpdates")] : [];
   const app: AppMenuGroup = {
     label: null,
     items: [
-      ...(mac ? [action("about", "menu.about"), separator] : []),
+      ...(mac ? [action("about", "menu.about"), ...checkForUpdates, separator] : []),
       action("settings", "menu.settings", "Mod+,"),
+      ...(mac ? [] : checkForUpdates),
       ...(mac
         ? ([
             separator,

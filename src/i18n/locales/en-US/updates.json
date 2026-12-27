@@ -2,5 +2,11 @@
   "ready": "A new version of Sequill is ready",
   "readyDetail": "Restart Sequill to finish updating.",
   "restart": "Restart now",
-  "later": "Later"
+  "later": "Later",
+  "upToDate": "Sequill is up to date",
+  "upToDateDetail": "Version {version} is the latest version.",
+  "downloading": "Downloading a new version of Sequill",
+  "downloadingDetail": "Sequill will ask to restart when it's ready.",
+  "failed": "Couldn't update Sequill",
+  "failedDetail": "Check your internet connection and try again."
 }

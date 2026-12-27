@@ -65,6 +65,7 @@ Use a fresh test account or virtual machine so you can check the first launch. I
 - [ ] Text size changes the editor's size, and survives a restart
 - [ ] Language: English (UK) changes "Color mode" to "Colour mode" and the menus too
 - [ ] Updates: the row shows On by default on macOS and Windows, and isn't there on Linux
+- [ ] Sequill › Check for updates… says Sequill is up to date on macOS and Windows, and isn't there on Linux
 
 ## Quit and uninstall
 
@@ -81,4 +82,4 @@ These aren't part of the check before publishing, since only a published release
 
 - [ ] Before publishing, turn Updates off in Settings on one of the older installs, and leave it on in the other
 - [ ] Once this release is published, the install with Updates on downloads it within a few hours (or at its next launch) and asks to restart; Restart now opens the new version, as About shows
-- [ ] The install with Updates off still runs the older version after a launch and a few hours open
+- [ ] The install with Updates off still runs the older version after a launch and a few hours open; there, Sequill › Check for updates… says it's downloading, then asks to restart

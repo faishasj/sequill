@@ -41,6 +41,16 @@ describe("getAppMenu", () => {
     expect(actionsOf("web")).not.toContain("crashReports");
   });
 
+  it("lists Check for updates in the app menu only where Sequill can update itself", () => {
+    const appActions = (platform: "mac" | "desktop") =>
+      getAppMenuActions([getAppMenu(platform, { updates: true })[0]]).map((item) => item.action);
+    expect(appActions("mac")).toEqual(["about", "checkForUpdates", "settings"]);
+    expect(appActions("desktop")).toEqual(["settings", "checkForUpdates"]);
+    for (const platform of ["mac", "desktop", "web"] as const) {
+      expect(actionsOf(platform)).not.toContain("checkForUpdates");
+    }
+  });
+
   it("gives the desktop app Exit and the native roles, and the web neither", () => {
     expect(actionsOf("desktop")).toContain("exit");
     expect(rolesOf("mac")).toEqual(expect.arrayContaining(["hide", "quit", "cut", "copy", "paste"]));

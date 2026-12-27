@@ -258,6 +258,28 @@ describe("sounds asked for at once", () => {
       { file: "rain", at: 0.05, offset: 0 },
     ]);
   });
+
+  it("start even if one is removed while it's decoding", async () => {
+    const { audio, player, onError } = setup();
+    player.load({ rain: longSoundFile("indexed"), door: soundFile("door") });
+    player.update([], ["rain", "door"], "reply");
+    player.load({ door: soundFile("door") });
+    await decoded();
+    expect(audio.playing()).toEqual(["indexed", "door"]);
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("start together at the click that allows sound", async () => {
+    const { audio, player } = setup(undefined, { allowed: false });
+    player.update([{ id: "rain" }], ["door"], "start");
+    await decoded();
+    audio.allow();
+    document.body.click();
+    expect(starts(audio)).toEqual([
+      { file: "rain", at: 0.05, offset: 0 },
+      { file: "door", at: 0.05, offset: 0 },
+    ]);
+  });
 });
 
 describe("a long file", () => {
@@ -312,6 +334,53 @@ describe("a long file", () => {
     expect(audio.played).toHaveLength(1);
     expect(audio.playing()).toEqual([]);
     expect(audio.connected()).toBe(0);
+  });
+
+  it("starts from its opening again when restarted before it's decoded", async () => {
+    const { audio, player } = await startRain();
+    player.update([{ id: "rain" }], [], "start");
+    await decoded();
+    expect(audio.played.map((p) => p.playing)).toEqual([false, true]);
+  });
+
+  it("is played whole once it has been decoded", async () => {
+    const { audio, player } = setup();
+    player.load({ door: longSoundFile("door") });
+    player.play("door");
+    await decoded();
+    expect(audio.played).toHaveLength(2);
+    player.play("door");
+    await decoded();
+    expect(audio.played).toHaveLength(3);
+    expect(audio.played[2]).toMatchObject({ at: 0, offset: 0, seconds: audio.played[1].seconds });
+  });
+
+  it.each([
+    ["removed", {}],
+    ["replaced", { door: longSoundFile("knock") }],
+  ])("plays on to its end when %s during its opening", async (_change, next) => {
+    const { audio, player, onError } = setup();
+    const release = holdWhole();
+    player.load({ door: longSoundFile("door") });
+    player.play("door");
+    await decoded();
+    player.load(next);
+    release();
+    await decoded();
+    expect(audio.played.map((p) => p.file)).toEqual(["door", "door"]);
+    expect(audio.playing()).toEqual(["door"]);
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("plays its replacement once replaced", async () => {
+    const { audio, player } = setup();
+    player.load({ door: longSoundFile("door") });
+    player.play("door");
+    player.load({ door: longSoundFile("knock") });
+    await decoded();
+    player.play("door");
+    await decoded();
+    expect(audio.playing()).toEqual(["door", "knock"]);
   });
 });
 

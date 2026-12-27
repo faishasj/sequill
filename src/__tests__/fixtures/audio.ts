@@ -27,7 +27,7 @@ export const soundFile = (text: string) => `data:audio/mpeg;base64,${btoa(text)}
 export const longSoundFile = (text: string) => soundFile(text.padEnd(1_000_000));
 
 /**
- * Web Audio for jsdom, which has none. A file decodes to its text, a second for every 10,000 characters;
+ * Web Audio for jsdom, which has none. A file decodes to its text, a second for every 100,000 characters;
  * one that says "broken" fails, and one that says "indexed" fails unless it's whole.
  */
 export const installAudio = ({ allowed = true } = {}): FakeAudio => {
@@ -117,7 +117,7 @@ export const installAudio = ({ allowed = true } = {}): FakeAudio => {
       const file = new TextDecoder().decode(bytes);
       if (file.includes("broken")) return Promise.reject(new Error("Unable to decode"));
       if (file.includes("indexed") && file.length < 1_000_000) return Promise.reject(new Error("Unable to decode"));
-      return Promise.resolve({ file: file.trim(), duration: Math.max(1, file.length / 10_000), sampleRate: 100 });
+      return Promise.resolve({ file: file.trim(), duration: Math.max(1, file.length / 100_000), sampleRate: 100 });
     }
     resume() {
       if (isAllowed) this.setState("running");

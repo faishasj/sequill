@@ -55,7 +55,7 @@ Use a fresh test account or virtual machine so you can check the first launch. I
 - [ ] Export the Last Light as an HTML file and open it in a browser: it plays, matches a reply by meaning, and resumes where it left off after a reload
 - [ ] Export it as a ZIP, unzip it and open `index.html`: same as above, with `css/`, `js/` and `js/meaning.js` beside it
 - [ ] Export a Bitquest or Phosphor story: its fonts and pictures show in the browser with the network off
-- [ ] Export the story with the sounds, with **Play sound** in a later node: the music starts at the first click or key, and the ogg plays when its node is reached, in Chrome, Firefox and Safari, and on an iPhone
+- [ ] Export the story with the sounds, with **Play sound** and a second, several-minute **Play music** in a later node: the first music starts at the first click or key, and the other two start together when their node is reached, in Chrome, Firefox and Safari, and on an iPhone
 - [ ] Reveal in Finder (Show in folder off macOS) shows the exported file
 
 ## Settings

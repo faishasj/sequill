@@ -15,7 +15,7 @@ import type { StoryFileRead } from "../../../../story-files";
 import { exampleStories } from "../../../../examples";
 import { addStoryToRecent, keepOpenedStory } from "@features/story-editor/hooks/keep-opened-story";
 import { getRecentTitle, Opening, pickStory, readStory } from "@features/story-editor/hooks/opening-story";
-import { newOpenRequest, OpenRequest } from "../../hooks/open-request";
+import { claimOpenRequest, newOpenRequest, OpenRequest } from "@features/story-editor/hooks/open-request";
 import {
   autosaveSettled,
   forgetUnkeptStory,
@@ -100,10 +100,9 @@ export const MainMenu = () => {
         return;
       }
       const { story } = opened;
-      const { loadCount } = useStore.getState();
       keepOpenedStory(read.filePath, story.title, (filePath) => {
         // A completed import remains in Recent but must not replace a story opened meanwhile.
-        if (!showing.current || !request.isLatest() || useStore.getState().loadCount !== loadCount) {
+        if (!showing.current || !request.isLatest()) {
           opening.hide();
           return;
         }
@@ -123,8 +122,7 @@ export const MainMenu = () => {
     if (!readyRef.current) return;
     let request: OpenRequest | null = null;
     const picked = await pickStory(() => {
-      request = newOpenRequest();
-      request.claim();
+      request = claimOpenRequest();
     });
     if (!picked) return;
     // A recovery prompt can appear while the picker is open; defer opening until ready.
@@ -141,9 +139,8 @@ export const MainMenu = () => {
       window.menuAPI.giveBackFileToOpen(filePath, taken.request);
       return;
     }
-    const { loadCount } = useStore.getState();
     const { read, opening } = await readStory(filePath);
-    if (!showing.current || !request.isLatest() || useStore.getState().loadCount !== loadCount) {
+    if (!showing.current || !request.isLatest()) {
       opening.hide();
       return;
     }

@@ -4,7 +4,7 @@ import { useStore } from "@store";
 import { openStoryFile } from "@utils";
 import { readStory } from "@features/story-editor/hooks/opening-story";
 import { addStoryToRecent } from "@features/story-editor/hooks/keep-opened-story";
-import { newOpenRequest } from "./open-request";
+import { claimOpenRequest } from "@features/story-editor/hooks/open-request";
 
 /**
  * Return null on success or a superseded request, otherwise an error. Wait for recovery; never replace
@@ -25,11 +25,9 @@ export const useOpenRecent = (ready: boolean) => {
   return useCallback(
     async (filePath: string, title?: string): Promise<string | null> => {
       if (!ready) return null;
-      const request = newOpenRequest();
-      request.claim();
-      const { loadCount } = useStore.getState();
+      const request = claimOpenRequest();
       const { read, opening } = await readStory(filePath, title);
-      if (!mounted.current || !request.isLatest() || useStore.getState().loadCount !== loadCount) {
+      if (!mounted.current || !request.isLatest()) {
         opening.hide();
         return null;
       }

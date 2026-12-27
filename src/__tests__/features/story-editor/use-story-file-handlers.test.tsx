@@ -271,6 +271,135 @@ describe("opening", () => {
   });
 });
 
+describe("choosing a story while another is still opening", () => {
+  const SQUALL = "/stories/squall.sequill";
+  const GALE = "/stories/gale.sequill";
+  const TITLES: Record<string, string> = { [SQUALL]: "Squall", [GALE]: "Gale" };
+  const reads = new Map<string, (read: ReturnType<typeof file>) => void>();
+  const reading = (filePath: string) => new Promise((resolve) => reads.set(filePath, resolve));
+  // `choose` would wait for the read to finish.
+  const start = (item: MenuItem, argument?: string) => act(async () => void menu[item](argument));
+  const finishReading = (filePath: string) => act(async () => reads.get(filePath)(file(filePath, TITLES[filePath])));
+  const pickInDialog = (filePath: string) => {
+    api.openStory.mockImplementationOnce((onPicked: (name: string, size: number) => void) => {
+      onPicked(filePath, 0);
+      return reading(filePath);
+    });
+    return start("onOpen");
+  };
+  const chooseRecent = (filePath: string) => {
+    api.takeFileToOpen.mockResolvedValueOnce({ filePath, request: 1 });
+    return start("onOpenFile");
+  };
+
+  beforeEach(async () => {
+    reads.clear();
+    await setup(FILE);
+    api.openStoryByPath.mockImplementation(reading);
+  });
+
+  const pickThenRecent = async () => {
+    await pickInDialog(SQUALL);
+    await chooseRecent(GALE);
+  };
+  const recentThenPick = async () => {
+    await chooseRecent(SQUALL);
+    await pickInDialog(GALE);
+  };
+  const orders: [string, () => Promise<void>][] = [
+    ["a recent story chosen after a pick", pickThenRecent],
+    ["a pick made after choosing a recent story", recentThenPick],
+  ];
+
+  it.each(orders)("opens %s when it's read last", async (_name, chooseBoth) => {
+    await chooseBoth();
+    await finishReading(SQUALL);
+    expect(state().story.title).toBe("Storm");
+    await finishReading(GALE);
+    expect(state().story.title).toBe("Gale");
+  });
+
+  it.each(orders)("keeps %s when it's read first", async (_name, chooseBoth) => {
+    await chooseBoth();
+    await finishReading(GALE);
+    expect(state().story.title).toBe("Gale");
+    await finishReading(SQUALL);
+    expect(state().story.title).toBe("Gale");
+  });
+
+  it("asks only about the later one", async () => {
+    await setup();
+    rename("Breeze");
+    await pickThenRecent();
+    await finishReading(SQUALL);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await finishReading(GALE);
+    await discardDialog();
+    await userEvent.click(screen.getByRole("button", { name: "Discard changes" }));
+    expect(state().story.title).toBe("Gale");
+  });
+
+  it("drops one already asking to discard changes", async () => {
+    await setup();
+    rename("Breeze");
+    await pickInDialog(SQUALL);
+    await finishReading(SQUALL);
+    await discardDialog();
+    await chooseRecent(GALE);
+    await userEvent.click(screen.getByRole("button", { name: "Discard changes" }));
+    expect(state().story.title).toBe("Breeze");
+    await finishReading(GALE);
+    await discardDialog();
+    await userEvent.click(screen.getByRole("button", { name: "Discard changes" }));
+    expect(state().story.title).toBe("Gale");
+  });
+
+  it("opens the later one while a picked file is being kept in the browser", async () => {
+    let keep: (error: string | null) => void;
+    window.menuAPI.keepOpenedStory = jest.fn(() => new Promise<string | null>((resolve) => (keep = resolve)));
+    await pickInDialog(SQUALL);
+    await finishReading(SQUALL);
+    await chooseRecent(GALE);
+    await act(async () => keep(null));
+    delete window.menuAPI.keepOpenedStory;
+    expect(state().story.title).toBe("Storm");
+    await finishReading(GALE);
+    expect(state().story.title).toBe("Gale");
+  });
+
+  it("stays on the open story when that's the later choice", async () => {
+    await pickInDialog(SQUALL);
+    await chooseRecent(FILE);
+    await finishReading(SQUALL);
+    expect(state().story.title).toBe("Storm");
+  });
+
+  it("keeps an example opened after a pick", async () => {
+    await pickInDialog(SQUALL);
+    await start("onOpenExample", "bitquest");
+    await finishReading(SQUALL);
+    expect(state().story.theme).toBe("bitquest");
+  });
+
+  it("keeps asking about an example chosen after a pick", async () => {
+    await setup();
+    rename("Breeze");
+    await pickInDialog(SQUALL);
+    await start("onOpenExample", "bitquest");
+    await discardDialog();
+    await finishReading(SQUALL);
+    await userEvent.click(screen.getByRole("button", { name: "Discard changes" }));
+    expect(state().story.theme).toBe("bitquest");
+  });
+
+  it("isn't stopped by a cancelled dialog", async () => {
+    await chooseRecent(GALE);
+    await start("onOpen");
+    await finishReading(GALE);
+    expect(state().story.title).toBe("Gale");
+  });
+});
+
 describe("a new story", () => {
   it("replaces the open one once created", async () => {
     await setup(FILE);

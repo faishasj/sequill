@@ -12,9 +12,9 @@ import {
   Variable,
 } from "@models";
 import { getContentLinks, getNodeChoices } from "./getNodeChoices";
-import { getProseResolver } from "./highlightVariables";
+import { getProseResolver, ProseReference, ProseResolver } from "./highlightVariables";
 import { isContentless, isPathless } from "./nodeRoles";
-import { getVariableRename, Rename, renameActionGroups, renameConditions } from "./renameVariable";
+import { getVariableRename, renameActions, renameConditions } from "./renameVariable";
 
 const PLACEHOLDER = /\{\{(.*?)\}\}/g;
 const NODE_VARIABLE_IDS = [LastNodeVariable.id, NextNodeVariable.id];
@@ -31,32 +31,6 @@ export interface CopiedFrom {
 export type InspectorClipboard = CopiedFrom & { source: string } &
   ({ kind: "paths"; paths: Path[] } | { kind: "actions"; context: ActionContext; groups: ActionGroup[] });
 
-/** Paths can't cross graphs, so only those with a target on this node's graph. */
-export const getPastablePaths = (paths: Path[], node: Node, nodes: Node[]): Path[] => {
-  if (isPathless(node.data)) return [];
-  const graph = new Set(
-    nodes.filter((n) => (n.data.portalMembership ?? null) === (node.data.portalMembership ?? null)).map((n) => n.id),
-  );
-  return paths.filter((p) => graph.has(p.target));
-};
-
-/** On enter and On exit read different nodes from these variables, so what uses them only fits its own section. */
-export const usesNodeVariables = (groups: ActionGroup[], variables: Variable[]): boolean => {
-  const resolve = getProseResolver(variables);
-  const isNodeVariable = (id?: string) => NODE_VARIABLE_IDS.includes(id);
-  const readsNode = (value: unknown) =>
-    typeof value === "string" &&
-    Array.from(value.matchAll(PLACEHOLDER)).some(([, ref]) => {
-      const resolved = resolve(ref);
-      return isNodeVariable(resolved?.variable.id) || isNodeVariable(resolved?.keyVariable?.id);
-    });
-  return groups.some(
-    ({ conditions = [], actions }) =>
-      conditions.some((c) => isNodeVariable(c.variable) || [c.value, c.key].some(readsNode)) ||
-      actions.some((a) => [a.value, a.key, a.to].some(readsNode)),
-  );
-};
-
 /** What `response` holds: a choice's ID, a typed reply or a link's ID, or the text of the last response. */
 const getResponseKind = (data: NodeData, context: ActionContext | "paths"): "choice" | "reply" | "last" => {
   if (context === "onEnter" || isContentless(data)) return "last";
@@ -64,45 +38,139 @@ const getResponseKind = (data: NodeData, context: ActionContext | "paths"): "cho
   return data.pathType === PATH_TYPE.TEXT ? "reply" : "last";
 };
 
-/** A duplicated node keeps its choices' IDs, so an ID alone only identifies a choice on the node it was copied from. */
-const createConditionPaster = (from: CopiedFrom, node: Node, context: ActionContext | "paths", rename: Rename) => {
-  const kind = getResponseKind(node.data, context);
-  const copied = [...from.buttons, ...from.links.map((link) => ({ ...link, label: rename(link.label) }))];
-  const choices = kind === "reply" ? getContentLinks(node.data.content) : getNodeChoices(node.data);
-  const added = new Map<string, NodeButton>();
+const getReferences = (value: unknown, resolve: ProseResolver): ProseReference[] =>
+  typeof value === "string"
+    ? Array.from(value.matchAll(PLACEHOLDER), ([, ref]) => resolve(ref)).filter((reference) => !!reference)
+    : [];
 
-  const findChoice = (id: string, label: string | undefined) => {
-    const sameId = choices.find((c) => c.id === id);
-    if (sameId && (from.nodeId === node.id || sameId.label === label)) return sameId;
-    return (
-      choices.find((c) => c.label === (label ?? id)) ??
-      added.get(id) ??
-      (label === undefined ? [...added.values()].find((c) => c.label === id) : undefined)
+const getSelectedIds = (conditions: Condition[]): string[] =>
+  conditions.flatMap((c) => (c.variable === ResponseVariable.id && typeof c.value === "string" ? [c.value] : []));
+
+interface Target {
+  node: Node;
+  context: ActionContext | "paths";
+  variables: Variable[];
+}
+
+/** A duplicated node keeps its choices' IDs, so an ID alone only identifies a choice on the node it was copied from. */
+const isSameChoice = (copied: NodeButton, own: NodeButton, from: CopiedFrom, node: Node) =>
+  copied.id === own.id && (from.nodeId === node.id || copied.label === own.label);
+
+/** A link's text can hold variables but a choice's label can't, so such a link can't become a choice. */
+const canPasteConditions = (conditions: Condition[], from: CopiedFrom, { node, context, variables }: Target): boolean => {
+  if (getResponseKind(node.data, context) !== "choice") return true;
+  const selected = getSelectedIds(conditions);
+  const rename = getVariableRename(from.variables, variables);
+  const resolve = getProseResolver(variables);
+  const choices = getNodeChoices(node.data);
+  return from.links
+    .filter(({ id }) => selected.includes(id))
+    .map(({ id, label }) => ({ id, label: rename(label) }))
+    .every(
+      (link) =>
+        !getReferences(link.label, resolve).length ||
+        choices.some((c) => c.label === link.label || isSameChoice(link, c, from, node)),
     );
+};
+
+/** Paths can't cross graphs, so only those with a target on this node's graph. */
+export const getPastablePaths = (
+  paths: Path[],
+  from: CopiedFrom,
+  node: Node,
+  nodes: Node[],
+  variables: Variable[],
+): Path[] => {
+  if (isPathless(node.data)) return [];
+  const graph = new Set(
+    nodes.filter((n) => (n.data.portalMembership ?? null) === (node.data.portalMembership ?? null)).map((n) => n.id),
+  );
+  return paths.filter(
+    (p) =>
+      graph.has(p.target) && canPasteConditions(p.data?.conditions ?? [], from, { node, context: "paths", variables }),
+  );
+};
+
+/** On enter and On exit read different nodes from these variables, so what uses them only fits its own section. */
+const usesNodeVariables = (groups: ActionGroup[], variables: Variable[]): boolean => {
+  const resolve = getProseResolver(variables);
+  const isNodeVariable = (id?: string) => NODE_VARIABLE_IDS.includes(id);
+  const readsNode = (value: unknown) =>
+    getReferences(value, resolve).some((r) => isNodeVariable(r.variable.id) || isNodeVariable(r.keyVariable?.id));
+  return groups.some(
+    ({ conditions = [], actions }) =>
+      conditions.some((c) => isNodeVariable(c.variable) || [c.value, c.key].some(readsNode)) ||
+      actions.some((a) => [a.value, a.key, a.to].some(readsNode)),
+  );
+};
+
+export const canPasteActions = (
+  clipboard: Extract<InspectorClipboard, { kind: "actions" }>,
+  node: Node,
+  context: ActionContext,
+  variables: Variable[],
+): boolean =>
+  !(context === "onExit" && isPathless(node.data)) &&
+  (context === clipboard.context || !usesNodeVariables(clipboard.groups, clipboard.variables)) &&
+  clipboard.groups.every((g) => canPasteConditions(g.conditions ?? [], clipboard, { node, context, variables }));
+
+const createConditionPaster = (
+  conditions: Condition[],
+  from: CopiedFrom,
+  { node, context, variables }: Target,
+  taken: string[] = [],
+) => {
+  const kind = getResponseKind(node.data, context);
+  const choices = kind === "reply" ? getContentLinks(node.data.content) : getNodeChoices(node.data);
+  const rename = getVariableRename(from.variables, variables);
+  const resolve = getProseResolver(variables);
+  const selected = getSelectedIds(conditions);
+  const copied = [...from.buttons, ...from.links.map(({ id, label }) => ({ id, label: rename(label) }))].filter(
+    ({ id }) => selected.includes(id),
+  );
+  const matches = new Map<string, NodeButton>();
+  const added: NodeButton[] = [];
+
+  const findByLabel = (label: string): NodeButton | undefined => {
+    const labelled = choices.filter((c) => c.label === label);
+    const matched = [...matches.values()];
+    const free = labelled.filter((c) => !matched.includes(c));
+    const own = free.find((c) => !taken.includes(c.id)) ?? free[0];
+    if (own || kind !== "choice") return own;
+    if (labelled.length && getReferences(label, resolve).length) return labelled[0];
+    const button = { id: crypto.randomUUID(), label };
+    added.push(button);
+    return button;
   };
+
+  if (kind !== "last") {
+    copied.forEach((choice) => {
+      const same = choices.find((c) => isSameChoice(choice, c, from, node));
+      if (same) matches.set(choice.id, same);
+    });
+    copied.forEach(({ id, label }) => {
+      const match = matches.get(id) ?? findByLabel(label);
+      if (match) matches.set(id, match);
+    });
+  }
 
   const pasteResponse = (condition: Condition): Condition => {
     const { choice: _choice, ...rest } = condition;
-    if (condition.variable !== ResponseVariable.id || typeof condition.value !== "string") return condition;
-    const label = copied.find((c) => c.id === condition.value)?.label;
-    if (kind === "last") return label === undefined ? rest : { ...rest, value: label };
-
-    const own = findChoice(condition.value, label);
-    if (kind === "reply") {
-      if (label === undefined) return condition;
-      return own ? { ...rest, value: own.id, choice: true } : { ...rest, value: label };
-    }
-    if (own) return { ...rest, value: own.id };
-    if (label === undefined) return rest;
-    const button = { id: crypto.randomUUID(), label };
-    added.set(condition.value, button);
-    return { ...rest, value: button.id };
+    const { value } = condition;
+    if (condition.variable !== ResponseVariable.id || typeof value !== "string") return condition;
+    const label = copied.find((c) => c.id === value)?.label;
+    const match = matches.get(value);
+    if (match) return kind === "reply" ? { ...rest, value: match.id, choice: true } : { ...rest, value: match.id };
+    if (label !== undefined) return { ...rest, value: label };
+    if (kind === "reply") return condition;
+    const typed = kind === "choice" && [...choices, ...added].find((c) => c.label === value);
+    return typed ? { ...rest, value: typed.id } : rest;
   };
 
   return {
-    getAdded: () => [...added.values()],
-    paste: (conditions: Condition[]): Condition[] =>
-      conditions.map((c) => ({ ...pasteResponse(c), id: crypto.randomUUID() })),
+    added,
+    paste: (pasted: Condition[]): Condition[] =>
+      renameConditions(pasted, rename).map((c) => ({ ...pasteResponse(c), id: crypto.randomUUID() })),
   };
 };
 
@@ -119,15 +187,18 @@ export const pastePaths = (
   outgoing: Path[],
   variables: Variable[],
 ): { data: NodeData; paths: Path[]; order: string[]; addedChoices: NodeButton[] } => {
-  const rename = getVariableRename(from.variables, variables);
-  const { getAdded, paste } = createConditionPaster(from, node, "paths", rename);
+  const { added, paste } = createConditionPaster(
+    copied.flatMap((p) => p.data?.conditions ?? []),
+    from,
+    { node, context: "paths", variables },
+    getSelectedIds(outgoing.flatMap((p) => p.data?.conditions ?? [])),
+  );
   const paths = copied.map(({ selected: _selected, ...p }) => ({
     ...p,
     id: crypto.randomUUID(),
     source: node.id,
-    data: { ...p.data, conditions: paste(renameConditions(p.data?.conditions ?? [], rename)) },
+    data: { ...p.data, conditions: paste(p.data?.conditions ?? []) },
   }));
-  const added = getAdded();
   const isConditional = (p: Path) => !!p.data?.conditions?.length;
   const fallback = outgoing.findIndex((p) => !isConditional(p));
   const end = fallback === -1 ? outgoing.length : fallback;
@@ -148,14 +219,18 @@ export const pasteActions = (
   context: ActionContext,
   variables: Variable[],
 ): { data: NodeData; groups: ActionGroup[]; addedChoices: NodeButton[] } => {
+  const { added, paste } = createConditionPaster(
+    copied.flatMap((g) => g.conditions ?? []),
+    from,
+    { node, context, variables },
+  );
   const rename = getVariableRename(from.variables, variables);
-  const { getAdded, paste } = createConditionPaster(from, node, context, rename);
-  const groups = renameActionGroups(copied, rename).map((g) => ({
+  const groups = copied.map((g) => ({
     ...g,
     id: crypto.randomUUID(),
+    actions: renameActions(g.actions, rename),
     ...(g.conditions && { conditions: paste(g.conditions) }),
   }));
-  const added = getAdded();
   return {
     data: { ...withChoices(node.data, added), [context]: [...(node.data[context] ?? []), ...groups] },
     groups,

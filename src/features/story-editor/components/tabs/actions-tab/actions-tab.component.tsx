@@ -160,7 +160,7 @@ const ActionSection: React.FC<{
   const selectedNode = useStore(selectSelectedNode);
   const pastedIds = useStore(selectPastedIds);
   const clipboard = useInspectorClipboard();
-  const canPaste = clipboard.canPasteActions(context);
+  const canPaste = useStore(() => clipboard.canPasteActions(selectedNode, context));
   const [copiedIds, setCopiedIds] = useCopiedIds();
   const { open: openMenu, element: menu } = useRowMenu();
 

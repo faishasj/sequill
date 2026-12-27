@@ -7,10 +7,11 @@ import userEvent from "@testing-library/user-event";
 import { ReactFlowProvider } from "@xyflow/react";
 import { Inspector } from "@features/story-editor/components";
 import { useNodeMenu } from "@features/story-editor/hooks/use-node-menu";
-import { ACTION, Action, COMPARATOR, Condition, PATH_TYPE, Story, VARIABLE_TYPE } from "@models";
+import { ACTION, Action, COMPARATOR, Condition, Node, NodeData, Path, PATH_TYPE, Story, VARIABLE_TYPE } from "@models";
 import { InspectorTab, useStore } from "@store";
 import { ContextMenuAction } from "@ui";
 import {
+  fork,
   link,
   linkNode,
   mapVariable,
@@ -296,6 +297,140 @@ describe("pasting conditions on a choice", () => {
 
     pickFromNodeMenu("c", "Paste paths");
     expect(pathsFrom("c")[0].data.conditions).toMatchObject([{ ...responseIs("c-row"), choice: true }]);
+  });
+});
+
+describe("pasting two choices with the same label", () => {
+  const go = (prefix: string, count: number) =>
+    Array.from({ length: count }, (_, i) => ({ id: `${prefix}-go-${i + 1}`, label: "Go" }));
+  const choice = (buttons: { id: string; label: string }[]) => ({ pathType: PATH_TYPE.BUTTON, pathOptions: { buttons } });
+  const selected = () => pathsFrom("t").map((p) => p.data.conditions[0].value);
+  const copyInto = (target: Node, extra: Path[] = [], copied = ["a-go-1", "a-go-2"]) => {
+    setup("paths", {
+      nodes: [node("a", "Shore", choice(go("a", 2))), node("b", "Boat"), target],
+      paths: [...copied.map((id) => path("a", "b", [responseIs(id)])), ...extra],
+    });
+    pickFromNodeMenu("a", "Copy paths");
+    pickFromNodeMenu("t", "Paste paths");
+  };
+
+  it("uses both of a Choice node's own", () => {
+    copyInto(node("t", "Cave", choice(go("t", 2))));
+    expect(selected()).toEqual(["t-go-1", "t-go-2"]);
+    expect(findNode("t").data.pathOptions.buttons).toHaveLength(2);
+  });
+
+  it("adds a second when the Choice node has one", () => {
+    copyInto(node("t", "Cave", choice(go("t", 1))));
+    const [own, added] = findNode("t").data.pathOptions.buttons;
+    expect(added.label).toBe("Go");
+    expect(selected()).toEqual([own.id, added.id]);
+  });
+
+  it("uses both of a Text node's links", () => {
+    copyInto(linkNode("t", [link("t-go-1", "Go"), link("t-go-2", "Go")], { pathType: PATH_TYPE.TEXT }));
+    expect(pathsFrom("t").map((p) => p.data.conditions[0])).toMatchObject([
+      { value: "t-go-1", choice: true },
+      { value: "t-go-2", choice: true },
+    ]);
+  });
+
+  it("shares one choice between paths that shared one", () => {
+    copyInto(node("t", "Cave", choice(go("t", 2))), [], ["a-go-1", "a-go-2", "a-go-1"]);
+    expect(selected()).toEqual(["t-go-1", "t-go-2", "t-go-1"]);
+  });
+
+  it("prefers a choice no path selects", () => {
+    const taken = path("t", "b", [responseIs("t-go-1")]);
+    copyInto(node("t", "Cave", choice(go("t", 2))), [taken], ["a-go-1"]);
+    expect(selected()).toEqual(["t-go-1", "t-go-2"]);
+  });
+
+  it("reuses the only match even when a path selects it", () => {
+    const taken = path("t", "b", [responseIs("t-go-1")]);
+    copyInto(node("t", "Cave", choice(go("t", 1))), [taken], ["a-go-1"]);
+    expect(selected()).toEqual(["t-go-1", "t-go-1"]);
+    expect(findNode("t").data.pathOptions.buttons).toHaveLength(1);
+  });
+
+  it("leaves a choice that kept its ID for the path that selects it", () => {
+    copyInto(node("t", "Cave", choice([{ id: "a-go-2", label: "Go" }, ...go("t", 1)])));
+    expect(selected()).toEqual(["t-go-1", "a-go-2"]);
+  });
+});
+
+describe("pasting a link whose text has a variable in it", () => {
+  const gold = { ...numberVariable("gold"), id: "v-gold" };
+  const text = { pathType: PATH_TYPE.TEXT };
+  const pay = { ...responseIs("a-pay"), choice: true } as Condition;
+  const leave = { ...responseIs("a-leave"), choice: true } as Condition;
+  const source = (data: Partial<NodeData> = {}) =>
+    linkNode("a", [link("a-pay", "Pay {{gold}}"), link("a-leave", "Leave")], { ...text, ...data });
+  const open = (target: Node, data: Partial<NodeData> = {}, conditions = [pay]) =>
+    setup("paths", {
+      nodes: [source(data), node("b", "Boat"), target],
+      paths: conditions.map((c) => path("a", "b", [c])),
+      variables: [gold],
+    });
+  const emptyChoice = node("t", "Cave", { pathType: PATH_TYPE.BUTTON });
+
+  it("isn't offered on a Choice node without that link or choice", () => {
+    open(emptyChoice);
+    pickFromNodeMenu("a", "Copy paths");
+    expect(nodeMenu("t")).not.toContain("Paste paths");
+    select("t");
+    noButton("Paste");
+  });
+
+  it("is offered on a Choice node with the same link, also once the variable is renamed", () => {
+    open(linkNode("t", [link("t-pay", "Pay {{gold}}")], { pathType: PATH_TYPE.BUTTON }));
+    pickFromNodeMenu("a", "Copy paths");
+    act(() => useStore.getState().updateVariable(gold.id, { name: "coins" }));
+    pickFromNodeMenu("t", "Paste paths");
+    expect(pathsFrom("t")[0].data.conditions[0].value).toBe("t-pay");
+    expect(findNode("t").data.pathOptions?.buttons ?? []).toEqual([]);
+  });
+
+  it("is offered on Text nodes and forks", () => {
+    open(node("t", "Cave", text));
+    pickFromNodeMenu("a", "Copy paths");
+    pickFromNodeMenu("t", "Paste paths");
+    expect(pathsFrom("t")[0].data.conditions[0].value).toBe("Pay {{gold}}");
+    act(() => useStore.getState().loadStory(story([source(), fork("t")], [path("a", "t", [pay])], { variables: [gold] })));
+    pickFromNodeMenu("a", "Copy paths");
+    expect(nodeMenu("t")).toContain("Paste paths");
+  });
+
+  it("pastes the other paths, making choices of links without variables", () => {
+    open(emptyChoice, {}, [pay, leave]);
+    pickFromNodeMenu("a", "Copy paths");
+    pickFromNodeMenu("t", "Paste paths");
+    expect(findNode("t").data.pathOptions.buttons.map((b) => b.label)).toEqual(["Leave"]);
+    expect(pathsFrom("t")).toHaveLength(1);
+  });
+
+  it("never adds it for a second link with the same text", () => {
+    const twin = { ...responseIs("a-leave"), choice: true } as Condition;
+    open(linkNode("t", [link("t-pay", "Pay {{gold}}")], { pathType: PATH_TYPE.BUTTON }), {}, [pay, twin]);
+    act(() => {
+      const { content } = linkNode("a", [link("a-pay", "Pay {{gold}}"), link("a-leave", "Pay {{gold}}")]).data;
+      useStore.getState().updateNode("a", { data: { ...findNode("a").data, content } });
+    });
+    pickFromNodeMenu("a", "Copy paths");
+    pickFromNodeMenu("t", "Paste paths");
+    expect(pathsFrom("t").map((p) => p.data.conditions[0].value)).toEqual(["t-pay", "t-pay"]);
+    expect(findNode("t").data.pathOptions?.buttons ?? []).toEqual([]);
+  });
+
+  it("follows the same rule for On exit actions", () => {
+    const onExit = [{ id: "g", conditions: [pay], actions: set("gold", 1)[0].actions }];
+    open(emptyChoice, { onExit });
+    pickFromNodeMenu("a", "Copy On exit actions");
+    expect(nodeMenu("t")).not.toContain("Paste On exit actions");
+    expect(nodeMenu("b")).toContain("Paste On exit actions");
+    select("t");
+    act(() => useStore.getState().setLayout({ inspectorTab: "actions" }));
+    expect(screen.getAllByRole("button", { name: "Paste" })).toHaveLength(1);
   });
 });
 

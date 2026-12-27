@@ -1,4 +1,4 @@
-import { ActionGroup, Condition, CustomElement, CustomText, Path, Story, Variable } from "@models";
+import { Action, ActionGroup, Condition, CustomElement, CustomText, Path, Story, Variable } from "@models";
 import { renameCssHook } from "./getCssHooks";
 import { getProseResolver, ProseResolver } from "./highlightVariables";
 import { isCssIdentifier } from "./nodeAttributes";
@@ -6,7 +6,7 @@ import { isCssIdentifier } from "./nodeAttributes";
 /** Same pattern the runtime substitutes. */
 const PLACEHOLDER = /\{\{(.*?)\}\}/g;
 
-export type Rename = (text: string) => string;
+type Rename = (text: string) => string;
 
 /** Rewrite variable/map-key placeholders using the pre-rename resolver. */
 const renamePlaceholders =
@@ -45,10 +45,13 @@ const renameFields = <T extends object>(item: T, fields: (keyof T)[], rename: Re
 export const renameConditions = (conditions: Condition[] | undefined, rename: Rename) =>
   conditions && mapSame(conditions, (c) => renameFields(c, ["value", "key"], rename));
 
-export const renameActionGroups = (groups: ActionGroup[] | undefined, rename: Rename) =>
+export const renameActions = (actions: Action[], rename: Rename) =>
+  mapSame(actions, (a) => renameFields(a, ["value", "key", "to"], rename));
+
+const renameActionGroups = (groups: ActionGroup[] | undefined, rename: Rename) =>
   groups &&
   mapSame(groups, (group) => {
-    const actions = mapSame(group.actions, (a) => renameFields(a, ["value", "key", "to"], rename));
+    const actions = renameActions(group.actions, rename);
     const conditions = renameConditions(group.conditions, rename);
     if (actions === group.actions && conditions === group.conditions) return group;
     return { ...group, actions, ...(conditions !== group.conditions && { conditions }) };

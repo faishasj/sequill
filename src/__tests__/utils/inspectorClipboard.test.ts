@@ -30,14 +30,14 @@ describe("getPastablePaths", () => {
 
   it("keeps paths whose target is on the node's graph", () => {
     const paths = [path("a", "b"), path("a", "ref"), path("inside", "deeper"), path("a", "deleted")];
-    expect(getPastablePaths(paths, find("b"), nodes)).toEqual([paths[0], paths[1]]);
-    expect(getPastablePaths(paths, find("deeper"), nodes)).toEqual([paths[2]]);
+    expect(getPastablePaths(paths, from(), find("b"), nodes, [])).toEqual([paths[0], paths[1]]);
+    expect(getPastablePaths(paths, from(), find("deeper"), nodes, [])).toEqual([paths[2]]);
   });
 
   it("allows none on an end node or a portal exit", () => {
     const paths = [path("a", "b")];
-    expect(getPastablePaths(paths, node("end", "End", { isEndNode: true }), nodes)).toEqual([]);
-    expect(getPastablePaths(paths, node("exit", "Exit", { isPortalExit: true }), nodes)).toEqual([]);
+    expect(getPastablePaths(paths, from(), node("end", "End", { isEndNode: true }), nodes, [])).toEqual([]);
+    expect(getPastablePaths(paths, from(), node("exit", "Exit", { isPortalExit: true }), nodes, [])).toEqual([]);
   });
 });
 

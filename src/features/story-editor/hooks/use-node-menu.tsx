@@ -130,7 +130,7 @@ export const useNodeMenu = () => {
         ...(clipboard.canPastePaths(node)
           ? [{ label: t("inspector.paths.pastePaths"), action: () => clipboard.pastePaths(node.id) }]
           : []),
-        ...(copiedContext && !(copiedContext === "onExit" && isPathless(data))
+        ...(copiedContext && clipboard.canPasteActions(node, copiedContext)
           ? [
               {
                 label: copiedContext === "onEnter" ? t("canvas.pasteOnEnter") : t("canvas.pasteOnExit"),

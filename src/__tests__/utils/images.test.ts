@@ -122,6 +122,10 @@ describe("getImageReference", () => {
     expect(getImageReference(image("hall"))).toBe("30-2159940025");
   });
 
+  it("keeps them for images whose address was escaped", () => {
+    expect(getImageReference(image("map", { data: `data:image/svg+xml,<svg id="a&b"/>` }))).toBe("54-3490857098");
+  });
+
   it("tells images of the same size apart", () => {
     expect(getImageReference(image("hall"))).not.toBe(getImageReference(image("bath")));
   });
@@ -146,27 +150,36 @@ describe("addImageFiles", () => {
 });
 
 describe("fitClipboardImages", () => {
-  const clip = { nodes: [blocksNode("a", [picture("hall")])], paths: [] as [], images: [image("hall")] };
+  const clip = { nodes: [blocksNode("a", [picture("hall")])], paths: [] as [], images: [image("hall")], source: "here" };
   const shown = ({ nodes }: { nodes: Story["nodes"] }) => nodes[0].data.content.children;
 
   it("brings the images another story lacks, named apart", () => {
-    const fitted = fitClipboardImages(clip, [image("other", { name: "hall" })]);
+    const fitted = fitClipboardImages(clip, [image("other", { name: "hall" })], "elsewhere");
     expect(fitted.images).toEqual([image("hall", { name: "hall 2" })]);
     expect(shown(fitted)).toEqual([picture("hall")]);
   });
 
   it("adds nothing when pasting into the same story", () => {
-    expect(fitClipboardImages(clip, [image("hall", { data: ATTIC })])).toMatchObject({ nodes: clip.nodes, images: [] });
+    const fitted = fitClipboardImages(clip, [image("hall", { data: ATTIC })], "here");
+    expect(fitted).toMatchObject({ nodes: clip.nodes, images: [] });
+  });
+
+  it("brings the copied image to a copy of the story that has replaced it", () => {
+    const replaced = image("hall", { data: ATTIC });
+    const fitted = fitClipboardImages(clip, [replaced], "elsewhere");
+    expect(fitted.images).toEqual([{ ...image("hall"), id: expect.any(String), name: "hall 2" }]);
+    expect(fitted.images[0].id).not.toBe(replaced.id);
+    expect(shown(fitted)).toEqual([picture(fitted.images[0].id)]);
   });
 
   it("uses the story's own copy of the same image", () => {
-    const fitted = fitClipboardImages(clip, [image("own", { data: HALL })]);
+    const fitted = fitClipboardImages(clip, [image("own", { data: HALL })], "elsewhere");
     expect(fitted.images).toEqual([]);
     expect(shown(fitted)).toEqual([picture("own")]);
   });
 
   it("shares images embedded in nodes copied from an earlier version", () => {
-    const fitted = fitClipboardImages({ nodes: [blocksNode("a", [embeddedPicture(HALL)])], paths: [] }, []);
+    const fitted = fitClipboardImages({ nodes: [blocksNode("a", [embeddedPicture(HALL)])], paths: [] }, [], "here");
     expect(fitted.images).toHaveLength(1);
     expect(shown(fitted)).toEqual([picture(fitted.images[0].id)]);
   });

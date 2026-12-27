@@ -112,7 +112,7 @@ import {
   withUndoHandlers,
 } from "@utils";
 import { useStore } from "@store";
-import { selectImageData, selectImages, selectNodeLabels, selectNodes, selectVariables } from "@features/story-editor/store";
+import { selectClipboardSource, selectImageData, selectImages, selectNodeLabels, selectNodes, selectVariables } from "@features/story-editor/store";
 import type { ImageFile } from "../../../../image-files";
 import { useShallow } from "zustand/react/shallow";
 import { useImagePicker } from "../../hooks/use-image-picker";
@@ -206,12 +206,19 @@ export const TextEditor: React.FC<{
   }, []);
   const editor = useMemo(() => {
     const withStoryImages: CustomEditor = withImages(withHistory(withReact(createEditor() as Editor)), {
-      getImages: (ids) => selectImages(useStore.getState()).filter(({ id }) => ids.includes(id)),
+      copyImages: (ids) => {
+        const state = useStore.getState();
+        return {
+          images: selectImages(state).filter(({ id }) => ids.includes(id)),
+          source: selectClipboardSource(state),
+        };
+      },
       insertFiles: (files) => {
         if (mounted.current) insertImageFiles(withStoryImages, files);
       },
-      addCopied: (copied, insert) => {
-        const { added, ids } = mergeImages(selectImages(useStore.getState()), copied);
+      addCopied: ({ images, source }, insert) => {
+        const state = useStore.getState();
+        const { added, ids } = mergeImages(selectImages(state), images, source === selectClipboardSource(state));
         void addImagesWith(added, translate("undo.paste"), () => insert(ids));
       },
     });

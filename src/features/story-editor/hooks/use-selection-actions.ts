@@ -20,6 +20,7 @@ import {
   NodeClipboard,
   Positions,
 } from "@utils";
+import { selectClipboardSource, selectImages } from "@features/story-editor/store";
 import { canvasCentre } from "./use-add-node";
 
 const DUPLICATE_OFFSET: XYPosition = { x: 32, y: 32 };
@@ -91,7 +92,7 @@ export const useSelectionActions = () => {
       if (s.selectedNodeIds.length + s.selectedCommentIds.length === 0) return null;
       const { comments, images, nodes, paths } = s.story;
       const clip = getNodeClipboard(nodes, paths, s.selectedNodeIds, comments, s.selectedCommentIds);
-      return { ...clip, images: getUsedImages(clip.nodes, images) };
+      return { ...clip, images: getUsedImages(clip.nodes, images), source: selectClipboardSource(s) };
     };
 
     const deleteSelected = () => {
@@ -164,7 +165,8 @@ export const useSelectionActions = () => {
           x: Math.round(centre.x - (bounds.left + bounds.right) / 2),
           y: Math.round(centre.y - (bounds.top + bounds.bottom) / 2),
         };
-        const fitted = fitClipboardImages(clip, state().story.images ?? []);
+        const s = state();
+        const fitted = fitClipboardImages(clip, selectImages(s), selectClipboardSource(s));
         insert(cloneNodes(fitted, offset, graphMembership()), t("undo.paste"));
       },
 

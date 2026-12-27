@@ -13,6 +13,10 @@ describe("parseImageData", () => {
     ["data:image/svg+xml;charset=utf-8,%3Csvg%2F%3E", { extension: "svg", content: "<svg/>", base64: false }],
     ["data:image/svg+xml,<svg width='100%'/>", { extension: "svg", content: "<svg width='100%'/>", base64: false }],
     ["data:image/avif;base64,AAAA", { extension: "avif", content: "AAAA", base64: true }],
+    ["data:image/png;base64,aGFsbA", { extension: "png", content: "aGFsbA==", base64: true }],
+    ["data:image/png;base64,aGFs\n bA%3D%3D", { extension: "png", content: "aGFsbA==", base64: true }],
+    ["data:image/png;base64,aGFsb", null],
+    ["data:image/png;base64,aGF*", null],
     ["https://example.com/hall.png", null],
   ])("reads %s", (data, expected) => {
     expect(parseImageData(data)).toEqual(expected);

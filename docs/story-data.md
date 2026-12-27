@@ -61,7 +61,7 @@ Reference for persisted story data, editor model operations and migrations. See 
 - `Story.images` holds each `StoryImage`: `id`, `name` (unique), `file` (the name it was added from) and `data` (a `data:` URL). The field is absent when the story has none
 - An image block holds an image's id in `image`, or the address of a picture on the web in `url`, never both. Deleting an image (`deleteImage`) removes its blocks in the same undo step. Adding a file whose data the story already has uses that image (`addImageFiles`)
 - `normalizeStory` moves images embedded in blocks as `data:` URLs, from stories saved before images were shared, into `Story.images` (`shareEmbeddedImages`): one for each distinct picture, named after the first node that shows it, with no `file`
-- Copied nodes and copied text carry their images, so another story can add the ones it lacks (`fitClipboardImages`, `mergeImages`)
+- Copied nodes and copied text carry their images, so another story can add the ones it lacks (`fitClipboardImages`, `mergeImages`). They also carry the open story they came from (`selectClipboardSource`): only there does an image's id alone match, so a paste follows an image replaced since. Anywhere else, copies of the story included, the data must match too
 
 ## Sounds
 

@@ -8,10 +8,16 @@ import { getContentImages, isStoryImage, mapContentImages, remapImage } from "./
 
 export const IMAGE_CLIPBOARD_TYPE = "application/x-sequill-images";
 
+export interface CopiedImages {
+  images: StoryImage[];
+  /** The open story they were copied from. */
+  source: string;
+}
+
 export interface ImageHandlers {
-  getImages: (ids: string[]) => StoryImage[];
+  copyImages: (ids: string[]) => CopiedImages;
   insertFiles: (files: ImageFile[]) => void;
-  addCopied: (images: StoryImage[], insert: (ids: Map<string, string>) => void) => void;
+  addCopied: (copied: CopiedImages, insert: (ids: Map<string, string>) => void) => void;
 }
 
 const readImageFile = (file: File): Promise<ImageFile> =>
@@ -22,12 +28,12 @@ const readImageFile = (file: File): Promise<ImageFile> =>
     reader.readAsDataURL(file);
   });
 
-const parseCopiedImages = (text: string): StoryImage[] => {
+const parseCopiedImages = (text: string): CopiedImages | null => {
   try {
-    const value: unknown = JSON.parse(text);
-    return Array.isArray(value) ? value.filter(isStoryImage) : [];
+    const { images, source } = JSON.parse(text) as CopiedImages;
+    return images.length && images.every(isStoryImage) ? { images, source } : null;
   } catch {
-    return [];
+    return null;
   }
 };
 
@@ -42,8 +48,8 @@ export const withImages = <T extends CustomEditor>(editor: T, handlers: ImageHan
   editor.setFragmentData = (data, originEvent) => {
     setFragmentData(data, originEvent);
     const ids = getContentImages({ children: editor.getFragment() as CustomElement[] }).map(({ image }) => image);
-    const images = handlers.getImages(ids);
-    if (images.length) data.setData(IMAGE_CLIPBOARD_TYPE, JSON.stringify(images));
+    const copied = handlers.copyImages(ids);
+    if (copied.images.length) data.setData(IMAGE_CLIPBOARD_TYPE, JSON.stringify(copied));
   };
 
   editor.insertFragment = (fragment, options) => {
@@ -67,7 +73,7 @@ export const withImages = <T extends CustomEditor>(editor: T, handlers: ImageHan
       return;
     }
     const copied = parseCopiedImages(data.getData(IMAGE_CLIPBOARD_TYPE));
-    if (!copied.length) {
+    if (!copied) {
       insertData(data);
       return;
     }

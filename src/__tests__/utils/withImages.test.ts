@@ -1,13 +1,15 @@
 import { createEditor, Editor, Transforms } from "slate";
-import { CustomEditor, CustomElement } from "@models";
-import { IMAGE_CLIPBOARD_TYPE, ImageHandlers, insertImage, withImages } from "@utils";
+import { CustomEditor, CustomElement, StoryImage } from "@models";
+import { CopiedImages, IMAGE_CLIPBOARD_TYPE, ImageHandlers, insertImage, withImages } from "@utils";
 import { image, picture } from "../fixtures/storyBuilder";
+
+const copied = (...images: StoryImage[]): CopiedImages => ({ images, source: "here" });
 
 const editorWithParagraph = (handlers: Partial<ImageHandlers> = {}): CustomEditor => {
   const base = createEditor() as CustomEditor;
   base.setFragmentData = jest.fn();
   base.insertData = () => base.insertFragment([picture("hall")]);
-  const editor = withImages(base, { getImages: () => [], insertFiles: jest.fn(), addCopied: jest.fn(), ...handlers });
+  const editor = withImages(base, { copyImages: () => copied(), insertFiles: jest.fn(), addCopied: jest.fn(), ...handlers });
   editor.children = [{ type: "paragraph", children: [{ text: "The lamp turns." }] }];
   Transforms.select(editor, Editor.end(editor, []));
   return editor;
@@ -26,21 +28,21 @@ describe("withImages", () => {
   });
 
   it("copies the images the copied text shows", () => {
-    const getImages = jest.fn().mockReturnValue([image("hall")]);
-    const editor = editorWithParagraph({ getImages });
+    const copyImages = jest.fn().mockReturnValue(copied(image("hall")));
+    const editor = editorWithParagraph({ copyImages });
     editor.children = [picture("hall")];
     Transforms.select(editor, [0]);
     const setData = jest.fn();
     editor.setFragmentData({ setData } as unknown as DataTransfer);
-    expect(getImages).toHaveBeenCalledWith(["hall"]);
-    expect(setData).toHaveBeenCalledWith(IMAGE_CLIPBOARD_TYPE, JSON.stringify([image("hall")]));
+    expect(copyImages).toHaveBeenCalledWith(["hall"]);
+    expect(setData).toHaveBeenCalledWith(IMAGE_CLIPBOARD_TYPE, JSON.stringify(copied(image("hall"))));
   });
 
   it("points pasted text at the ids its images have here", () => {
     const addCopied: ImageHandlers["addCopied"] = jest.fn((_images, insert) => insert(new Map([["hall", "own"]])));
     const editor = editorWithParagraph({ addCopied });
-    editor.insertData(clipboard({ [IMAGE_CLIPBOARD_TYPE]: JSON.stringify([image("hall")]) }));
-    expect(addCopied).toHaveBeenCalledWith([image("hall")], expect.any(Function));
+    editor.insertData(clipboard({ [IMAGE_CLIPBOARD_TYPE]: JSON.stringify(copied(image("hall"))) }));
+    expect(addCopied).toHaveBeenCalledWith(copied(image("hall")), expect.any(Function));
     expect(imagesIn(editor)).toEqual([picture("own")]);
     Transforms.select(editor, Editor.end(editor, [0]));
     editor.insertData(clipboard({}));

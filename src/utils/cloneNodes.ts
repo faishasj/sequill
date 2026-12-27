@@ -7,6 +7,8 @@ export interface NodeClipboard {
   paths: Path[];
   comments?: StoryComment[];
   images?: StoryImage[];
+  /** The open story it was copied from. */
+  source?: string;
 }
 
 /** Clipboard data type for copied nodes; only Chromium clipboards (this app) can read it. */
@@ -45,7 +47,13 @@ export const parseNodeClipboard = (text: string): NodeClipboard | null => {
   const comments = Array.isArray(clip.comments) ? clip.comments : [];
   const images = Array.isArray(clip.images) ? clip.images.filter(isStoryImage) : [];
   return clip.nodes.length > 0 || comments.length > 0
-    ? { nodes: clip.nodes, paths: clip.paths, comments, ...(images.length && { images }) }
+    ? {
+        nodes: clip.nodes,
+        paths: clip.paths,
+        comments,
+        ...(images.length && { images }),
+        ...(typeof clip.source === "string" && { source: clip.source }),
+      }
     : null;
 };
 

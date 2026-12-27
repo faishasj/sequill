@@ -1,4 +1,5 @@
 import { t } from "@i18n";
+import escapeHtml from "escape-html";
 import { CustomElement, CustomText, Node, Story, StoryImage } from "@models";
 import type { ImageFile } from "../image-files";
 import { getNodeLabel } from "./getNodeLabel";
@@ -79,7 +80,7 @@ const references = new WeakMap<StoryImage, string>();
 export const getImageReference = (image: StoryImage): string => {
   let reference = references.get(image);
   if (!reference) {
-    const { data } = image;
+    const data = escapeHtml(image.data);
     let hash = 0;
     for (let i = 0; i < data.length; i++) hash = (Math.imul(hash, 31) + data.charCodeAt(i)) >>> 0;
     reference = `${data.length}-${hash}`;
@@ -124,14 +125,18 @@ export const shareEmbeddedImages = <T extends Pick<Story, "nodes" | "images">>(s
 export const mergeImages = (
   images: StoryImage[],
   copied: StoryImage[],
+  isSameStory: boolean,
 ): { added: StoryImage[]; ids: Map<string, string> } => {
   const added: StoryImage[] = [];
   const ids = new Map<string, string>();
   copied.forEach((image) => {
     const all = [...images, ...added];
-    const existing = all.find(({ id }) => id === image.id) ?? all.find(({ data }) => data === image.data);
-    if (!existing) added.push({ ...image, name: getNewImageName(image.name, all) });
-    ids.set(image.id, existing?.id ?? image.id);
+    const own = all.find(({ id }) => id === image.id);
+    const existing =
+      own && (isSameStory || own.data === image.data) ? own : all.find(({ data }) => data === image.data);
+    const id = existing?.id ?? (own ? crypto.randomUUID() : image.id);
+    if (!existing) added.push({ ...image, id, name: getNewImageName(image.name, all) });
+    ids.set(image.id, id);
   });
   return { added, ids };
 };
@@ -143,8 +148,8 @@ export const remapImage =
     return id && id !== element.image ? { ...element, image: id } : element;
   };
 
-export const fitClipboardImages = (clip: NodeClipboard, images: StoryImage[]): NodeClipboard => {
-  const { added, ids } = mergeImages(images, clip.images ?? []);
+export const fitClipboardImages = (clip: NodeClipboard, images: StoryImage[], source: string): NodeClipboard => {
+  const { added, ids } = mergeImages(images, clip.images ?? [], clip.source === source);
   const story = shareEmbeddedImages({
     nodes: mapNodeImages(clip.nodes, remapImage(ids)),
     images: [...images, ...added],

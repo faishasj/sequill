@@ -28,12 +28,24 @@ export const parseImageData = (data: string): { extension: string; content: stri
   const mime = match[1].toLowerCase();
   const known = IMAGE_EXTENSIONS.find((extension) => IMAGE_MIME_TYPES[extension] === mime);
   const base64 = /;base64$/i.test(match[2]);
-  const content = data.slice(match[0].length);
+  const encoded = data.slice(match[0].length);
+  const content = base64 ? normalizeBase64(encoded) : decodeText(encoded);
+  if (content === null) return null;
   return {
     extension: known ?? (mime.split("/")[1]?.replace(/[^a-z0-9]/g, "") || "png"),
-    content: base64 ? content : decodeText(content),
+    content,
     base64,
   };
+};
+
+const PADDED_BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
+
+/** Browsers accept base64 with escapes, spaces or no padding, which JSZip refuses or misreads. */
+const normalizeBase64 = (text: string): string | null => {
+  if (text.length % 4 === 0 && PADDED_BASE64.test(text)) return text;
+  const base64 = decodeText(text).replace(/\s/g, "").replace(/={1,2}$/, "");
+  const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, "=");
+  return base64.length % 4 !== 1 && PADDED_BASE64.test(padded) ? padded : null;
 };
 
 const decodeText = (text: string) => {

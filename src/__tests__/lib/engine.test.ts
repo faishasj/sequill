@@ -1306,7 +1306,7 @@ describe("sound", () => {
     ]);
   });
 
-  it("sets a playing track's volume, from an expression and within 0 to 100, until it stops", () => {
+  it("sets a playing track's volume, from an expression and within 0 to 200, until it stops", () => {
     const s = run(
       [
         node("a", "A", { onEnter: [...playMusic("rain"), ...playMusic("storm"), ...setMusicVolume("rain", "{{n}} * 2")] }),
@@ -1321,9 +1321,9 @@ describe("sound", () => {
     ["1", "2", "3"].forEach((reply) => heard.push(engine.submit(s, heard[heard.length - 1], reply)));
     expect(heard.map((state) => state.music)).toEqual([
       [{ id: "rain", volume: 20 }, { id: "storm" }],
-      [{ id: "rain", volume: 20 }, { id: "storm", volume: 100 }],
-      [{ id: "rain", volume: 20 }, { id: "storm", volume: 100 }],
-      [{ id: "storm", volume: 100 }, { id: "rain" }],
+      [{ id: "rain", volume: 20 }, { id: "storm", volume: 200 }],
+      [{ id: "rain", volume: 20 }, { id: "storm", volume: 200 }],
+      [{ id: "storm", volume: 200 }, { id: "rain" }],
     ]);
   });
 

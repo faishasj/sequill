@@ -13,6 +13,7 @@ import {
 } from "@utils";
 import { IS_WEB } from "../../../platform";
 import { selectHasUnsavedChanges } from "@features/story-editor/store";
+import { commitDrafts } from "./use-draft-commit";
 
 export const AUTOSAVE_DELAY = 2000;
 
@@ -250,10 +251,14 @@ export const useAutosave = () => {
     };
   }, []);
 
-  const flush = useCallback(() => autosaveRef.current?.flush() ?? Promise.resolve(), []);
+  const flush = useCallback(() => {
+    commitDrafts();
+    return autosaveRef.current?.flush() ?? Promise.resolve();
+  }, []);
 
   /** Synchronous close-time autosave; true when no unsaved changes remain. */
   const saveOnClose = useCallback((): boolean => {
+    commitDrafts();
     const state = useStore.getState();
     // A pending write may contain a different version even if the story appears saved.
     const landing = storyFileWrites.landingOther(state.filePath, getStoryJson(state.story));

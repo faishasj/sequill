@@ -71,7 +71,7 @@ Story scripts are untrusted: anyone can share a story file. The Run tab plays th
 
 ```mermaid
 sequenceDiagram
-    participant Editor as Editor (RunProvider)
+    participant Editor as Editor<br/>(RunProvider)
     participant Frame as Run frame
     opt On the web
         Frame->>Editor: loaded
@@ -109,6 +109,7 @@ Published stories, and readers' progress in them, depend on these. Add to them, 
 - the page's IDs, classes and `data-` attributes, listed in [`src/utils/pageHooks.ts`](../src/utils/pageHooks.ts) and documented under [Style hooks](https://sequill.app/docs/advanced/style-hooks/)
 - the `sequill` object, documented in the [scripting API](https://sequill.app/docs/reference/scripting-api/)
 - the `sequill-picture:` references that stand in for a story's images, made by `getImageReference` ([`src/utils/images.ts`](../src/utils/images.ts)). Readers' saves hold them, so the same image must always get the same reference
+- the `sequill:<startNodeId>` key that readers' progress is saved under, made by `getSaveKey` in `compileStory.ts`. If it changes, every reader loses their place
 
 ## Testing
 

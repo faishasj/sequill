@@ -1345,7 +1345,7 @@ describe("sound", () => {
     expect(engine.advance(s, revealed).cues).toEqual(["creak"]);
   });
 
-  it("holds a delayed node's own On enter sounds until its text, and starts its music at once", () => {
+  it("holds a delayed node's own On enter sounds and music until its text", () => {
     const s = run(
       [
         node("a", "A", { onExit: playSound("creak") }),
@@ -1355,10 +1355,43 @@ describe("sound", () => {
       [path("a", "f"), path("f", "b")],
     );
     const replied = engine.submit(s, engine.start(s), "go");
-    expect(replied).toMatchObject({ cues: ["creak", "storm"], music: [{ id: "rain" }] });
+    expect(replied.cues).toEqual(["creak", "storm"]);
+    expect(replied.music).toBeUndefined();
     const saved = JSON.parse(JSON.stringify(replied));
-    expect(engine.reveal(replied).cues).toEqual(["creak"]);
-    expect(engine.reveal(engine.restore(s, saved)).cues).toEqual(["creak"]);
+    const shown = { cues: ["creak"], music: [{ id: "rain" }] };
+    expect(engine.reveal(replied)).toMatchObject(shown);
+    expect(engine.reveal(engine.restore(s, saved))).toMatchObject(shown);
+  });
+
+  it("changes music in order when a delayed node's text shows, and at once for On exit", () => {
+    const s = run(
+      [
+        node("a", "A", { onEnter: [...playMusic("rain"), ...playMusic("creak")], onExit: stopMusic("creak") }),
+        node("b", "B", {
+          onEnter: [
+            ...stopMusic(),
+            ...playMusic("storm"),
+            ...setMusicVolume("storm", "{{n}} * 2"),
+            ...setMusicVolume("storm", "1 / 0"),
+          ],
+          delay: 10,
+        }),
+      ],
+      [path("a", "b")],
+      { variables: [numberVariable("n", 10)] },
+    );
+    const replied = engine.submit(s, engine.start(s), "go");
+    expect(replied.music).toEqual([{ id: "rain" }]);
+    const saved = JSON.parse(JSON.stringify(replied));
+    const shown = [{ id: "storm", volume: 20 }];
+    expect(engine.reveal(replied).music).toEqual(shown);
+    expect(engine.reveal(engine.restore(s, saved)).music).toEqual(shown);
+  });
+
+  it("applies held music on top of a script's change during the delay", () => {
+    const s = run([node("a", "A", { onEnter: playMusic("rain"), delay: 10 })], []);
+    const changed = engine.changeMusic(engine.start(s), { action: "PLAY_MUSIC", sound: "storm" });
+    expect(engine.reveal(changed).music).toEqual([{ id: "storm" }, { id: "rain" }]);
   });
 
   it("plays nothing for a reply that matches no path", () => {

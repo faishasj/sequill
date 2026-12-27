@@ -54,6 +54,7 @@ import {
   selectVariables,
   doUpdateNode,
   doUpdatePath,
+  doDeletePath,
   doReorderNodePaths,
   doBeginBatch,
   doCommitBatch,
@@ -446,6 +447,7 @@ const PathCard: React.FC<{
   const variables = useStore(selectVariables);
   const selectedNode = useStore(selectSelectedNode);
   const updatePath = useStore(doUpdatePath);
+  const deletePath = useStore(doDeletePath);
   const theme = useTheme();
   const revealNode = useRevealNode();
 
@@ -538,7 +540,6 @@ const PathCard: React.FC<{
                 display: "flex",
                 alignItems: "center",
                 gap: "6px",
-                marginRight: "4px",
                 padding: "0 4px 0 8px",
                 boxSizing: "border-box",
                 border: "1px solid",
@@ -577,6 +578,13 @@ const PathCard: React.FC<{
               />
             </ButtonBase>
           )}
+          <IconButton
+            aria-label={t("inspector.paths.deletePath")}
+            onClick={() => deletePath(path.id)}
+            sx={{ ...iconButtonSx, width: "28px", height: "28px", marginLeft: "auto" }}
+          >
+            <TrashIcon sx={{ fontSize: "12px" }} />
+          </IconButton>
         </>
       }
     >

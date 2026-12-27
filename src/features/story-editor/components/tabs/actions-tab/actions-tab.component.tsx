@@ -33,7 +33,16 @@ import {
   VARIABLE_TYPE,
 } from "@models";
 import { ActionSelect, FunctionSelect, Hint, Section, SoundSelect, TrashIcon, ValueSelect, VariableSelect } from "@ui";
-import { getActionRightHandType, getActionVariables, getContentLinks, getMeaningTargets, getNewSoundName, getNodeChoices, isPathless } from "@utils";
+import {
+  getActionRightHandType,
+  getActionVariables,
+  getContentLinks,
+  getMeaningTargets,
+  getNewSoundName,
+  getNodeChoices,
+  isPathless,
+  isSameVariableType,
+} from "@utils";
 import { ConditionMeaningTests } from "../meaning-test/meaning-test.component";
 import { useSoundPicker } from "../../../hooks/use-sound-picker";
 import {
@@ -42,6 +51,7 @@ import {
   InspectorCard,
   KeyField,
   keyFor,
+  withoutSelfReference,
   blankCondition,
   fieldRowSx,
   iconButtonSx,
@@ -312,15 +322,17 @@ const ActionCard: React.FC<{
                 <VariableSelect
                   variables={variables}
                   value={a.variable}
-                  onChange={(id) =>
+                  onChange={(id) => {
+                    const isSameType = isSameVariableType(variable, variables.find((v) => v.id === id));
                     updateAction(i, {
                       variable: id,
                       key: keyFor(id, variables),
-                      action: "" as ACTION,
-                      value: "",
+                      action: isSameType ? a.action : ("" as ACTION),
+                      value: isSameType ? withoutSelfReference(id, a.value) : "",
+                      to: isSameType ? withoutSelfReference(id, a.to) : undefined,
                       sound: undefined,
-                    })
-                  }
+                    });
+                  }}
                   onPickSoundAction={(action) =>
                     updateAction(i, { key: undefined, to: undefined, sound: undefined, ...newSoundAction(action, a.sound) })
                   }

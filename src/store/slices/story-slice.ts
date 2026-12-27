@@ -64,7 +64,7 @@ export interface StorySlice {
   addPortal: (portal: Portal) => void;
   /** Deletes the portal's nodes, their paths and its comments too; portal refs that call it stay. */
   deletePortal: (id: string) => void;
-  updatePortal: (id: string, data: Partial<Portal>, name?: string) => void;
+  updatePortal: (id: string, data: Partial<Portal>, name?: string, mergeKey?: unknown) => void;
   setActivePortalId: (id: string | null) => void;
   reorderPortals: (from: number, to: number) => void;
 
@@ -593,10 +593,11 @@ export const createStorySlice: StateCreator<
     });
   },
 
-  updatePortal: (id, data, name = t("undo.updatePortal")) => {
+  updatePortal: (id, data, name = t("undo.updatePortal"), mergeKey) => {
     const previousPortal = (get().story.portals ?? []).find((p) => p.id === id);
     const command: Command = {
       name,
+      mergeKey,
       execute: () => {
         set((state) => ({
           story: {

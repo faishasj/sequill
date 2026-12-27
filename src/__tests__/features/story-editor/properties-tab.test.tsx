@@ -2,7 +2,7 @@
  * @jest-environment jsdom
  */
 import React from "react";
-import { act, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Inspector } from "@features/story-editor/components/inspector/inspector.component";
 import { newForkNode, newPortalRefNode, NodeData } from "@models";
@@ -92,24 +92,58 @@ describe("a placed portal's properties", () => {
     expect(nameField()).toHaveValue("The Inn");
   });
 
-  it("renames when the field loses focus", async () => {
+  it("saves the trimmed name while it's being typed", async () => {
+    openPortalRef();
+    await userEvent.type(nameField(), " Yard ");
+    expect(nameField()).toHaveValue("The Inn Yard ");
+    expect(portalNames()).toEqual(["The Inn Yard", "The Mill"]);
+    await userEvent.tab();
+    expect(nameField()).toHaveValue("The Inn Yard");
+  });
+
+  it("keeps the new name when the selection changes mid-edit", async () => {
     openPortalRef();
     await userEvent.type(nameField(), " Yard");
-    expect(portalNames()).toEqual(["The Inn", "The Mill"]);
-    await userEvent.tab();
+    act(() => useStore.getState().setSelection(["start"], []));
     expect(portalNames()).toEqual(["The Inn Yard", "The Mill"]);
   });
 
-  it("keeps the name when it's blank or Escape is pressed", async () => {
+  it("undoes each rename on its own", async () => {
     openPortalRef();
+    await userEvent.type(nameField(), " Yard");
+    await userEvent.tab();
+    await userEvent.type(nameField(), " Gate");
+    undo();
+    expect(nameField()).toHaveValue("The Inn Yard");
+    undo();
+    expect(nameField()).toHaveValue("The Inn");
     await userEvent.clear(nameField());
+    expect(portalNames()).toEqual(["The Inn", "The Mill"]);
+  });
+
+  it("restores the name when it's blank", async () => {
+    openPortalRef();
+    await userEvent.type(nameField(), "{Backspace}");
+    expect(portalNames()).toEqual(["The In", "The Mill"]);
+    await userEvent.clear(nameField());
+    expect(nameField()).toHaveValue("");
+    expect(portalNames()).toEqual(["The Inn", "The Mill"]);
     await userEvent.tab();
     expect(nameField()).toHaveValue("The Inn");
+  });
+
+  it("restores the name on Escape", async () => {
+    openPortalRef();
     await userEvent.type(nameField(), " Yard{Escape}");
     expect(nameField()).toHaveValue("The Inn");
-    await userEvent.tab();
     expect(portalNames()).toEqual(["The Inn", "The Mill"]);
-    expect(useStore.getState()._undoStack).toHaveLength(0);
+  });
+
+  it.each(["Enter", "Escape"])("leaves %s to an input method that's composing", async (key) => {
+    openPortalRef();
+    await userEvent.type(nameField(), " Yard ");
+    fireEvent.keyDown(nameField(), { key, isComposing: true });
+    expect(nameField()).toHaveValue("The Inn Yard ");
   });
 
   it("offers only the name", () => {

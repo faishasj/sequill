@@ -58,7 +58,7 @@ export const PropertiesTab = () => {
       }}
     >
       {data.isPortalRef ? (
-        portal && <PortalNameField key={`${portal.id}:${portal.name}`} portal={portal} />
+        portal && <PortalNameField key={portal.id} portal={portal} />
       ) : (
         <LabelledField label={t("inspector.properties.name")} htmlFor="node-name">
           <TextField
@@ -143,12 +143,19 @@ export const PropertiesTab = () => {
 const PortalNameField: React.FC<{ portal: Portal }> = ({ portal }) => {
   const { t } = useTranslation();
   const updatePortal = useStore(doUpdatePortal);
-  const [draft, setDraft] = useState(portal.name);
+  const [lastEdit, setLastEdit] = useState<{ draft: string; original: string; mergeKey: symbol } | null>(null);
 
-  const commit = () => {
-    const name = draft.trim();
-    if (name && name !== portal.name) updatePortal(portal.id, { name }, t("undo.renamePortal"));
-    else setDraft(portal.name);
+  // Undo or redo can change the name mid-edit, which leaves the draft stale.
+  const edit = lastEdit && (lastEdit.draft.trim() || lastEdit.original) === portal.name ? lastEdit : null;
+
+  const rename = (name: string, mergeKey: symbol) => {
+    if (name !== portal.name) updatePortal(portal.id, { name }, t("undo.renamePortal"), mergeKey);
+  };
+
+  const handleChange = (draft: string) => {
+    const { original, mergeKey } = edit ?? { original: portal.name, mergeKey: Symbol() };
+    setLastEdit({ draft, original, mergeKey });
+    rename(draft.trim() || original, mergeKey);
   };
 
   return (
@@ -157,16 +164,13 @@ const PortalNameField: React.FC<{ portal: Portal }> = ({ portal }) => {
         id="portal-name"
         size="small"
         fullWidth
-        value={draft}
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={commit}
+        value={edit?.draft ?? portal.name}
+        onChange={(e) => handleChange(e.target.value)}
+        onBlur={() => setLastEdit(null)}
         onKeyDown={(e) => {
-          if (e.key === "Enter") {
-            e.preventDefault();
-            commit();
-          } else if (e.key === "Escape") {
-            setDraft(portal.name);
-          }
+          if (e.nativeEvent.isComposing || (e.key !== "Enter" && e.key !== "Escape")) return;
+          if (e.key === "Escape" && edit) rename(edit.original, edit.mergeKey);
+          setLastEdit(null);
         }}
         sx={inputSx}
       />

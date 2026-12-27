@@ -24,7 +24,8 @@
     "node": "Node",
     "if": "If",
     "deleteCondition": "Delete condition",
-    "connective": "Join conditions"
+    "connective": "Join conditions",
+    "testValue": "Test a value"
   },
   "paths": {
     "text": "Text",
@@ -34,6 +35,7 @@
     "auto": "Auto",
     "autoHint": "Continues automatically after showing the content.",
     "replyMatching": "Reply matching",
+    "variableMatching": "Variable matching",
     "ignore": "Ignore",
     "capitalization": "Capitalization",
     "punctuation": "Punctuation",

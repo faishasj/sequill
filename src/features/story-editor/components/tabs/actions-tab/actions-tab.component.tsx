@@ -33,7 +33,8 @@ import {
   VARIABLE_TYPE,
 } from "@models";
 import { ActionSelect, FunctionSelect, Hint, Section, SoundSelect, TrashIcon, ValueSelect, VariableSelect } from "@ui";
-import { getActionRightHandType, getActionVariables, getContentLinks, getNewSoundName, getNodeChoices, isPathless } from "@utils";
+import { getActionRightHandType, getActionVariables, getContentLinks, getMeaningTargets, getNewSoundName, getNodeChoices, isPathless } from "@utils";
+import { ConditionMeaningTests } from "../meaning-test/meaning-test.component";
 import { useSoundPicker } from "../../../hooks/use-sound-picker";
 import {
   ConditionList,
@@ -226,6 +227,10 @@ const ActionCard: React.FC<{
   const commitBatch = useStore(doCommitBatch);
   const { pick: pickSound, reading } = useSoundPicker<Action>();
   const conditions = group.conditions ?? [];
+  const meaningTargets = useMemo(
+    () => getMeaningTargets(group.conditions ?? [], variableList),
+    [group.conditions, variableList],
+  );
 
   const updateAction = useCallback(
     (i: number, data: Partial<Action>) =>
@@ -442,6 +447,7 @@ const ActionCard: React.FC<{
         >
           {t("inspector.actions.addCondition")}
         </Button>
+        <ConditionMeaningTests targets={meaningTargets} />
       </Box>
     </InspectorCard>
   );

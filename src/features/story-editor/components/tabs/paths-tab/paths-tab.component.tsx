@@ -62,6 +62,7 @@ import { useStore } from "@store";
 import {
   getChoiceDeletionWarning,
   getContentLinks,
+  getMeaningTargets,
   getNodeChoices,
   getNodeKind,
   getNodeLabel,
@@ -73,6 +74,7 @@ import {
   moveItem,
 } from "@utils";
 import { useRevealNode } from "../../../hooks/use-reveal-node";
+import { VariableMeaningTests } from "../meaning-test/meaning-test.component";
 import { MeaningRows } from "./meaning-rows.component";
 import {
   CardLabel,
@@ -211,6 +213,13 @@ export const PathsTab = () => {
   const isRandom = !!isForkNode && !!random;
   /** Typed replies pick this node's paths: a portal on a graph keeps a Text path type but takes no reply. */
   const matchesReplies = pathType === PATH_TYPE.TEXT && !isContentless(selectedNode.data);
+  const meaningTargets = useMemo(() => {
+    const conditions = selectedNodePaths.flatMap((p) => p.data?.conditions ?? []);
+    return getMeaningTargets(
+      matchesReplies ? conditions.filter((c) => c.variable !== ResponseVariable.id) : conditions,
+      variableList,
+    );
+  }, [selectedNodePaths, matchesReplies, variableList]);
   const chances = useMemo(
     () => (isRandom ? getPathChances(selectedNodePaths) : null),
     [isRandom, selectedNodePaths],
@@ -256,6 +265,12 @@ export const PathsTab = () => {
             setPathOptions={setPathOptions}
             labelWidth={REPLY_LABEL_WIDTH}
           />
+        </Section>
+      )}
+
+      {!!meaningTargets.length && (
+        <Section title={t("inspector.paths.variableMatching")} bodySx={{ gap: "10px" }}>
+          <VariableMeaningTests targets={meaningTargets} />
         </Section>
       )}
 

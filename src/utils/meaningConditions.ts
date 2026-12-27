@@ -1,4 +1,5 @@
-import { COMPARATOR, Condition, Node, Path, PATH_TYPE, ResponseVariable, Story } from "@models";
+import { COMPARATOR, Condition, Node, Path, PATH_TYPE, ResponseVariable, Story, Variable, VARIABLE_TYPE } from "@models";
+import { getTargetType } from "./getPathLabel";
 import { isContentless } from "./nodeRoles";
 import { getConditionals, isBranch } from "./withConditionals";
 
@@ -41,6 +42,35 @@ export const getMeaningPhrases = (paths: Path[]): string[] => {
     }),
   );
   return phrases;
+};
+
+export interface MeaningTarget {
+  variable: Variable;
+  key?: string;
+  phrases: string[];
+}
+
+/**
+ * The Text variables and map entries `conditions` test with `means`. Phrases come from `rivals`, all the
+ * conditions the engine compares together.
+ */
+export const getMeaningTargets = (
+  conditions: Condition[],
+  variables: Variable[],
+  rivals: Condition[] = conditions,
+): MeaningTarget[] => {
+  const targetOf = (c: Condition) => JSON.stringify([c.variable, c.key ?? ""]);
+  const tested = new Set(conditions.filter(isMeansCondition).map(targetOf));
+  const targets = new Map<string, MeaningTarget>();
+  rivals.filter(isMeansCondition).forEach((c) => {
+    const target = targetOf(c);
+    const variable = variables.find((v) => v.id === c.variable);
+    const phrase = toPhrase(c.value);
+    if (!tested.has(target) || getTargetType(variable) !== VARIABLE_TYPE.TEXT || !phrase) return;
+    const phrases = targets.get(target)?.phrases ?? [];
+    if (!phrases.includes(phrase)) targets.set(target, { variable, key: c.key, phrases: [...phrases, phrase] });
+  });
+  return [...targets.values()];
 };
 
 export interface MeaningTestRow {

@@ -1,18 +1,21 @@
-import { COMPARATOR } from "@models";
-import { getMeaningPhrases, getMeaningTest, usesMeaning, usesMeaningBeforeReply } from "@utils";
+import { ButtonResponseVariable, COMPARATOR, LastNodeVariable, ResponseVariable, VARIABLE_TYPE } from "@models";
+import { getMeaningPhrases, getMeaningTargets, getMeaningTest, usesMeaning, usesMeaningBeforeReply } from "@utils";
 import {
   add,
   blocksNode,
   branch,
   conditional,
   fork,
+  mapVariable,
   node,
+  numberVariable,
   paragraph,
   path,
   responseIs,
   responseMeans,
   story,
   textMeans,
+  textVariable,
 } from "../fixtures/storyBuilder";
 
 describe("usesMeaning", () => {
@@ -62,6 +65,59 @@ describe("getMeaningPhrases", () => {
       path("a", "e", [{ variable: "name", comparator: COMPARATOR.MEANS, value: "ada" }]),
     ];
     expect(getMeaningPhrases(paths)).toEqual(["go north", "open the door"]);
+  });
+});
+
+describe("getMeaningTargets", () => {
+  const mood = textVariable("mood");
+  const plan = textVariable("plan");
+  const notes = mapVariable("notes", VARIABLE_TYPE.TEXT);
+
+  it("groups distinct phrases by variable, whitespace collapsed and blanks left out", () => {
+    const conditions = [
+      textMeans("mood", " very  happy "),
+      textMeans("plan", "run away"),
+      textMeans("mood", "sad"),
+      textMeans("mood", "very happy"),
+      textMeans("mood", " "),
+      { ...textMeans("mood", "angry"), comparator: COMPARATOR.EQUAL_TO },
+    ];
+    expect(getMeaningTargets(conditions, [mood, plan])).toEqual([
+      { variable: mood, key: undefined, phrases: ["very happy", "sad"] },
+      { variable: plan, key: undefined, phrases: ["run away"] },
+    ]);
+  });
+
+  it("keeps a map's entries apart", () => {
+    const conditions = [
+      { ...textMeans("notes", "a warning"), key: "door" },
+      { ...textMeans("notes", "a joke"), key: "wall" },
+    ];
+    expect(getMeaningTargets(conditions, [notes])).toEqual([
+      { variable: notes, key: "door", phrases: ["a warning"] },
+      { variable: notes, key: "wall", phrases: ["a joke"] },
+    ]);
+  });
+
+  it("adds the rivals' phrases for the variables the conditions test", () => {
+    const own = [textMeans("mood", "happy")];
+    const rivals = [textMeans("mood", "sad"), ...own, textMeans("plan", "run away")];
+    expect(getMeaningTargets(own, [mood, plan], rivals)).toEqual([
+      { variable: mood, key: undefined, phrases: ["sad", "happy"] },
+    ]);
+  });
+
+  it("leaves out conditions that never hold", () => {
+    const variables = [ButtonResponseVariable, LastNodeVariable, numberVariable("gold"), mapVariable("stats", VARIABLE_TYPE.NUMBER)];
+    const conditions = [
+      responseMeans("go north"),
+      textMeans("lastNode", "the hall"),
+      textMeans("gold", "rich"),
+      { ...textMeans("stats", "strong"), key: "hp" },
+      textMeans("deleted", "happy"),
+    ];
+    expect(getMeaningTargets(conditions, variables)).toEqual([]);
+    expect(getMeaningTargets([{ ...responseMeans("l1"), choice: true }], [ResponseVariable])).toEqual([]);
   });
 });
 

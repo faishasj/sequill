@@ -346,14 +346,16 @@ describe("the Sounds pane", () => {
   const load = (sounds: Sound[]) =>
     act(() => useStore.getState().loadStory({ ...useStore.getState().story, sounds }));
 
-  it("starts collapsed in a story with no sounds", async () => {
+  it("starts expanded in a story with no sounds", () => {
     open([]);
-    await userEvent.click(toggle("▸ Sounds 0"));
+    expect(toggle("▾ Sounds 0")).toBeInTheDocument();
     expect(screen.getByText("No sounds")).toBeInTheDocument();
   });
 
-  it("opens for the story's first sound, wherever it was added", () => {
+  it("opens for the story's first sound, wherever it was added", async () => {
     open([]);
+    await userEvent.click(toggle("▾ Sounds 0"));
+    expect(toggle("▸ Sounds 0")).toBeInTheDocument();
     act(() => useStore.getState().addSound(bell));
     expect(toggle("▾ Sounds 1")).toBeInTheDocument();
   });
@@ -368,10 +370,11 @@ describe("the Sounds pane", () => {
     expect(toggle("▸ Sounds 1")).toBeInTheDocument();
   });
 
-  it("follows the story opened next, whatever was open before", () => {
+  it("expands again when another story is opened", async () => {
     open([bell]);
+    await userEvent.click(toggle("▾ Sounds 1"));
     load([]);
-    expect(toggle("▸ Sounds 0")).toBeInTheDocument();
+    expect(toggle("▾ Sounds 0")).toBeInTheDocument();
   });
 
   it("stays as it is when the last sound is deleted", () => {

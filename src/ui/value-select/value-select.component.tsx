@@ -236,7 +236,7 @@ export const ValueSelect: React.FC<{
             {...otherParams}
             sx={{
               "& .MuiInputBase-input": {
-                fontSize: "14px",
+                fontSize: "12px",
                 fontStyle:
                   isVariableObject(trueValue) && (trueValue as Variable).isMagic
                     ? "italic"

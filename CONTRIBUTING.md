@@ -12,6 +12,13 @@ Report security vulnerabilities privately as described in the [security policy](
 
 See [Build from source](README.md#build-from-source) for the prerequisites and commands, and [Develop Sequill](https://sequill.app/docs/contributing/develop/) for the code structure and development workflow.
 
+These pages explain how the main parts work:
+
+- [Editor internals](docs/editor-internals.md): state and undo, saving, and the desktop and web versions
+- [Story data](docs/story-data.md): what a story holds, and how to change its format
+- [Story runtime](docs/story-runtime.md): how stories play in the Run tab and exports
+- [Browser storage](docs/browser-storage.md): how the web version keeps stories
+
 Before opening a pull request:
 
 - For code changes, run `npm test`, `npm run lint` and `npx tsc --noEmit`.

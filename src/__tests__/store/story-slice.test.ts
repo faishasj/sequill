@@ -772,6 +772,14 @@ describe("images", () => {
     expect(store.getState().story.images).toEqual([image("hall"), image("attic")]);
   });
 
+  it("reorders images, undoably", () => {
+    const store = illustrated();
+    store.getState().reorderImages(0, 1);
+    expect(store.getState().story.images).toEqual([image("attic"), image("hall")]);
+    store.getState().undo();
+    expect(store.getState().story.images).toEqual([image("hall"), image("attic")]);
+  });
+
   it("deletes an image from the story and its nodes in one undo step", () => {
     const store = illustrated();
     const before = store.getState().story;

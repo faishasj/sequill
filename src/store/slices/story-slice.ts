@@ -77,6 +77,7 @@ export interface StorySlice {
   /** Removes it from nodes too, in the same undo step. */
   deleteImage: (id: string) => void;
   updateImage: (id: string, data: Partial<StoryImage>) => void;
+  reorderImages: (from: number, to: number) => void;
 
   addSound: (sound: Sound) => void;
   /** Actions that play it stay. */
@@ -768,6 +769,16 @@ export const createStorySlice: StateCreator<
           previous = state.story.images;
           return { story: withImages(state.story, previous?.map((i) => (i.id === id ? { ...i, ...data } : i))) };
         }),
+      undo: () => set((state) => ({ story: withImages(state.story, previous) })),
+    });
+  },
+
+  reorderImages: (from, to) => {
+    const previous = get().story.images;
+    const images = moveItem(previous ?? [], from, to);
+    get().executeCommand({
+      name: t("undo.reorderImages"),
+      execute: () => set((state) => ({ story: withImages(state.story, images) })),
       undo: () => set((state) => ({ story: withImages(state.story, previous) })),
     });
   },

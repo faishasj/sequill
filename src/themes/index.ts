@@ -1,5 +1,6 @@
 import { t } from "../i18n";
 import {
+  AHMI_PIXEL_WOFF2,
   getFontNotice,
   IBM_PLEX_MONO_400_WOFF2,
   IBM_PLEX_MONO_600_WOFF2,
@@ -7,7 +8,6 @@ import {
   NOTO_SANS_700_WOFF2,
   NUNITO_700_WOFF2,
   NUNITO_900_WOFF2,
-  PIXELIFY_SANS_WOFF2,
   PRESS_START_2P_WOFF2,
   SHIPPORI_MINCHO_500_WOFF2,
   SHIPPORI_MINCHO_700_WOFF2,
@@ -1426,6 +1426,7 @@ interface PixelAdventure {
   /** `@font-face` family name, embedded as base64 WOFF2. */
   font: string;
   woff2: string;
+  fontMetrics?: string;
   /** Generic family behind the pixel font, for characters outside its Latin subset. */
   fallback: string;
   size: string;
@@ -1454,7 +1455,7 @@ const pixelAdventureCss = (t: PixelAdventure) => `
 @font-face {
   font-family: "${t.font}";
   src: url(data:font/woff2;base64,${t.woff2}) format("woff2");
-  font-display: block;
+  font-display: block;${t.fontMetrics ? `\n  ${t.fontMetrics}` : ""}
 }
 
 * { box-sizing: border-box; }
@@ -1722,12 +1723,13 @@ const bitquestCss = pixelAdventureCss({
 });
 
 const gloamCss = pixelAdventureCss({
-  font: "Pixelify Sans",
-  woff2: PIXELIFY_SANS_WOFF2,
+  font: "Ahmi Pixel",
+  woff2: AHMI_PIXEL_WOFF2,
+  fontMetrics: "ascent-override: 106%; descent-override: 19%; line-gap-override: 0%;",
   fallback: "sans-serif",
-  size: "19px",
-  phoneSize: "17px",
-  lineHeight: "1.5",
+  size: "16px",
+  phoneSize: "16px",
+  lineHeight: "1.6",
   text: "#cfcfcf",
   bright: "#ffffff",
   echo: "#8c8c8c",
@@ -1840,7 +1842,7 @@ export const themes: Theme[] = [
     get description() {
       return t("themes.gloam");
     },
-    css: withBase(gloamCss, ["Pixelify Sans"]),
+    css: withBase(gloamCss, ["Ahmi Pixel"]),
     picture: true,
   },
   {

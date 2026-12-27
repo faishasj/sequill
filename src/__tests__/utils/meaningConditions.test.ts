@@ -1,5 +1,7 @@
 import { ButtonResponseVariable, COMPARATOR, LastNodeVariable, ResponseVariable, VARIABLE_TYPE } from "@models";
 import { getMeaningPhrases, getMeaningTargets, getMeaningTest, usesMeaning, usesMeaningBeforeReply } from "@utils";
+import { buildRunStory } from "../../lib/engine";
+import { createRuntimeScope } from "../../lib/runtime";
 import {
   add,
   blocksNode,
@@ -17,6 +19,8 @@ import {
   textMeans,
   textVariable,
 } from "../fixtures/storyBuilder";
+
+const { getPhrases } = createRuntimeScope();
 
 describe("usesMeaning", () => {
   it("is true when any path has a means condition", () => {
@@ -64,7 +68,12 @@ describe("getMeaningPhrases", () => {
       path("a", "d", [{ ...responseMeans("l1"), choice: true }]),
       path("a", "e", [{ variable: "name", comparator: COMPARATOR.MEANS, value: "ada" }]),
     ];
-    expect(getMeaningPhrases(paths)).toEqual(["go north", "open the door"]);
+    expect(getMeaningPhrases(paths, [])).toEqual(["go north", "open the door"]);
+  });
+
+  it("fills in variables' initial values", () => {
+    const paths = [path("a", "b", [responseMeans("attack the {{foe}}")]), path("a", "c", [responseMeans("{{blank}}")])];
+    expect(getMeaningPhrases(paths, [textVariable("foe", "troll"), textVariable("blank")])).toEqual(["attack the troll"]);
   });
 });
 
@@ -105,6 +114,31 @@ describe("getMeaningTargets", () => {
     expect(getMeaningTargets(own, [mood, plan], rivals)).toEqual([
       { variable: mood, key: undefined, phrases: ["sad", "happy"] },
     ]);
+  });
+
+  it("fills in initial values as the engine does", () => {
+    const foe = { ...textVariable("foe", "troll"), id: "foe-id" };
+    const door = { ...textVariable("door", "north"), id: "door-id" };
+    const rooms = mapVariable("rooms", VARIABLE_TYPE.TEXT, { north: "cold  hall", south: "cellar" }, "rooms-id");
+    const variables = [ResponseVariable, plan, foe, door, rooms, textVariable("blank")];
+    const phrases = [
+      "attack {{foe-id}}",
+      "attack {{foe}}",
+      "enter the {{rooms[door]}}",
+      "enter the {{rooms.south}}",
+      "wait {{blank}}",
+      "{{blank}}",
+      "find {{nothing}}",
+    ];
+    const conditions = phrases.map((phrase) => textMeans("plan", phrase));
+    const expected = ["attack troll", "enter the cold hall", "enter the cellar", "wait", "find {{nothing}}"];
+    expect(getMeaningTargets(conditions, variables)).toEqual([{ variable: plan, key: undefined, phrases: expected }]);
+
+    const run = buildRunStory({
+      ...story([fork("f"), node("b", "B")], [path("f", "b", conditions)]),
+      variables: variables.filter((v) => !v.isMagic),
+    });
+    expect(getPhrases(run.nodes.f.transitions[0].requires, run.variables)).toEqual(expected);
   });
 
   it("leaves out conditions that never hold", () => {

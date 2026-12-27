@@ -1,6 +1,8 @@
 import { useTranslation } from "react-i18next";
 import React, { useMemo } from "react";
+import { selectVariables } from "@features/story-editor/store";
 import { Path, PathOptions } from "@models";
+import { useStore } from "@store";
 import { FieldRow, PercentField } from "@ui";
 import { getMeaningPhrases } from "@utils";
 import { MeaningTest, useMeaningThreshold } from "../meaning-test/meaning-test.component";
@@ -13,7 +15,8 @@ export const MeaningRows: React.FC<{
 }> = ({ paths, pathOptions, setPathOptions, labelWidth }) => {
   const { t } = useTranslation();
   const storyThreshold = useMeaningThreshold();
-  const phrases = useMemo(() => getMeaningPhrases(paths), [paths]);
+  const variables = useStore(selectVariables);
+  const phrases = useMemo(() => getMeaningPhrases(paths, variables), [paths, variables]);
 
   if (!phrases.length) return null;
 

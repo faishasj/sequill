@@ -100,6 +100,31 @@ export const getRunDisplay = (story: Pick<Story, "listFormat" | "numberFormat" |
   map: getMapFormat(story.mapFormat),
 });
 
+export const getVariableIdWriter = (variables: Variable[]) => {
+  const resolve = getProseResolver(variables);
+  return (text: string): string =>
+    text.replace(/{{(.*?)}}/g, (match, p1) => {
+      const ref = resolve(p1);
+      if (!ref) return match;
+      const { id } = ref.variable;
+      if (ref.key !== undefined) return `{{${id}.${ref.key}}}`;
+      return ref.keyVariable ? `{{${id}[${ref.keyVariable.id}]}}` : `{{${id}}}`;
+    });
+};
+
+export const getInitialVariables = (storyVariables: Variable[]): RuntimeVariableMap => {
+  const variables: Variable[] = [...PROSE_MAGIC_VARIABLES, ...storyVariables];
+  return variables.reduce<RuntimeVariableMap>((acc, variable) => {
+    acc[variable.id] = {
+      id: variable.id,
+      type: variable.type,
+      valueType: variable.valueType,
+      value: variable.initialValue,
+    };
+    return acc;
+  }, {});
+};
+
 export const buildRunStory = (story: Story): RunStory => {
   const images = getUsedImages(story.nodes, story.images);
   const portalEntries: Record<string, string> = {};
@@ -110,15 +135,7 @@ export const buildRunStory = (story: Story): RunStory => {
   });
 
   const variables: Variable[] = [...PROSE_MAGIC_VARIABLES, ...story.variables];
-  const resolve = getProseResolver(story.variables);
-  const toVariableIds = (text: string) =>
-    text.replace(/{{(.*?)}}/g, (match, p1) => {
-      const ref = resolve(p1);
-      if (!ref) return match;
-      const { id } = ref.variable;
-      if (ref.key !== undefined) return `{{${id}.${ref.key}}}`;
-      return ref.keyVariable ? `{{${id}[${ref.keyVariable.id}]}}` : `{{${id}}}`;
-    });
+  const toVariableIds = getVariableIdWriter(story.variables);
   const idsIn = <V,>(value: V): V => (typeof value === "string" ? (toVariableIds(value) as V) : value);
   /** Names typed in a key, value or upper end, rewritten to ids. */
   const withVariableIds = <T extends { key?: string; value?: unknown; to?: unknown }>(item: T): T => ({
@@ -199,15 +216,7 @@ export const buildRunStory = (story: Story): RunStory => {
   return {
     nodes,
     startNodeId: story.startNodeId,
-    variables: variables.reduce<RuntimeVariableMap>((acc, variable) => {
-      acc[variable.id] = {
-        id: variable.id,
-        type: variable.type,
-        valueType: variable.valueType,
-        value: variable.initialValue,
-      };
-      return acc;
-    }, {}),
+    variables: getInitialVariables(story.variables),
     pageVariables: getPageVariables(story.variables).map((v) => ({ id: v.id, name: v.name })),
     bounds: story.variables.reduce<RuntimeBounds>((acc, v) => {
       const isNumber = v.type === VARIABLE_TYPE.NUMBER || v.valueType === VARIABLE_TYPE.NUMBER;

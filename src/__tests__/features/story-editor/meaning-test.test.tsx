@@ -77,6 +77,16 @@ describe("the Paths tab", () => {
     expect(winner()).toEqual([]);
   });
 
+  it("scores phrases with their variables filled in", async () => {
+    await setup(PathsTab, fork("start"), {
+      paths: [path("start", "a", [textMeans("plan", "attack {{foe}}")]), path("start", "b", [textMeans("plan", "run from the troll")])],
+      variables: [textVariable("plan"), textVariable("foe", "troll")],
+    });
+    await test(fields()[0], "attack the troll");
+    expect(phrases()).toEqual(["attack troll", "run from the troll"]);
+    expect(winner()).toEqual([screen.getAllByRole("listitem")[0]]);
+  });
+
   it("has a field for each variable or map entry", async () => {
     await setup(PathsTab, fork("start"), {
       paths: [

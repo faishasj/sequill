@@ -1,4 +1,6 @@
 import { COMPARATOR, Condition, Node, Path, PATH_TYPE, ResponseVariable, Story, Variable, VARIABLE_TYPE } from "@models";
+import { getInitialVariables, getVariableIdWriter } from "../lib/engine";
+import { getContent } from "../lib/runtime";
 import { getTargetType } from "./getPathLabel";
 import { isContentless } from "./nodeRoles";
 import { getConditionals, isBranch } from "./withConditionals";
@@ -29,11 +31,18 @@ export const usesMeaningBeforeReply = (story: Story): boolean => {
   );
 };
 
-/** A `means` phrase as the engine compares it: whitespace collapsed. */
-const toPhrase = (value: unknown) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "");
+/** Reads a `means` phrase as the engine compares it, with each variable at its initial value. */
+const getPhraseReader = (variables: Variable[]) => {
+  const storyVariables = variables.filter((v) => !v.isMagic);
+  const toVariableIds = getVariableIdWriter(storyVariables);
+  const initial = getInitialVariables(storyVariables);
+  return (value: unknown): string =>
+    typeof value === "string" ? getContent(toVariableIds(value), initial).replace(/\s+/g, " ").trim() : "";
+};
 
 /** The distinct phrases of `paths`' `means` conditions on `response`, in evaluation order, blanks left out. */
-export const getMeaningPhrases = (paths: Path[]): string[] => {
+export const getMeaningPhrases = (paths: Path[], variables: Variable[]): string[] => {
+  const toPhrase = getPhraseReader(variables);
   const phrases: string[] = [];
   paths.forEach((p) =>
     (p.data?.conditions ?? []).forEach((c) => {
@@ -61,6 +70,8 @@ export const getMeaningTargets = (
 ): MeaningTarget[] => {
   const targetOf = (c: Condition) => JSON.stringify([c.variable, c.key ?? ""]);
   const tested = new Set(conditions.filter(isMeansCondition).map(targetOf));
+  if (!tested.size) return [];
+  const toPhrase = getPhraseReader(variables);
   const targets = new Map<string, MeaningTarget>();
   rivals.filter(isMeansCondition).forEach((c) => {
     const target = targetOf(c);

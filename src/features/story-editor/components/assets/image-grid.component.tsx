@@ -17,6 +17,12 @@ import { rectSortingStrategy, SortableContext, sortableKeyboardCoordinates } fro
 import { StoryImage } from "@models";
 import { ImageThumb } from "../image-thumb";
 
+export const HELD_TILE_SX = {
+  backgroundColor: "tokens.raised",
+  outline: "1px solid",
+  outlineColor: "tokens.accentText",
+} as const;
+
 export const ImageGrid: React.FC<{
   images: StoryImage[];
   disabled: boolean;
@@ -79,7 +85,7 @@ export const ImageGrid: React.FC<{
       </SortableContext>
       <DragOverlay dropAnimation={null}>
         {dragged && (
-          <Box sx={{ backgroundColor: "tokens.raised", outline: "1px solid", outlineColor: "tokens.accentText" }}>
+          <Box sx={HELD_TILE_SX}>
             <ImageThumb data={dragged.data} />
             <Typography noWrap variant="body2" sx={{ height: "20px", lineHeight: "20px", fontSize: "12px" }}>
               {dragged.name}

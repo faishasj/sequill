@@ -21,7 +21,7 @@ import { useImagePicker } from "../../hooks/use-image-picker";
 import { EmptyRow, RowAction, SectionHeader } from "../explorer/explorer-rows.component";
 import { ImageThumb } from "../image-thumb";
 import { ImageEditor } from "./image-editor.component";
-import { ImageGrid } from "./image-grid.component";
+import { HELD_TILE_SX, ImageGrid } from "./image-grid.component";
 
 const ACTIONS_CLASS = "image-tile-actions";
 
@@ -77,7 +77,13 @@ const ImageTile = memo<{
       <ButtonBase
         onClick={() => onToggle(image)}
         aria-expanded={open}
-        sx={{ width: "100%", flexDirection: "column", alignItems: "stretch", textAlign: "left" }}
+        sx={{
+          width: "100%",
+          flexDirection: "column",
+          alignItems: "stretch",
+          textAlign: "left",
+          "&:active": open ? undefined : HELD_TILE_SX,
+        }}
       >
         <ImageThumb
           data={image.data}

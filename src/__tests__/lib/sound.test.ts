@@ -201,13 +201,31 @@ describe("music", () => {
     it("quickly when other music replaces it", async () => {
       const { audio, player } = await startRain();
       player.update([{ id: "theme" }], [], "reply");
+      await decoded();
       expect(audio.played[0].stopsAt).toBeCloseTo(QUICKLY);
+    });
+
+    it("slowly until the music replacing it is decoded", async () => {
+      const { audio, player } = await startRain();
+      player.update([{ id: "theme" }], [], "reply");
+      expect(audio.played[0].stopsAt).toBeCloseTo(SLOWLY);
+    });
+
+    it("slowly when the music replacing it can't be played", async () => {
+      const { audio, player } = setup();
+      player.load({ rain: soundFile("rain"), theme: soundFile("broken") });
+      player.update([{ id: "rain" }], [], "start");
+      await decoded();
+      player.update([{ id: "theme" }], [], "reply");
+      await decoded();
+      expect(audio.played[0].stopsAt).toBeCloseTo(SLOWLY);
     });
 
     it("quickly when a script stops it and then plays other music", async () => {
       const { audio, player } = await startRain();
       player.update([], [], "script");
       player.update([{ id: "theme" }], [], "script");
+      await decoded();
       expect(audio.played[0].stopsAt).toBeCloseTo(QUICKLY);
     });
 
@@ -443,6 +461,21 @@ describe("a long file", () => {
     expect(audio.playing()).toEqual([]);
     audio.setTime(audio.played[0].stopsAt);
     expect(audio.connected()).toBe(0);
+  });
+
+  it("leaves other music fading slowly when stopped while it's decoded", async () => {
+    const { audio, player } = setup();
+    const release = holdDecoding((file) => file === "theme");
+    player.load({ rain: soundFile("rain"), theme: soundFile("theme") });
+    player.update([{ id: "rain" }], [], "start");
+    await decoded();
+    player.update([{ id: "theme" }], [], "reply");
+    await decoded();
+    player.update([], [], "reply");
+    release();
+    await decoded();
+    expect(audio.played).toHaveLength(1);
+    expect(audio.played[0].stopsAt).toBeCloseTo(1.5);
   });
 
   it("starts from its opening again when restarted before it's decoded", async () => {

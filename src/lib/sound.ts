@@ -271,10 +271,20 @@ export const createSoundPlayer = (
         else playing.gain.gain.value = to;
         return;
       }
-      fading.forEach((old) => end(old, QUICK_FADE));
       const voice = newVoice(track.id, trackLevel(track));
       music.push(voice);
-      startTogether(prepare(voice, find(track.id), true));
+      startTogether(
+        prepare(voice, find(track.id), true).then(
+          (cue) =>
+            cue && {
+              hasOpening: cue.hasOpening,
+              start: (at) => {
+                if (!voice.ended) fading.forEach((old) => end(old, QUICK_FADE));
+                cue.start(at);
+              },
+            },
+        ),
+      );
     });
   };
 

@@ -1,4 +1,4 @@
-import type { RunState } from "./engine";
+import type { RunState, RunStory } from "./engine";
 import type { StateCause } from "./story-view";
 
 export const MAX_RUN_HISTORY = 100;
@@ -33,4 +33,22 @@ export const reduceRunHistory = (history: RunHistory, action: RunHistoryAction):
     case "clear":
       return EMPTY_RUN_HISTORY;
   }
+};
+
+const showsImage = ({ outputLog, pending }: RunState, reference: string) =>
+  [...outputLog, ...(pending ? [pending] : [])].some(({ content }) =>
+    content.includes(`"sequill-picture:${reference}"`),
+  );
+
+/** `images`, and those of `previous` that a step in `history` still shows. */
+export const keepShownImages = (
+  images: RunStory["images"],
+  previous: RunStory["images"],
+  { state, past }: RunHistory,
+): RunStory["images"] => {
+  const states = state ? [...past, state] : past;
+  const kept = Object.entries(previous).filter(
+    ([reference]) => !(reference in images) && states.some((s) => showsImage(s, reference)),
+  );
+  return kept.length ? { ...Object.fromEntries(kept), ...images } : images;
 };

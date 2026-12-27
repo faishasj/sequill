@@ -1,6 +1,7 @@
 {
   "views": {
     "explorer": "Explorer",
+    "assets": "Assets",
     "export": "Export",
     "settings": "Story settings"
   },

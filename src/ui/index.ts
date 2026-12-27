@@ -30,6 +30,7 @@ export * from "./mnemonic-label/mnemonic-label.component";
 export * from "./key-hint";
 export * from "./node-kind-icon";
 export * from "./count-badge/count-badge.component";
+export * from "./filter-field";
 export * from "./hint/hint.component";
 export * from "./field-label/field-label.component";
 export * from "./section/section.component";

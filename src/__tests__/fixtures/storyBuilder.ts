@@ -12,6 +12,7 @@ import {
   newSoundAction,
   PATH_TYPE,
   Sound,
+  StoryImage,
   Story,
   Value,
   Variable,
@@ -155,6 +156,18 @@ export const sound = (id: string, data: Partial<Sound> = {}): Sound => ({
   duration: 1,
   ...data,
 });
+
+export const image = (id: string, data: Partial<StoryImage> = {}): StoryImage => ({
+  id,
+  name: id,
+  file: `${id}.png`,
+  data: `data:image/png;base64,${Buffer.from(id).toString("base64")}`,
+  ...data,
+});
+
+export const picture = (imageId: string): CustomElement => ({ type: "image", image: imageId, children: [{ text: "" }] });
+
+export const embeddedPicture = (url: string): CustomElement => ({ type: "image", url, children: [{ text: "" }] });
 
 export const playMusic = (id: string): ActionGroup[] => [{ actions: [newSoundAction(ACTION.PLAY_MUSIC, id)] }];
 

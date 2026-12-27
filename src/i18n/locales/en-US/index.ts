@@ -10,6 +10,7 @@ import explorerMessages from "./explorer.json";
 import exportMessages from "./export.json";
 import filesMessages from "./files.json";
 import hooksMessages from "./hooks.json";
+import imagesMessages from "./images.json";
 import inspectorMessages from "./inspector.json";
 import labelsMessages from "./labels.json";
 import licensesMessages from "./licenses.json";
@@ -51,6 +52,7 @@ export const enUS = {
   export: exportMessages,
   files: filesMessages,
   hooks: hooksMessages,
+  images: imagesMessages,
   inspector: inspectorMessages,
   labels: labelsMessages,
   licenses: licensesMessages,

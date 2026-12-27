@@ -87,8 +87,8 @@ export const ExportTab: React.FC = () => {
   const goToSetting = useCallback(
     (field: ExportSummaryRow["field"]) =>
       setLayout(
-        field === "sounds"
-          ? { sidebarView: "explorer", explorerFocus: "sounds" }
+        field === "images" || field === "sounds"
+          ? { sidebarView: "assets", assetsFocus: field }
           : { sidebarView: "settings", settingsFocus: field },
       ),
     [setLayout],
@@ -144,10 +144,11 @@ export const ExportTab: React.FC = () => {
   }, [record.filePath, setLayout, t]);
 
   const summary = getExportSummary(story);
-  const zipEntries = useMemo(
-    () => (format === "zip" ? getZipEntries(compileStory(story, getCompileOptions("zip"))) : []),
-    [story, format],
-  );
+  const zipPaths = useMemo(() => {
+    if (format !== "zip") return [];
+    const entries = getZipEntries(compileStory(story, getCompileOptions("zip")));
+    return [...new Set(entries.map(({ path }) => (path.startsWith("images/") ? "images/" : path)))];
+  }, [story, format]);
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: "14px", p: "14px 12px 16px" }}>
@@ -184,10 +185,10 @@ export const ExportTab: React.FC = () => {
             <Box component="li" sx={{ overflowWrap: "anywhere" }}>
               {getExportFileName(story.title, "zip")}
             </Box>
-            {zipEntries.map(({ path }, i) => (
+            {zipPaths.map((path, i) => (
               <Box component="li" key={path}>
                 <Box component="span" aria-hidden sx={{ color: "text.secondary" }}>
-                  {i === zipEntries.length - 1 ? "└ " : "├ "}
+                  {i === zipPaths.length - 1 ? "└ " : "├ "}
                 </Box>
                 {path}
               </Box>

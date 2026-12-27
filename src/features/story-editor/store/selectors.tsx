@@ -1,8 +1,8 @@
 import { RootState, selectLocale } from "@store";
 import { t } from "@i18n";
 import { createSelector } from "reselect";
-import { Node, Portal, Sound, StoryComment } from "@models";
-import { countProblems, getNodeLabel, getScriptFunctions, getStoryJson, getStoryProblems, NodeLabels } from "@utils";
+import { Node, Portal, Sound, StoryComment, StoryImage } from "@models";
+import { countProblems, getImageUses, getNodeLabel, getScriptFunctions, getStoryJson, getStoryProblems, NodeLabels } from "@utils";
 
 export const selectStory = (state: RootState) => state.story;
 export const selectNodes = (state: RootState) => state.story.nodes;
@@ -16,6 +16,10 @@ export const selectSelectedNodeId = (state: RootState) =>
     ? state.selectedNodeIds[0]
     : null;
 export const selectLoadCount = (state: RootState) => state.loadCount;
+
+const WINDOW_ID = crypto.randomUUID();
+/** Tells a paste into the open story from one into another story, or another copy of it. */
+export const selectClipboardSource = (state: RootState) => `${WINDOW_ID}:${state.loadCount}`;
 export const selectSelectedNode = (state: RootState) => {
   const id = selectSelectedNodeId(state);
   return id === null ? undefined : state.story.nodes.find((n) => n.id === id);
@@ -39,6 +43,11 @@ export const selectPortals = (state: RootState) =>
 const NO_COMMENTS: StoryComment[] = [];
 export const selectComments = (state: RootState) =>
   state.story.comments ?? NO_COMMENTS;
+const NO_IMAGES: StoryImage[] = [];
+export const selectImages = (state: RootState) => state.story.images ?? NO_IMAGES;
+export const selectImageUses = createSelector([selectNodes], getImageUses);
+export const selectImageData = createSelector([selectImages], (images) => new Map(images.map(({ id, data }) => [id, data])));
+
 const NO_SOUNDS: Sound[] = [];
 export const selectSounds = (state: RootState) => state.story.sounds ?? NO_SOUNDS;
 export const selectActivePortalId = (state: RootState) =>

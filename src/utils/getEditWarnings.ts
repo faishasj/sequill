@@ -1,5 +1,6 @@
 import { NodeData, Path, PATH_TYPE, Story } from "@models";
 import { getContentLinks, getPathsSelecting } from "./getNodeChoices";
+import { getImageUses } from "./images";
 import { getSoundNameCheck, getSoundUses, getVariableUses } from "./getStoryProblems";
 import { t } from "@i18n";
 
@@ -52,4 +53,9 @@ export const getSoundDeletionWarning = (story: Story, soundId: string): string |
     !!name && getSoundNameCheck(story.script)(name) && t("warnings.soundInScript"),
   ].filter((use): use is string => !!use);
   return uses.length ? uses.join(" ") : null;
+};
+
+export const getImageDeletionWarning = (story: Story, imageId: string): string | null => {
+  const nodes = getImageUses(story.nodes).get(imageId)?.length ?? 0;
+  return nodes ? t("images.stillUsed", { count: nodes }) : null;
 };

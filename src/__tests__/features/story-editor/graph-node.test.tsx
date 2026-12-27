@@ -8,7 +8,7 @@ import { GraphNode } from "@features/story-editor/components";
 import { Node, NodeData, PATH_TYPE, Story } from "@models";
 import { useStore } from "@store";
 import { getNodeMinHeight } from "@utils";
-import { node, path, playMusic, playSound, portalRef, set, sound, stopMusic, textVariable } from "../../fixtures/storyBuilder";
+import { image, node, path, picture, playMusic, playSound, portalRef, set, sound, stopMusic, textVariable } from "../../fixtures/storyBuilder";
 import { installEditorDom, openStory, undo } from "../../helpers/editor";
 import { renderWithTheme } from "../../helpers/renderWithTheme";
 
@@ -107,6 +107,11 @@ describe("GraphNode", () => {
     expect(shown()).toBe("a.png");
     fireEvent.click(screen.getByLabelText("Previous image"));
     expect(shown()).toBe("b.png");
+  });
+
+  it("shows the story's images", () => {
+    setup({ content: { children: [picture("hall")] } }, { images: [image("hall")] });
+    expect(canvasNode().querySelector("img").getAttribute("src")).toBe(image("hall").data);
   });
 
   it("names the portal it calls, or says it's missing", () => {

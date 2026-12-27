@@ -1,4 +1,5 @@
 import type { Story } from "@models";
+import { isStoryImage } from "./images";
 import { normalizeStory } from "./nodeRoles";
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
@@ -6,8 +7,11 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 
 const isSound = (value: unknown) => isObject(value) && typeof value.id === "string" && typeof value.name === "string";
 
+const isListOf = (value: unknown, isItem: (item: unknown) => boolean) =>
+  value === undefined || (Array.isArray(value) && value.every(isItem));
+
 /**
- * Validate top-level lists, sounds and normalization only; the story error boundary handles malformed contents
+ * Validate top-level lists, images, sounds and normalization only; the story error boundary handles malformed contents
  * that fail to render.
  */
 export const isStoryData = (value: unknown): value is Story => {
@@ -16,7 +20,8 @@ export const isStoryData = (value: unknown): value is Story => {
     !Array.isArray(value.nodes) ||
     !Array.isArray(value.paths) ||
     !Array.isArray(value.variables) ||
-    (value.sounds !== undefined && !(Array.isArray(value.sounds) && value.sounds.every(isSound)))
+    !isListOf(value.sounds, isSound) ||
+    !isListOf(value.images, isStoryImage)
   ) {
     return false;
   }

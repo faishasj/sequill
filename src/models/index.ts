@@ -2,6 +2,7 @@ export * from "./actions.model";
 export * from "./comments.model";
 export * from "./comparators.model";
 export * from "./conditions.model";
+export * from "./images.model";
 export * from "./paths.model";
 export * from "./nodes.model";
 export * from "./slate.model";

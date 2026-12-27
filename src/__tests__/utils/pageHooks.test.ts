@@ -32,6 +32,7 @@ const runStory: RunStory = {
   },
   meaningThreshold: 25,
   errorMessages: [],
+  images: {},
   sounds: [],
 };
 

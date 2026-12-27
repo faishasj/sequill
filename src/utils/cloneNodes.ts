@@ -1,10 +1,14 @@
 import { XYPosition } from "@xyflow/react";
-import { Node, Path, StoryComment } from "@models";
+import { Node, Path, StoryComment, StoryImage } from "@models";
+import { isStoryImage } from "./images";
 
 export interface NodeClipboard {
   nodes: Node[];
   paths: Path[];
   comments?: StoryComment[];
+  images?: StoryImage[];
+  /** The open story it was copied from. */
+  source?: string;
 }
 
 /** Clipboard data type for copied nodes; only Chromium clipboards (this app) can read it. */
@@ -41,8 +45,15 @@ export const parseNodeClipboard = (text: string): NodeClipboard | null => {
   const clip = value as Partial<NodeClipboard> | null;
   if (!clip || !Array.isArray(clip.nodes) || !Array.isArray(clip.paths)) return null;
   const comments = Array.isArray(clip.comments) ? clip.comments : [];
+  const images = Array.isArray(clip.images) ? clip.images.filter(isStoryImage) : [];
   return clip.nodes.length > 0 || comments.length > 0
-    ? { nodes: clip.nodes, paths: clip.paths, comments }
+    ? {
+        nodes: clip.nodes,
+        paths: clip.paths,
+        comments,
+        ...(images.length && { images }),
+        ...(typeof clip.source === "string" && { source: clip.source }),
+      }
     : null;
 };
 
@@ -51,7 +62,7 @@ export const parseNodeClipboard = (text: string): NodeClipboard | null => {
  * inside a portal.
  */
 export const cloneNodes = (
-  { nodes, paths, comments = [] }: NodeClipboard,
+  { nodes, paths, comments = [], images }: NodeClipboard,
   offset: XYPosition,
   portalMembership: string | undefined,
 ): NodeClipboard => {
@@ -83,5 +94,6 @@ export const cloneNodes = (
       position: { x: c.position.x + offset.x, y: c.position.y + offset.y },
       ...(portalMembership ? { portalMembership } : {}),
     })),
+    ...(images && { images }),
   };
 };

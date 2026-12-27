@@ -33,7 +33,8 @@ Use a fresh test account or virtual machine so you can check the first launch. I
 - [ ] File › Open example › The Last Light (Inkwell) opens, asking first about the unsaved changes if there are any
 - [ ] The Run tab plays it: type a reply that matches by meaning rather than word for word (it uses the Small meaning model), and pick a choice
 - [ ] Story settings › Replies: switch the meaning model to Large, then Run again and type a reply. It matches with no "meaning model failed to load" error
-- [ ] Explorer › Sounds: add an mp3 and an ogg, set **Play music** to the mp3 and **Play sound** to the ogg in a node's On enter, and run the story: both play, the music loops, and mute silences them. **Set volume** and **Stop music** in later nodes fade the music
+- [ ] Assets › Images: add a picture, insert it in two nodes with the Content tab's **Image** button, then open it and **Replace…** it: both nodes show the new one
+- [ ] Assets › Sounds: add an mp3 and an ogg, set **Play music** to the mp3 and **Play sound** to the ogg in a node's On enter, and run the story: both play, the music loops, and mute silences them. **Set volume** and **Stop music** in later nodes fade the music
 - [ ] Every other example opens and runs to its first choice or reply, with its fonts and pictures
 - [ ] Settings › Images: in all four positions, a canvas node with a photo and one with an SVG that has only a `viewBox` show their image, and double-clicking the node's bottom edge fits its height without cutting off the text
 - [ ] Save the example as a file, quit, reopen Sequill: it's under Recent on the Welcome screen and opens from there

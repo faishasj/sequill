@@ -7,6 +7,7 @@ import {
   getStoryFileName,
   getZipEntries,
 } from "../export-files";
+import { IMAGE_MIME_TYPES } from "../image-files";
 import { SOUND_EXTENSIONS, toSoundFile } from "../sound-files";
 import { isLanguageSetting, resolveLocale } from "../i18n/locale";
 import { MEANING_MODELS } from "../meaning-models";
@@ -479,10 +480,8 @@ export const createWebMenuAPI = (): MenuAPI => {
     showAppMenu: () => undefined,
 
     selectImageFile: async () => {
-      const file = await pickFile(
-        "image/jpeg,image/png,image/gif,image/webp,image/svg+xml",
-      );
-      return file ? readAsDataUrl(file) : null;
+      const file = await pickFile(Object.values(IMAGE_MIME_TYPES).join(","));
+      return file ? { name: file.name, data: await readAsDataUrl(file) } : null;
     },
     selectSoundFile: async (onPicked) => {
       const file = await pickFile(SOUND_EXTENSIONS.map((extension) => `.${extension}`).join(","));
@@ -501,8 +500,8 @@ export const createWebMenuAPI = (): MenuAPI => {
       try {
         if (format === "zip") {
           const zip = new JSZip();
-          getZipEntries(files).forEach(({ path, content }) =>
-            zip.file(path, content),
+          getZipEntries(files).forEach(({ path, content, base64 }) =>
+            zip.file(path, content, { base64 }),
           );
           downloadFile(
             fileName,

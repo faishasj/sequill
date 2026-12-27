@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer, IpcRendererEvent } from "electron";
 import { UserData } from "./store/slices/user-data-slice";
 import type { ColorMode, UiScale } from "./color-mode";
 import type { ExportFiles, ExportFormat } from "./export-files";
+import type { ImageFile } from "./image-files";
 import type { SoundFileRead } from "./sound-files";
 import type { DocsPage } from "./docs-links";
 import type { ThirdPartyLicense } from "./third-party-licenses";
@@ -186,7 +187,7 @@ contextBridge.exposeInMainWorld("menuAPI", {
     return () => ipcRenderer.off("menu-open-example", handler);
   },
 
-  selectImageFile: async (): Promise<string | null> => {
+  selectImageFile: async (): Promise<ImageFile | null> => {
     return await ipcRenderer.invoke("select-image-file");
   },
 

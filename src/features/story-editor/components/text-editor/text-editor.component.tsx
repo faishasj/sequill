@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { t as translate } from "@i18n";
 import { Fragment, createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
 import isHotkey from "is-hotkey";
 import {
@@ -74,6 +75,7 @@ import {
   CustomElementAligns,
   CustomElementLists,
   Condition,
+  StoryImage,
   Variable,
 } from "@models";
 import {
@@ -81,6 +83,7 @@ import {
   TagTarget,
   VARIABLE_CLASS,
   addBranch,
+  addImageFiles,
   escapeBranch,
   getBranchLabel,
   getProseResolver,
@@ -94,6 +97,7 @@ import {
   insertImage,
   isBranch,
   isLinkActive,
+  mergeImages,
   removeBranch,
   setBranchConditions,
   setConditionalRandom,
@@ -108,8 +112,11 @@ import {
   withUndoHandlers,
 } from "@utils";
 import { useStore } from "@store";
-import { selectNodeLabels, selectNodes, selectVariables } from "@features/story-editor/store";
+import { selectClipboardSource, selectImageData, selectImages, selectNodeLabels, selectNodes, selectVariables } from "@features/story-editor/store";
+import type { ImageFile } from "../../../../image-files";
 import { useShallow } from "zustand/react/shallow";
+import { useImagePicker } from "../../hooks/use-image-picker";
+import { ImagePicker } from "../image-picker";
 import {
   ConditionList,
   blankCondition,
@@ -129,6 +136,30 @@ const BranchContext = createContext<{
   nodeLabels: NodeLabels;
   openBranch: (path: Path) => void;
 }>({ variables: [], nodeLabels: {}, openBranch: () => undefined });
+
+const addImagesWith = async (added: StoryImage[], undoName: string, insert: () => void) => {
+  if (!added.length) {
+    insert();
+    return;
+  }
+  const { addImage, beginBatch, commitBatch } = useStore.getState();
+  beginBatch(undoName);
+  try {
+    added.forEach(addImage);
+    insert();
+    // Slate reports its edits in a microtask.
+    await Promise.resolve();
+  } finally {
+    commitBatch();
+  }
+};
+
+const insertImageFiles = (editor: CustomEditor, files: ImageFile[]) => {
+  const { added, ids } = addImageFiles(selectImages(useStore.getState()), files);
+  void addImagesWith(added, translate("undo.insertImage"), () =>
+    ids.forEach((image) => insertImage(editor, { image })),
+  );
+};
 
 const isValidPoint = (editor: Editor, point: Point): boolean => {
   if (!SlateNode.has(editor, point.path)) return false;
@@ -165,14 +196,34 @@ export const TextEditor: React.FC<{
   useLayoutEffect(() => {
     undoHandlers.current = { onUndo, onRedo };
   }, [onUndo, onRedo]);
-  const editor = useMemo(
-    () =>
-      withUndoHandlers(
-        withConditionals(withLinks(withImages(withHistory(withReact(createEditor() as Editor))))),
-        undoHandlers,
-      ),
-    [],
-  );
+  const pickImage = useImagePicker();
+  const mounted = useRef(false);
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  const editor = useMemo(() => {
+    const withStoryImages: CustomEditor = withImages(withHistory(withReact(createEditor() as Editor)), {
+      copyImages: (ids) => {
+        const state = useStore.getState();
+        return {
+          images: selectImages(state).filter(({ id }) => ids.includes(id)),
+          source: selectClipboardSource(state),
+        };
+      },
+      insertFiles: (files) => {
+        if (mounted.current) insertImageFiles(withStoryImages, files);
+      },
+      addCopied: ({ images, source }, insert) => {
+        const state = useStore.getState();
+        const { added, ids } = mergeImages(selectImages(state), images, source === selectClipboardSource(state));
+        void addImagesWith(added, translate("undo.paste"), () => insert(ids));
+      },
+    });
+    return withUndoHandlers(withConditionals(withLinks(withStoryImages)), undoHandlers);
+  }, []);
 
   const branchContext = useMemo(
     () => ({ variables: conditionVariables ?? [], nodeLabels, openBranch: setOpenBranchPath }),
@@ -218,10 +269,10 @@ export const TextEditor: React.FC<{
     syncing.current = false;
   }, [editor, initialValue]);
 
-  const handleInsertImage = useCallback(async () => {
-    const dataUrl = await window.menuAPI.selectImageFile();
-    if (dataUrl) insertImage(editor, dataUrl);
-  }, [editor]);
+  const handleAddImage = useCallback(async () => {
+    const file = await pickImage();
+    if (file && mounted.current) insertImageFiles(editor, [file]);
+  }, [editor, pickImage]);
 
   return (
     <Box
@@ -272,17 +323,7 @@ export const TextEditor: React.FC<{
           <TagButton />
           {conditionVariables && <ConditionButton onInsert={setOpenBranchPath} />}
           {variables && <VariableButton variables={variables} />}
-          <Tooltip title={t("textEditor.imageTooltip")}>
-            <ToolbarButton
-              onMouseDown={(e) => {
-                e.preventDefault();
-                handleInsertImage();
-              }}
-            >
-              <ImageIcon sx={{ fontSize: "12px" }} />
-              {t("textEditor.image")}
-            </ToolbarButton>
-          </Tooltip>
+          <ImageButton onAdd={handleAddImage} />
         </Box>
         <TagHint>
         <Editable
@@ -620,10 +661,11 @@ const Image: React.FC<RenderElementProps> = ({
   const selected = useSelected();
   const focused = useFocused();
   const active = selected && focused;
+  const src = useStore(selectImageData).get(element.image) ?? element.url;
   return (
     <div {...attributes}>
       <div contentEditable={false} className={active ? "sq-image sq-image--selected" : "sq-image"}>
-        <img src={element.url} />
+        <img src={src} />
         {active && (
           // Focusing it would blur the editor and unmount it before the click; Delete and Backspace cover the keyboard.
           <ButtonBase
@@ -1053,6 +1095,49 @@ const VariableButton: React.FC<{ variables: Variable[] }> = ({ variables }) => {
           />
         ))}
       </Menu>
+    </>
+  );
+};
+
+const ImageButton: React.FC<{ onAdd: () => void }> = ({ onAdd }) => {
+  const { t } = useTranslation();
+  const editor = useSlate();
+  const hasImages = useStore(selectImages).length > 0;
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+
+  const close = () => {
+    setAnchor(null);
+    ReactEditor.focus(editor as ReactEditor);
+  };
+
+  return (
+    <>
+      <Tooltip title={t("textEditor.imageTooltip")}>
+        <ToolbarButton
+          aria-label={t("textEditor.image")}
+          aria-haspopup={hasImages ? "dialog" : undefined}
+          aria-expanded={hasImages ? !!anchor : undefined}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={(e) => (hasImages ? setAnchor(e.currentTarget) : onAdd())}
+        >
+          <ImageIcon sx={{ fontSize: "12px" }} />
+          {t("textEditor.image")}
+        </ToolbarButton>
+      </Tooltip>
+      {anchor && (
+        <ImagePicker
+          anchorEl={anchor}
+          onClose={close}
+          onPick={(image) => {
+            insertImage(editor, { image });
+            close();
+          }}
+          onAdd={() => {
+            close();
+            onAdd();
+          }}
+        />
+      )}
     </>
   );
 };

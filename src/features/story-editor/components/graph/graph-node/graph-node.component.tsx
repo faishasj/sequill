@@ -35,7 +35,6 @@ import {
   pathHandleId,
 } from "@utils";
 import { selectImagePosition, useStore } from "@store";
-import { useShallow } from "zustand/react/shallow";
 import {
   selectAnyPathSelected,
   selectImageData,
@@ -92,7 +91,7 @@ export const GraphNode: React.FC<NodeProps<Node>> = ({
   const variables = useStore(selectVariables);
   const sounds = useStore(selectSounds);
   const imageData = useStore(selectImageData);
-  const nodeLabels = useStore(useShallow(selectNodeLabels));
+  const nodeLabels = useStore(selectNodeLabels);
   const selectedNodeIds = useStore(selectSelectedNodeIds);
   const imagePosition = useStore(selectImagePosition);
   const remeasureNode = useRemeasureNode();

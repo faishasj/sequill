@@ -4,7 +4,6 @@ import { Box, Typography, useTheme } from "@mui/material";
 import { Variable } from "@models";
 import { getRunValueLabel, getVariableLabel } from "@utils";
 import { useStore } from "@store";
-import { useShallow } from "zustand/react/shallow";
 import { selectNodeLabels } from "@features/story-editor/store";
 import { RuntimeVariableMap } from "../../../../../lib/runtime";
 import { VariableIcon } from "@ui";
@@ -25,7 +24,7 @@ export const VariableInspector: React.FC<VariableInspectorProps> = ({
   storyVariables,
 }) => {
   const { t } = useTranslation();
-  const nodeLabels = useStore(useShallow(selectNodeLabels));
+  const nodeLabels = useStore(selectNodeLabels);
   const theme = useTheme();
 
   const userVars = storyVariables.filter((v) => !v.isMagic);

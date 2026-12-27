@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import React, { useCallback } from "react";
+import React, { memo, useCallback } from "react";
 import {
   Box,
   ButtonBase,
@@ -140,15 +140,15 @@ export const GroupToggle: React.FC<{
   </ButtonBase>
 );
 
-export const NodeRow: React.FC<{
+export const NodeRow = memo<{
   node: Node;
   label: string;
   depth: 1 | 2;
   selected: boolean;
-  onClick: (e: React.MouseEvent) => void;
-  onDoubleClick: () => void;
-  onMenu: (position: ContextMenuPosition) => void;
-}> = ({ node, label, depth, selected, onClick, onDoubleClick, onMenu }) => {
+  onClick: (e: React.MouseEvent, node: Node) => void;
+  onDoubleClick: (node: Node) => void;
+  onMenu: (node: Node, position: ContextMenuPosition) => void;
+}>(function NodeRow({ node, label, depth, selected, onClick, onDoubleClick, onMenu }) {
   const theme = useTheme();
   const kind = getNodeKind(node);
   const kindColor = theme.palette.tokens[kind.tone];
@@ -157,9 +157,9 @@ export const NodeRow: React.FC<{
     <ListItemButton
       data-explorer-item={node.id}
       selected={selected}
-      onClick={onClick}
-      onDoubleClick={onDoubleClick}
-      {...rowMenuProps(onMenu)}
+      onClick={(e) => onClick(e, node)}
+      onDoubleClick={() => onDoubleClick(node)}
+      {...rowMenuProps((position) => onMenu(node, position))}
       sx={{ height: ROW_HEIGHT, pl: indent(depth), pr: "12px", gap: "8px" }}
     >
       <NodeKindIcon glyph={kind.glyph} sx={{ color: selected ? "inherit" : kindColor }} />
@@ -173,15 +173,15 @@ export const NodeRow: React.FC<{
       )}
     </ListItemButton>
   );
-};
+});
 
-export const CommentRow: React.FC<{
+export const CommentRow = memo<{
   comment: StoryComment;
   depth: 1 | 2;
   selected: boolean;
-  onClick: (e: React.MouseEvent) => void;
-  onMenu: (position: ContextMenuPosition) => void;
-}> = ({ comment, depth, selected, onClick, onMenu }) => {
+  onClick: (e: React.MouseEvent, comment: StoryComment) => void;
+  onMenu: (comment: StoryComment, position: ContextMenuPosition) => void;
+}>(function CommentRow({ comment, depth, selected, onClick, onMenu }) {
   const { t } = useTranslation();
   const theme = useTheme();
   const label = getCommentLabel(comment);
@@ -190,8 +190,8 @@ export const CommentRow: React.FC<{
     <ListItemButton
       data-explorer-item={comment.id}
       selected={selected}
-      onClick={onClick}
-      {...rowMenuProps(onMenu)}
+      onClick={(e) => onClick(e, comment)}
+      {...rowMenuProps((position) => onMenu(comment, position))}
       sx={{ height: ROW_HEIGHT, pl: indent(depth), pr: "12px", gap: "8px" }}
     >
       <CommentIcon
@@ -209,7 +209,7 @@ export const CommentRow: React.FC<{
       </Typography>
     </ListItemButton>
   );
-};
+});
 
 export const EmptyRow: React.FC<{ depth: 1 | 2; children: React.ReactNode }> = ({
   depth,

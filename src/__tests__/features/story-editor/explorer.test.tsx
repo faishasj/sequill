@@ -6,6 +6,7 @@ import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ReactFlowProvider } from "@xyflow/react";
 import { Explorer } from "@features/story-editor/components";
+import { PSEUDO_LOCALE, setLocale } from "@i18n";
 import { newComment, newForkNode } from "@models";
 import { useStore } from "@store";
 import { node, portalRef } from "../../fixtures/storyBuilder";
@@ -79,6 +80,13 @@ it("lists a fork by its name", () => {
     }),
   );
   expect(row("Where to? FORK")).toBeInTheDocument();
+});
+
+it("follows a change of language", async () => {
+  await act(() => setLocale(PSEUDO_LOCALE));
+  expect(screen.queryByRole("button", { name: nodeRow })).not.toBeInTheDocument();
+  await act(() => setLocale("en-US"));
+  expect(row(nodeRow)).toBeInTheDocument();
 });
 
 describe("following the selection", () => {
@@ -190,4 +198,16 @@ it("resizes Variables", async () => {
   await userEvent.keyboard("{ArrowUp}");
   expect(height()).toBe(before + 16);
   expect(handle).toHaveAttribute("aria-valuemax", String(800 - 80));
+});
+
+describe("selecting a range", () => {
+  it("extends from the node selected last, after the story has changed", async () => {
+    const user = userEvent.setup();
+    act(() => useStore.getState().addNode(node("cellar", "Cellar")));
+    await user.click(row("Start START"));
+    act(() => useStore.getState().addNode(node("attic", "Attic")));
+    await user.keyboard("{Shift>}");
+    await user.click(row("Attic"));
+    expect(useStore.getState().selectedNodeIds).toEqual(["start", "callsInn", "cellar", "attic"]);
+  });
 });

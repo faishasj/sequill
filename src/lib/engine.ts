@@ -30,6 +30,7 @@ import { getImageReference, getUsedImages } from "../utils/images";
 import { getProseResolver } from "../utils/highlightVariables";
 import { isBranch, isConditional } from "../utils/withConditionals";
 import { getPageVariables } from "../utils/pageHooks";
+import { groupPathsBySource } from "../utils/routePath";
 import { getMeaningModelInfo } from "../meaning-models";
 import { isSoundData } from "../sound-files";
 
@@ -159,6 +160,7 @@ export const buildRunStory = (story: Story): RunStory => {
       return content;
     }, []);
 
+  const outgoing = groupPathsBySource(story.paths);
   const nodes: Record<string, RunNode> = {};
   story.nodes.forEach((node) => {
     const { data } = node;
@@ -186,13 +188,11 @@ export const buildRunStory = (story: Story): RunStory => {
       transitions:
         data.isEndNode || data.isPortalExit
           ? []
-          : story.paths
-              .filter((p) => p.source === node.id)
-              .map((p) => ({
-                to: p.target,
-                requires: (p.data?.conditions ?? []).map(toRunCondition),
-                ...(data.isForkNode && data.random && p.data?.weight !== undefined && { weight: p.data.weight }),
-              })),
+          : (outgoing.get(node.id) ?? []).map((p) => ({
+              to: p.target,
+              requires: (p.data?.conditions ?? []).map(toRunCondition),
+              ...(data.isForkNode && data.random && p.data?.weight !== undefined && { weight: p.data.weight }),
+            })),
     };
   });
 

@@ -8,6 +8,7 @@ import {
   selectPortalPaths,
   selectActivePortalId,
   selectExplorerGroups,
+  selectNodeLabels,
   selectProblemGroups,
   selectComments,
   selectActiveGraphComments,
@@ -15,6 +16,7 @@ import {
 import { RootState, selectColorMode, selectStoryExport } from "@store";
 import { PSEUDO_LOCALE, setLocale } from "@i18n";
 import { DEFAULT_NEW_NODE, newComment, Node, Path } from "@models";
+import { node as contentNode } from "../fixtures/storyBuilder";
 import { initialLayoutState } from "../../store/slices/layout-slice";
 
 const makeState = (
@@ -548,5 +550,17 @@ describe("selectProblemGroups", () => {
   it("memoizes: returns same reference when inputs unchanged", () => {
     const state = withCss(".nigth {}");
     expect(selectProblemGroups(state)).toBe(selectProblemGroups(state));
+  });
+});
+
+describe("selectNodeLabels", () => {
+  const labelsOf = (a: string, b: string) =>
+    selectNodeLabels(makeState([], null, [contentNode("a", "", { name: a }), contentNode("b", "", { name: b })]));
+
+  it("returns the same labels until one changes", () => {
+    const labels = labelsOf("Hall", "Attic");
+    expect(labels).toEqual({ a: "Hall", b: "Attic" });
+    expect(labelsOf("Hall", "Attic")).toBe(labels);
+    expect(labelsOf("Hall", "Cellar")).toEqual({ a: "Hall", b: "Cellar" });
   });
 });

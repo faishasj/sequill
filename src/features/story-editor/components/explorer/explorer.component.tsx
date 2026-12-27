@@ -155,6 +155,8 @@ const StoryExplorer: React.FC = () => {
       portalEntries: entries,
     };
   }, [groups, portals, parsed, filtering]);
+  const rowsRef = useRef({ mainRows, mainComments, portalEntries });
+  rowsRef.current = { mainRows, mainComments, portalEntries };
 
   /**
    * Range/toggle selection is limited to the current graph; reset the range anchor after external
@@ -168,6 +170,8 @@ const StoryExplorer: React.FC = () => {
       toggleItem: (id: string) => void,
       reveal: () => void,
     ) => {
+      const { mainRows, mainComments, portalEntries } = rowsRef.current;
+      const { activePortalId, selectedNodeIds, selectedCommentIds } = useStore.getState();
       const inGraph = (membership ?? null) === activePortalId;
       const setAnchor = (anchorId: string) => {
         const { selectedNodeIds: nodes, selectedCommentIds: comments } = useStore.getState();
@@ -201,7 +205,7 @@ const StoryExplorer: React.FC = () => {
       reveal();
       setAnchor(id);
     },
-    [activePortalId, selectedNodeIds, selectedCommentIds, mainRows, mainComments, portalEntries, setSelection],
+    [setSelection],
   );
 
   const onNodeClick = useCallback(
@@ -415,9 +419,9 @@ const StoryExplorer: React.FC = () => {
                   label={label}
                   depth={1}
                   selected={selectedNodeIds.includes(node.id)}
-                  onClick={(e) => onNodeClick(e, node)}
-                  onDoubleClick={() => onNodeDoubleClick(node)}
-                  onMenu={(position) => onNodeMenu(node, position)}
+                  onClick={onNodeClick}
+                  onDoubleClick={onNodeDoubleClick}
+                  onMenu={onNodeMenu}
                 />
               ))}
               {mainComments.map((comment) => (
@@ -426,8 +430,8 @@ const StoryExplorer: React.FC = () => {
                   comment={comment}
                   depth={1}
                   selected={selectedCommentIds.includes(comment.id)}
-                  onClick={(e) => onCommentClick(e, comment)}
-                  onMenu={(position) => onCommentMenu(comment, position)}
+                  onClick={onCommentClick}
+                  onMenu={onCommentMenu}
                 />
               ))}
               {mainRows.length === 0 && mainComments.length === 0 && (

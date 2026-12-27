@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { useState } from "react";
+import { memo, useState } from "react";
 import { Menu, MenuItem, Tooltip, useTheme } from "@mui/material";
 import { MiniMap, Panel, ReactFlowState, useStore as useFlowStore } from "@xyflow/react";
 
@@ -20,7 +20,7 @@ const selectMaxZoom = (s: ReactFlowState) => s.maxZoom;
 
 const toPercent = (zoom: number) => Math.round(zoom * 100);
 
-export const CanvasControls: React.FC = () => {
+export const CanvasControls = memo(function CanvasControls() {
   const { t } = useTranslation();
   const { tokens } = useTheme().palette;
   const commentCount = useStore((s) => selectActiveGraphComments(s).length);
@@ -134,4 +134,4 @@ export const CanvasControls: React.FC = () => {
       />
     </>
   );
-};
+});

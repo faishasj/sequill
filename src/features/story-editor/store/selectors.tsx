@@ -1,6 +1,7 @@
 import { RootState, selectLocale } from "@store";
 import { t } from "@i18n";
 import { createSelector } from "reselect";
+import { shallow } from "zustand/shallow";
 import { Node, Portal, Sound, StoryComment, StoryImage } from "@models";
 import { countProblems, getImageUses, getNodeLabel, getScriptFunctions, getStoryJson, getStoryProblems, NodeLabels } from "@utils";
 
@@ -59,13 +60,15 @@ export const selectActiveGraphComments = createSelector(
     comments.filter((c) => (c.portalMembership ?? null) === activePortalId),
 );
 
-/** Node labels by ID. Subscribe with `useShallow`; locale changes must invalidate text selectors. */
-
-export const selectNodeLabels = createSelector([selectNodes, selectPortals, selectLocale], (nodes, portals) =>
-  nodes.reduce<NodeLabels>((labels, n) => {
-    labels[n.id] = getNodeLabel(n, portals);
-    return labels;
-  }, {}),
+/** Node labels by ID, the same object until a label changes; locale changes must invalidate text selectors. */
+export const selectNodeLabels = createSelector(
+  [selectNodes, selectPortals, selectLocale],
+  (nodes, portals) =>
+    nodes.reduce<NodeLabels>((labels, n) => {
+      labels[n.id] = getNodeLabel(n, portals);
+      return labels;
+    }, {}),
+  { memoizeOptions: { resultEqualityCheck: shallow } },
 );
 
 export const selectMainNodes = createSelector([selectNodes], (nodes) =>

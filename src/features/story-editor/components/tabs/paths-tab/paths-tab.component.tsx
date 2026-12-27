@@ -24,6 +24,8 @@ import {
   AlertDialogProps,
   Checkbox,
   ChevronRightIcon,
+  ContextMenuAction,
+  ContextMenuPosition,
   DragIndicatorIcon,
   FieldRow,
   Hint,
@@ -33,6 +35,7 @@ import {
   SkipForwardSolidIcon,
   TextCursorInputGlyphIcon,
   TrashIcon,
+  useRowMenu,
 } from "@ui";
 import {
   Condition,
@@ -48,6 +51,7 @@ import {
 } from "@models";
 import {
   selectNodes,
+  selectPastedIds,
   selectPortals,
   selectSelectedNode,
   selectSelectedNodePaths,
@@ -74,15 +78,18 @@ import {
   isContentless,
   moveItem,
 } from "@utils";
+import { useCopiedIds, useInspectorClipboard } from "../../../hooks/use-inspector-clipboard";
 import { useRevealNode } from "../../../hooks/use-reveal-node";
 import { VariableMeaningTests } from "../meaning-test/meaning-test.component";
 import { MeaningRows } from "./meaning-rows.component";
 import {
+  CardButtons,
   CardLabel,
   ConditionList,
   InspectorCard,
   blankCondition,
   iconButtonSx,
+  pastedSx,
   ruleSx,
   smallButtonSx,
 } from "../inspector-card/inspector-card.component";
@@ -129,6 +136,7 @@ export const PathsTab = () => {
   const selectedNodePaths = useStore(selectSelectedNodePaths);
   const updateNode = useStore(doUpdateNode);
   const updatePath = useStore(doUpdatePath);
+  const deletePath = useStore(doDeletePath);
   const reorderNodePaths = useStore(doReorderNodePaths);
 
   const variableList = useMemo(
@@ -226,6 +234,25 @@ export const PathsTab = () => {
     [isRandom, selectedNodePaths],
   );
 
+  const clipboard = useInspectorClipboard();
+  const [copiedIds, setCopiedIds] = useCopiedIds();
+  const pastedIds = useStore(selectPastedIds);
+  const { open: openMenu, element: menu } = useRowMenu();
+  const canPaste = useStore(() => clipboard.canPastePaths(selectedNode));
+
+  const copy = (paths: Path[]) => {
+    clipboard.copyPaths(selectedNode, paths);
+    setCopiedIds(paths.map((p) => p.id));
+  };
+  const paste = () => clipboard.pastePaths(selectedNode.id);
+
+  const sectionMenu: ContextMenuAction[] = [
+    ...(selectedNodePaths.length
+      ? [{ label: t("inspector.paths.copyAllPaths"), action: () => copy(selectedNodePaths) }]
+      : []),
+    ...(canPaste ? [{ label: t("inspector.paths.pastePaths"), action: paste }] : []),
+  ];
+
   return (
     <Box sx={{ flex: 1, display: "flex", flexDirection: "column" }}>
       {!isContentless(selectedNode.data) && <PathTypeField />}
@@ -288,6 +315,7 @@ export const PathsTab = () => {
           buttons={pathOptions?.buttons ?? []}
           outgoing={selectedNodePaths}
           setPathOptions={setPathOptions}
+          pastedIds={pastedIds}
         />
       )}
 
@@ -295,7 +323,26 @@ export const PathsTab = () => {
         <LinksSection links={links} />
       )}
 
-      <Section title={t("inspector.paths.paths")} count={selectedNodePaths.length} bodySx={{ gap: "8px" }}>
+      <Section
+        title={t("inspector.paths.paths")}
+        count={selectedNodePaths.length}
+        bodySx={{ gap: "8px" }}
+        onMenu={sectionMenu.length ? (position) => openMenu(sectionMenu, position) : undefined}
+        actions={
+          <>
+            {selectedNodePaths.length > 0 && (
+              <Button variant="text" onClick={() => copy(selectedNodePaths)} sx={smallButtonSx}>
+                {t("inspector.card.copyAll")}
+              </Button>
+            )}
+            {canPaste && (
+              <Button variant="text" onClick={paste} sx={smallButtonSx}>
+                {t("inspector.card.paste")}
+              </Button>
+            )}
+          </>
+        }
+      >
         <DragDropContext onDragEnd={onDragEnd}>
           <Droppable droppableId="paths">
             {(provided) => (
@@ -321,6 +368,24 @@ export const PathsTab = () => {
                           chance={chances?.[index]}
                           dragHandleProps={draggable.dragHandleProps}
                           isDragging={snapshot.isDragging}
+                          isPasted={pastedIds.includes(path.id)}
+                          isCopied={copiedIds.includes(path.id)}
+                          onCopy={() => copy([path])}
+                          onDelete={() => deletePath(path.id)}
+                          onMenu={(position) =>
+                            openMenu(
+                              [
+                                { label: t("inspector.paths.copyPath"), action: () => copy([path]) },
+                                ...sectionMenu,
+                                {
+                                  label: t("inspector.paths.deletePath"),
+                                  action: () => deletePath(path.id),
+                                  divider: true,
+                                },
+                              ],
+                              position,
+                            )
+                          }
                           setConditions={setConditions}
                         />
                       </Box>
@@ -334,6 +399,7 @@ export const PathsTab = () => {
         </DragDropContext>
         {!selectedNodePaths.length && <Hint>{t("inspector.paths.noPaths")}</Hint>}
       </Section>
+      {menu}
     </Box>
   );
 };
@@ -425,6 +491,11 @@ const PathCard: React.FC<{
   chance?: number;
   dragHandleProps?: DraggableProvidedDragHandleProps | null;
   isDragging: boolean;
+  isPasted: boolean;
+  isCopied: boolean;
+  onCopy: () => void;
+  onDelete: () => void;
+  onMenu: (position: ContextMenuPosition) => void;
   setConditions: (
     path: Path,
     modifier: (conditions: Condition[]) => Condition[],
@@ -439,6 +510,11 @@ const PathCard: React.FC<{
   chance,
   dragHandleProps,
   isDragging,
+  isPasted,
+  isCopied,
+  onCopy,
+  onDelete,
+  onMenu,
   setConditions,
 }) => {
   const { t } = useTranslation();
@@ -447,7 +523,6 @@ const PathCard: React.FC<{
   const variables = useStore(selectVariables);
   const selectedNode = useStore(selectSelectedNode);
   const updatePath = useStore(doUpdatePath);
-  const deletePath = useStore(doDeletePath);
   const theme = useTheme();
   const revealNode = useRevealNode();
 
@@ -514,6 +589,8 @@ const PathCard: React.FC<{
       dragLabel={t("inspector.paths.reorderPath", { number: index + 1 })}
       dragHandleProps={dragHandleProps}
       isDragging={isDragging}
+      isPasted={isPasted}
+      onMenu={onMenu}
       header={
         <>
           <Typography
@@ -578,13 +655,13 @@ const PathCard: React.FC<{
               />
             </ButtonBase>
           )}
-          <IconButton
-            aria-label={t("inspector.paths.deletePath")}
-            onClick={() => deletePath(path.id)}
-            sx={{ ...iconButtonSx, width: "28px", height: "28px", marginLeft: "auto" }}
-          >
-            <TrashIcon sx={{ fontSize: "12px" }} />
-          </IconButton>
+          <CardButtons
+            copyLabel={t("inspector.paths.copyPath")}
+            isCopied={isCopied}
+            onCopy={onCopy}
+            deleteLabel={t("inspector.paths.deletePath")}
+            onDelete={onDelete}
+          />
         </>
       }
     >
@@ -667,7 +744,8 @@ const ChoicesEditor: React.FC<{
     modifier: (pathOptions: PathOptions) => PathOptions,
     name: string,
   ) => void;
-}> = ({ buttons, outgoing, setPathOptions }) => {
+  pastedIds: string[];
+}> = ({ buttons, outgoing, setPathOptions, pastedIds }) => {
   const { t } = useTranslation();
   const [addedId, setAddedId] = useState<string>();
   const [dialog, setDialog] = useState<AlertDialogProps | null>(null);
@@ -770,6 +848,7 @@ const ChoicesEditor: React.FC<{
                         button={button}
                         index={index}
                         autoFocus={button.id === addedId}
+                        isPasted={pastedIds.includes(button.id)}
                         dragHandleProps={draggable.dragHandleProps}
                         onRename={renameButton}
                         onDelete={deleteButton}
@@ -824,10 +903,11 @@ const ChoiceRow: React.FC<{
   button: NodeButton;
   index: number;
   autoFocus: boolean;
+  isPasted: boolean;
   dragHandleProps?: DraggableProvidedDragHandleProps | null;
   onRename: (id: string, label: string) => void;
   onDelete: (id: string) => void;
-}> = ({ button, index, autoFocus, dragHandleProps, onRename, onDelete }) => (
+}> = ({ button, index, autoFocus, isPasted, dragHandleProps, onRename, onDelete }) => (
   <Box
     sx={{
       display: "flex",
@@ -863,7 +943,7 @@ const ChoiceRow: React.FC<{
         if (e.key === "Enter") (e.target as HTMLInputElement).blur();
       }}
       sx={{
-        "& .MuiInputBase-root": { height: "30px", fontSize: "12px" },
+        "& .MuiInputBase-root": { height: "30px", fontSize: "12px", ...(isPasted && pastedSx) },
         "& .MuiInputBase-input": { padding: "0 10px" },
       }}
     />

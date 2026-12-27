@@ -94,15 +94,13 @@ export interface MeaningTestRow {
   wins: boolean;
 }
 
-export const getMeaningTest = (phrases: string[], scores: number[], threshold: number): MeaningTestRow[] => {
-  let best = -1;
-  scores.forEach((score, i) => {
-    if (score * 100 >= threshold && (best < 0 || score > scores[best])) best = i;
-  });
-  return phrases.map((phrase, i) => ({
-    phrase,
-    percent: Math.round(scores[i] * 100),
-    passes: scores[i] * 100 >= threshold,
-    wins: i === best,
-  }));
-};
+export const getMeaningTest = (phrases: string[], scores: number[], threshold: number): MeaningTestRow[] =>
+  phrases
+    .map((phrase, i) => ({ phrase, score: scores[i] * 100 }))
+    .sort((a, b) => b.score - a.score)
+    .map(({ phrase, score }, i) => ({
+      phrase,
+      percent: Math.round(score),
+      passes: score >= threshold,
+      wins: i === 0 && score >= threshold,
+    }));

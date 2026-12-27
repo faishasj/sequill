@@ -67,8 +67,8 @@ describe("the Paths tab", () => {
     await setup(PathsTab, fork("start"), { paths });
     expect(screen.getByRole("heading", { name: "Variable matching" })).toBeInTheDocument();
     await test(screen.getByRole("textbox", { name: "plan" }), "smash the gate");
-    expect(phrases()).toEqual(["sneak past the guard", "break down the gate"]);
-    expect(winner()).toEqual([screen.getAllByRole("listitem")[1]]);
+    expect(phrases()).toEqual(["break down the gate", "sneak past the guard"]);
+    expect(winner()).toEqual([screen.getAllByRole("listitem")[0]]);
   });
 
   it("uses the story's minimum similarity", async () => {
@@ -130,8 +130,8 @@ describe("the Actions tab", () => {
     );
     expect(fields()).toHaveLength(2);
     await test(fields()[0], "smash the gate");
-    expect(phrases()).toEqual(["attack the guard", "break down the gate"]);
-    expect(winner()).toEqual([screen.getAllByRole("listitem")[1]]);
+    expect(phrases()).toEqual(["break down the gate", "attack the guard"]);
+    expect(winner()).toEqual([screen.getAllByRole("listitem")[0]]);
   });
 });
 
@@ -153,7 +153,7 @@ describe("conditional text's popover", () => {
     expect(fields()).toEqual([]);
     await open(/sneak past the guard/);
     await test(fields()[0], "smash the gate");
-    expect(phrases()).toEqual(["sneak past the guard", "break down the gate"]);
+    expect(phrases()).toEqual(["break down the gate", "sneak past the guard"]);
     expect(within(winner()[0]).getByText("“break down the gate”")).toBeInTheDocument();
   });
 

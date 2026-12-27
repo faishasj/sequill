@@ -156,16 +156,17 @@ describe("getMeaningTargets", () => {
 });
 
 describe("getMeaningTest", () => {
-  it("marks the closest phrase that reaches the threshold, the first of equals", () => {
-    expect(getMeaningTest(["a", "b", "c"], [0.3, 0.62, 0.62], 25)).toEqual([
-      { phrase: "a", percent: 30, passes: true, wins: false },
+  it("lists the closest first, and marks it as the winner, the first of equals", () => {
+    expect(getMeaningTest(["a", "b", "c", "d"], [0.3, 0.62, 0.62, 0.1], 25)).toEqual([
       { phrase: "b", percent: 62, passes: true, wins: true },
       { phrase: "c", percent: 62, passes: true, wins: false },
+      { phrase: "a", percent: 30, passes: true, wins: false },
+      { phrase: "d", percent: 10, passes: false, wins: false },
     ]);
   });
 
   it("marks none when no phrase reaches it", () => {
-    expect(getMeaningTest(["a", "b"], [0.1, -0.051], 25)).toEqual([
+    expect(getMeaningTest(["b", "a"], [-0.051, 0.1], 25)).toEqual([
       { phrase: "a", percent: 10, passes: false, wins: false },
       { phrase: "b", percent: -5, passes: false, wins: false },
     ]);

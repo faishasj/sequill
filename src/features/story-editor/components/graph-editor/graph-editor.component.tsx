@@ -75,6 +75,7 @@ import {
 import {
   getCanvasDeletion,
   getNodeBox,
+  groupPathsBySource,
   isMacPlatform,
   isModClick,
   NODE_CLIPBOARD_TYPE,
@@ -596,6 +597,7 @@ export const GraphEditor = () => {
   useEffect(() => {
     const selectedIds = new Set(selectedNodeIds);
     const selectedComments = new Set(selectedCommentIds);
+    const outgoing = groupPathsBySource(displayedPaths);
     setNodes((prev) => {
       const measured = new Map(prev.map((n) => [n.id, n.measured]));
       const comments = displayedComments.map((c): CommentNode => {
@@ -613,7 +615,7 @@ export const GraphEditor = () => {
         };
       });
       return [...comments, ...displayedNodes.map((n): Node => {
-        const height = getFrameHeight(n, displayedPaths);
+        const height = getFrameHeight(n, outgoing.get(n.id) ?? []);
         // React Flow prefers `measured`; omitting it drops handle bounds until remeasure.
         const previous = measured.get(n.id);
         return {

@@ -1,30 +1,13 @@
-import { useCallback, useMemo } from "react";
 import {
   useStore as useFlowStore,
   useConnection,
   BaseEdge,
   EdgeProps,
-  InternalNode,
-  ReactFlowState,
 } from "@xyflow/react";
-import { shallow } from "zustand/shallow";
 import { useTheme } from "@mui/material";
 import { Node, Path, PATH_TYPE } from "@models";
-import {
-  assignLanes,
-  getExitActionCount,
-  getPortOffsetY,
-  getRunDirection,
-  pathHandleId,
-  Rect,
-  routePath,
-} from "@utils";
-
-const nodeRect = (node: InternalNode): Rect => ({
-  ...node.internals.positionAbsolute,
-  width: node.measured.width ?? 0,
-  height: node.measured.height ?? 0,
-});
+import { pathHandleId } from "@utils";
+import { selectAnyPathSelected, selectPathRoute } from "@features/story-editor/store";
 
 export const GraphPath: React.FC<EdgeProps<Path>> = ({
   id,
@@ -34,55 +17,21 @@ export const GraphPath: React.FC<EdgeProps<Path>> = ({
 }) => {
   const theme = useTheme();
   const t = theme.palette.tokens;
-  // Flow edges arrive with the flow nodes' heights; the story's paths update a render earlier.
-  const paths = useFlowStore((s) => s.edges as Path[]);
-  const sourceNode = useFlowStore(
-    (s) => s.nodeLookup.get(source) as InternalNode<Node> | undefined,
+  const route = useFlowStore(selectPathRoute(id));
+  const pathSelected = useFlowStore(selectAnyPathSelected);
+  const isEndSelected = useFlowStore(
+    (s) => !!s.nodeLookup.get(source)?.selected || !!s.nodeLookup.get(target)?.selected,
   );
-  const targetNode = useFlowStore((s) => s.nodeLookup.get(target));
+  const isAuto = useFlowStore(
+    (s) => (s.nodeLookup.get(source)?.data as Node["data"] | undefined)?.pathType === PATH_TYPE.AUTO,
+  );
   const isBeingRedrawn = useConnection(
     (c) => c.inProgress && c.fromHandle?.id === pathHandleId(id),
   );
 
-  const siblings = useMemo(
-    () => paths.filter((p) => p.source === source),
-    [paths, source],
-  );
-  // Flattened x, y, width, height per sibling target, so shallow equality holds between renders.
-  const siblingTargetRects = useFlowStore(
-    useCallback(
-      (s: ReactFlowState) =>
-        siblings.flatMap((p) => {
-          const node = s.nodeLookup.get(p.target);
-          if (!node) return [NaN, NaN, NaN, NaN];
-          const r = nodeRect(node);
-          return [r.x, r.y, r.width, r.height];
-        }),
-      [siblings],
-    ),
-    shallow,
-  );
+  if (route === null) return null;
 
-  const index = siblings.findIndex((p) => p.id === id);
-  if (!sourceNode || !targetNode || index === -1) return null;
-
-  const origin = sourceNode.internals.positionAbsolute;
-  const frameHeight = sourceNode.measured.height ?? 0;
-  const exitRows = getExitActionCount(sourceNode.data);
-  const port = (i: number) => ({
-    x: origin.x + (sourceNode.measured.width ?? 0),
-    y: origin.y + getPortOffsetY(frameHeight, i, siblings.length, exitRows),
-  });
-  const lanes = assignLanes(
-    siblings.map((_, i) => {
-      const [x, y, width, height] = siblingTargetRects.slice(i * 4, i * 4 + 4);
-      return Number.isNaN(x) ? null : getRunDirection(port(i), { x, y, width, height });
-    }),
-  );
-  const edgePath = routePath(port(index), nodeRect(targetNode), lanes[index]);
-
-  const pathSelected = paths.some((p) => p.selected);
-  const highlighted = selected || (!pathSelected && (sourceNode.selected || targetNode.selected));
+  const highlighted = selected || (!pathSelected && isEndSelected);
   const color = isBeingRedrawn
     ? t.border
     : highlighted
@@ -109,13 +58,13 @@ export const GraphPath: React.FC<EdgeProps<Path>> = ({
         </defs>
       </svg>
       <BaseEdge
-        path={edgePath}
+        path={route}
         style={{
           stroke: color,
           strokeWidth: selected ? 2.5 : 1.5,
           strokeDasharray: isBeingRedrawn
             ? "2 3"
-            : sourceNode.data.pathType === PATH_TYPE.AUTO
+            : isAuto
               ? "4 3"
               : undefined,
           markerEnd: `url(#${markerId})`,

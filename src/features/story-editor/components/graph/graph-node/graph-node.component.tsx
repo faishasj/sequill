@@ -11,7 +11,7 @@ import {
 } from "@xyflow/react";
 import { Box, IconButton, Typography, useTheme } from "@mui/material";
 import { useEffect, useMemo, useState } from "react";
-import { NEW_NODE_SIZE_LIMITS, Node, Path, PATH_TYPE } from "@models";
+import { NEW_NODE_SIZE_LIMITS, Node, PATH_TYPE } from "@models";
 import {
   ActionRow,
   buttonHandleId,
@@ -37,8 +37,10 @@ import {
 import { selectImagePosition, useStore } from "@store";
 import { useShallow } from "zustand/react/shallow";
 import {
+  selectAnyPathSelected,
   selectImageData,
   selectNodeLabels,
+  selectOutgoingPaths,
   selectPortals,
   selectSelectedNodeIds,
   selectSounds,
@@ -84,8 +86,8 @@ export const GraphNode: React.FC<NodeProps<Node>> = ({
   const { t: translate } = useTranslation();
   const theme = useTheme();
   const t = theme.palette.tokens;
-  // Flow edges arrive with the flow nodes' heights; the story's paths update a render earlier.
-  const paths = useFlowStore((s) => s.edges as Path[]);
+  const outgoing = useFlowStore(selectOutgoingPaths(id));
+  const anyPathSelected = useFlowStore(selectAnyPathSelected);
   const portals = useStore(selectPortals);
   const variables = useStore(selectVariables);
   const sounds = useStore(selectSounds);
@@ -103,17 +105,12 @@ export const GraphNode: React.FC<NodeProps<Node>> = ({
 
   const [pickedImage, setPickedImage] = useState(0);
 
-  const outgoing = useMemo(
-    () => paths.filter((p) => p.source === id),
-    [paths, id],
-  );
   // A path selects its source for inspection, but Delete removes only the path.
   const selectedPathIds = useMemo(
     () => new Set(outgoing.filter((p) => p.selected).map((p) => p.id)),
     [outgoing],
   );
   const framed = selected && selectedPathIds.size === 0;
-  const anyPathSelected = useMemo(() => paths.some((p) => p.selected), [paths]);
 
   const imageUrls = useMemo(
     () =>

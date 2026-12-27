@@ -23,15 +23,17 @@ import {
   getEntrySide,
   getRunDirection,
   getUnwiredButtons,
+  groupPathsBySource,
   LANE_GAP,
   LANE_OFFSET,
   MIN_RUN,
   NODE_BORDER_WIDTH,
   NODE_ROW_HEIGHT,
   Rect,
+  routeOutgoingPaths,
   routePath,
 } from "@utils";
-import { link, linkedProse } from "../fixtures/storyBuilder";
+import { link, linkedProse, path } from "../fixtures/storyBuilder";
 
 const buttonNode = (...ids: string[]): NodeData => ({
   ...newNode(PATH_TYPE.BUTTON).data,
@@ -303,5 +305,32 @@ describe("routePath", () => {
 
   it("offsets each lane by the lane gap", () => {
     expect(routePath(from, rect(60, 200, 200, 80), 2)).toBe(`M100 50 H${116 + 2 * LANE_GAP} V200`);
+  });
+});
+
+describe("groupPathsBySource", () => {
+  it("keeps each node's paths in evaluation order", () => {
+    const paths = [path("a", "c"), path("b", "c"), path("a", "b")];
+    expect([...groupPathsBySource(paths)]).toEqual([
+      ["a", [paths[0], paths[2]]],
+      ["b", [paths[1]]],
+    ]);
+  });
+});
+
+describe("routeOutgoingPaths", () => {
+  const source = { x: 0, y: 0, width: 100, height: 100 };
+  const below = { x: 300, y: 300, width: 100, height: 100 };
+
+  it("starts each path at its own row, in its own lane", () => {
+    expect(routeOutgoingPaths(source, [below, below])).toEqual(["M100 66 H126 V312 H300", "M100 88 H116 V312 H300"]);
+  });
+
+  it("keeps a missing target's row but gives it no lane", () => {
+    expect(routeOutgoingPaths(source, [below, undefined])).toEqual(["M100 66 H116 V312 H300", null]);
+  });
+
+  it("leaves room for the rows below", () => {
+    expect(routeOutgoingPaths(source, [below], 2)).toEqual(["M100 44 H116 V312 H300"]);
   });
 });

@@ -17,8 +17,41 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  scope:
+    name: Decide what to run
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      skip: ${{ steps.compare.outputs.skip }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'pull_request'
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Check whether the pull request only changes the version or docs
+        id: compare
+        if: github.event_name == 'pull_request'
+        run: |
+          files="$(git diff --name-only --no-renames HEAD^1 HEAD)"
+          skip=true
+          while IFS= read -r file; do
+            case "$file" in
+              docs/*.md | README.md | CONTRIBUTING.md | SECURITY.md | CODE_OF_CONDUCT.md) continue ;;
+              package.json) without_version='del(.version)' ;;
+              package-lock.json) without_version='del(.version, .packages[""].version)' ;;
+              *) skip=false; break ;;
+            esac
+            before="$(git show "HEAD^1:$file" | jq "$without_version")"
+            after="$(git show "HEAD:$file" | jq "$without_version")"
+            [ "$before" = "$after" ] || skip=false
+          done <<< "$files"
+          echo "skip=$skip" >> "$GITHUB_OUTPUT"
+
   static:
     name: Types, lint and web build
+    needs: scope
+    if: needs.scope.outputs.skip != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -48,6 +81,8 @@ jobs:
 
   test:
     name: Tests (${{ matrix.shard }}/${{ strategy.job-total }})
+    needs: scope
+    if: needs.scope.outputs.skip != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -70,12 +105,13 @@ jobs:
 
   # The ruleset on main requires this job by name. It always runs, because GitHub counts a skipped required check as passed.
   checks:
-    needs: [static, test]
+    needs: [scope, static, test]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Check that every job passed
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
-        run: test "$RESULTS" = "success success"
+          RESULTS: ${{ needs.scope.result }} ${{ needs.static.result }} ${{ needs.test.result }}
+          EXPECTED: ${{ needs.scope.outputs.skip == 'true' && 'success skipped skipped' || 'success success success' }}
+        run: test "$RESULTS" = "$EXPECTED"

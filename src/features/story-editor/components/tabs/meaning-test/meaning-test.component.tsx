@@ -72,6 +72,10 @@ export const MeaningTest: React.FC<{
     [scored, text, threshold],
   );
 
+  const percentWidth = Math.max(
+    ...rows.map((row) => t("inspector.paths.percent", { percent: row.percent }).length),
+  );
+
   useLayoutEffect(() => onResize?.(), [onResize, rows.length, showLoading, model]);
 
   return (
@@ -96,7 +100,7 @@ export const MeaningTest: React.FC<{
                 sx={{
                   display: "flex",
                   gap: "8px",
-                  padding: "2px 6px",
+                  padding: "2px 10px",
                   fontSize: "12px",
                   color: row.wins ? "tokens.onSelection" : row.passes ? "text.primary" : "text.secondary",
                   backgroundColor: row.wins ? "tokens.selection" : undefined,
@@ -104,7 +108,7 @@ export const MeaningTest: React.FC<{
               >
                 <Typography
                   component="span"
-                  sx={{ fontSize: "inherit", width: "36px", textAlign: "right", flexShrink: 0 }}
+                  sx={{ fontSize: "inherit", width: `${percentWidth}ch`, textAlign: "right", flexShrink: 0 }}
                 >
                   {t("inspector.paths.percent", { percent: row.percent })}
                 </Typography>
@@ -153,7 +157,7 @@ export const VariableMeaningTests: React.FC<{
                 <Typography
                   component="span"
                   noWrap
-                  sx={{ fontSize: "inherit", fontStyle: variable.isMagic ? "italic" : undefined }}
+                  sx={{ fontSize: "inherit", lineHeight: "1.4375em", fontStyle: variable.isMagic ? "italic" : undefined }}
                 >
                   {label}
                 </Typography>

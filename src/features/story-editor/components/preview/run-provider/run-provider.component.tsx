@@ -25,7 +25,7 @@ import { selectStory } from "@features/story-editor/store/selectors";
 import { doUpdateStory } from "@features/story-editor/store/actions";
 import { routeCommandKey } from "@features/commands/use-command-shortcuts";
 import { buildRunStory, RunState, RunStory } from "../../../../../lib/engine";
-import { EMPTY_RUN_HISTORY, reduceRunHistory } from "../../../../../lib/run-history";
+import { EMPTY_RUN_HISTORY, keepShownImages, reduceRunHistory, RunHistory } from "../../../../../lib/run-history";
 import { FrameCommand, FrameReport } from "../../../../../lib/story-frame";
 import { compileRunFrame, getSoundData } from "../../../../../utils/compileStory";
 import { getThemeCss } from "../../../../../themes";
@@ -121,6 +121,18 @@ const useSoundData = (sounds: Story["sounds"]) => {
   return ref.current;
 };
 
+/** Steps already shown keep images that the story has since changed or lost. */
+const useRunStory = (story: Story, history: RunHistory): RunStory => {
+  const latestHistory = useRef(history);
+  latestHistory.current = history;
+  const shown = useRef<RunStory["images"]>({});
+  return useMemo(() => {
+    const runStory = buildRunStory(story);
+    shown.current = keepShownImages(runStory.images, shown.current, latestHistory.current);
+    return { ...runStory, images: shown.current };
+  }, [story]);
+};
+
 /** Whether the frame may focus its reply field: not while the author is typing elsewhere. */
 const focusAllowed = () => {
   const active = document.activeElement;
@@ -142,7 +154,8 @@ export const RunProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const story = useStore(selectStory);
   const runRequest = useStore((s) => s.layout.runRequest);
 
-  const [{ state, past }, dispatch] = useReducer(reduceRunHistory, EMPTY_RUN_HISTORY);
+  const [history, dispatch] = useReducer(reduceRunHistory, EMPTY_RUN_HISTORY);
+  const { state, past } = history;
   const [draftCss, setDraftCss, commitCss] = useStoryDraft("customCss", t("undo.updateStoryCss"));
   const [draftScript, setDraftScript, commitScript] = useStoryDraft("script", t("undo.updateStoryScript"));
   const [scriptErrors, setScriptErrors] = useState<string[]>([]);
@@ -154,7 +167,7 @@ export const RunProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   /** What the next frame to load starts with: `null` resumes the current state. */
   const startRef = useRef<{ nodeId?: string } | null>(null);
 
-  const runStory = useMemo(() => buildRunStory(story), [story]);
+  const runStory = useRunStory(story, history);
   const srcdoc = useMemo(() => compileRunFrame(story.script), [story.script]);
   const [frame, setFrame] = useState<RunFrame>({ key: 0, srcdoc });
   const [drawnFrame, setDrawnFrame] = useState<RunFrame | null>(null);

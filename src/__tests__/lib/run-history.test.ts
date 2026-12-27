@@ -2,6 +2,7 @@ import { PATH_TYPE, Story } from "@models";
 import { buildRunStory, engine, RunState } from "../../lib/engine";
 import {
   EMPTY_RUN_HISTORY,
+  keepShownImages,
   MAX_RUN_HISTORY,
   reduceRunHistory,
   RunHistory,
@@ -98,5 +99,30 @@ describe("stepBack", () => {
 describe("clear", () => {
   it("drops the state and history", () => {
     expect(reduceRunHistory(reply(started(), "go"), { type: "clear" })).toBe(EMPTY_RUN_HISTORY);
+  });
+});
+
+describe("keepShownImages", () => {
+  const showing = (reference: string): RunState => ({
+    ...engine.start(runStory),
+    outputLog: [{ type: "node-content", nodeId: "a", content: `<img src="sequill-picture:${reference}"></img>` }],
+  });
+  const kept = (history: RunHistory) => keepShownImages({ "9-2": "new" }, { "9-1": "old", "9-2": "stale" }, history);
+
+  it("keeps an image a step still shows, or can be stepped back to", () => {
+    const both = { "9-1": "old", "9-2": "new" };
+    expect(kept({ state: showing("9-1"), past: [] })).toEqual(both);
+    expect(kept({ state: showing("9-2"), past: [showing("9-1")] })).toEqual(both);
+  });
+
+  it("keeps one that is still waiting to appear", () => {
+    const { outputLog, ...state } = showing("9-1");
+    const pending = { content: outputLog[0].content, nodeId: "a", delay: 500, then: "text" as const, buttons: [] as [] };
+    expect(kept({ state: { ...state, outputLog: [], pending }, past: [] })).toHaveProperty("9-1");
+  });
+
+  it("drops the rest", () => {
+    expect(kept({ state: showing("9-12"), past: [] })).toEqual({ "9-2": "new" });
+    expect(kept(EMPTY_RUN_HISTORY)).toEqual({ "9-2": "new" });
   });
 });

@@ -4,7 +4,7 @@
 import { act, screen } from "@testing-library/react";
 import { useStore } from "@store";
 import { readMeaningModel } from "../../fixtures/meaning";
-import { fork, node, path, playMusic, responseMeans, sound, textMeans, textVariable } from "../../fixtures/storyBuilder";
+import { blocksNode, fork, image, node, paragraph, path, picture, playMusic, responseMeans, sound, textMeans, textVariable } from "../../fixtures/storyBuilder";
 import { installEditorDom, openStory } from "../../helpers/editor";
 import { renderRun } from "../../helpers/runFrame";
 
@@ -302,5 +302,47 @@ describe("the meaning model", () => {
     await finishReading("potion-base-8M", readMeaningModel());
     expect(sent("meaningLoading").pop()).toEqual({ type: "meaningLoading", loading: false });
     expect(stopped).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("images shown in earlier steps", () => {
+  const hall = image("hall");
+  const attic = image("attic");
+  const start = () => {
+    open({
+      nodes: [blocksNode("start", [picture("hall"), paragraph("Start")]), blocksNode("cellar", [picture("attic")])],
+      paths: [path("start", "cellar")],
+      sounds: [],
+      images: [hall, attic],
+    });
+    const run = renderRun();
+    run.load();
+    run.reply("go");
+    return run;
+  };
+  const drawn = ({ sent }: ReturnType<typeof renderRun>) => Object.values(sent("story").pop().story.images).sort();
+
+  it("stay when the image is replaced", () => {
+    const run = start();
+    act(() => useStore.getState().updateImage("hall", { data: image("porch").data }));
+    expect(drawn(run)).toEqual([hall.data, attic.data, image("porch").data].sort());
+  });
+
+  it("stay when the image is deleted, through a reload and a step back", () => {
+    const run = start();
+    act(() => useStore.getState().deleteImage("hall"));
+    expect(drawn(run)).toEqual([hall.data, attic.data].sort());
+    update({ script: "// changed" });
+    run.load();
+    expect(Object.values(run.sent("resume").pop().story.images)).toContain(hall.data);
+  });
+
+  it("go once the story restarts", () => {
+    const run = start();
+    act(() => useStore.getState().deleteImage("hall"));
+    act(() => useStore.getState().setLayout({ runRequest: useStore.getState().layout.runRequest + 1 }));
+    run.load();
+    update({ title: "Next" });
+    expect(drawn(run)).toEqual([attic.data]);
   });
 });

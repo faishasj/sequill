@@ -87,6 +87,7 @@ export const useCommands = (files: FileHandlers): Command[] => {
         run: () => setLayout({ sidebarView: layout.sidebarView ? null : "explorer" }),
       },
       "view.explorer": { run: showView("explorer") },
+      "view.assets": { run: showView("assets") },
       "view.settings": { run: showView("settings") },
       "view.export": { run: showView("export") },
       "inspector.content": {

@@ -5,9 +5,9 @@ import type { StoryExport } from "./user-data-slice";
 import type { AppLocale } from "../../i18n/locale";
 import type { SystemAppearance } from "../../color-mode";
 
-export type SidebarView = "explorer" | "settings" | "export";
+export type SidebarView = "explorer" | "assets" | "settings" | "export";
 
-export type ExplorerPane = "variables" | "sounds";
+export type AssetsPane = "images" | "sounds";
 
 export type PanelTab = "run" | "problems";
 
@@ -32,6 +32,7 @@ export interface LayoutState {
   sidebarWidth: number;
   /** Share of the Explorer's list height given to the Variables pane, 0–1. */
   variablesFraction: number;
+  /** Share of the Assets view's list height given to the Sounds pane, 0–1. */
   soundsFraction: number;
   inspectorWidth: number;
   inspectorTab: InspectorTab;
@@ -50,8 +51,10 @@ export interface LayoutState {
   runPaneFocus: RunPane | null;
   /** Pending focus request for Story settings. */
   settingsFocus: SettingsField | null;
-  /** Pending request to open one of the Explorer's panes. */
-  explorerFocus: ExplorerPane | null;
+  /** Pending request to open the Explorer's Variables pane. */
+  explorerFocus: "variables" | null;
+  /** Pending request to open one of the Assets view's panes. */
+  assetsFocus: AssetsPane | null;
   /** A never-saved story's export settings, for the load they were made in (`loadCount`). */
   unsavedExport: (StoryExport & { loadCount: number }) | null;
   settingsOpen: boolean;
@@ -100,6 +103,7 @@ export const initialLayoutState: LayoutState = {
   runPaneFocus: null,
   settingsFocus: null,
   explorerFocus: null,
+  assetsFocus: null,
   unsavedExport: null,
   settingsOpen: false,
   licensesOpen: false,

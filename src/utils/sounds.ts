@@ -1,5 +1,6 @@
 import { getIntlLocale, t } from "@i18n";
 import { DEFAULT_SOUND_VOLUME, getSoundVolume, Sound } from "@models";
+import { getBaseName, getUniqueName } from "./uniqueName";
 
 export type SoundDraft = Required<Sound>;
 
@@ -13,11 +14,8 @@ export const fromSoundDraft = (draft: SoundDraft, sounds: Sound[]): { sound: Sou
 };
 
 export const getNewSoundName = (file: string, sounds: Pick<Sound, "name">[]): string => {
-  const base = file.replace(/\.[^.]*$/, "").trim() || t("sounds.sound");
-  const names = new Set(sounds.map((s) => s.name));
-  let name = base;
-  for (let n = 2; names.has(name); n++) name = `${base} ${n}`;
-  return name;
+  const base = getBaseName(file) || t("sounds.sound");
+  return getUniqueName(base, sounds.map((s) => s.name));
 };
 
 export const formatDuration = (seconds: number): string => {

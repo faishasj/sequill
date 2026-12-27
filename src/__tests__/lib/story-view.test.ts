@@ -48,6 +48,7 @@ const story = (...nodes: RunNode[]): RunStory => ({
   },
   meaningThreshold: 25,
   errorMessages: [],
+  images: {},
   sounds: [],
 });
 

@@ -1,19 +1,26 @@
 import { getIntlLocale, t } from "@i18n";
 import { MEANING_MODEL_LABEL, Story } from "@models";
 import { getMeaningModelInfo } from "../meaning-models";
+import { getImageBytes } from "../image-files";
 import { getSoundBytes } from "../sound-files";
-import type { SettingsField } from "../store/slices/layout-slice";
+import type { AssetsPane, SettingsField } from "../store/slices/layout-slice";
 import { DEFAULT_THEME_ID, themes } from "../themes";
 import { getCssSummary, getScriptSummary } from "./codeSummary";
+import { getUsedImages } from "./images";
 import { usesMeaning } from "./meaningConditions";
 import { formatFileSize } from "./sounds";
 import { getLanguageName } from "./storyLanguage";
 
 export interface ExportSummaryRow {
-  field: SettingsField | "sounds";
+  field: SettingsField | AssetsPane;
   label: string;
   value: string;
 }
+
+const getAssetsRow = (field: AssetsPane, label: string, bytes: number[]): ExportSummaryRow[] =>
+  bytes.length
+    ? [{ field, label, value: `${bytes.length} (${formatFileSize(bytes.reduce((total, size) => total + size, 0))})` }]
+    : [];
 
 /** Show only assets and settings the export carries, omitting default English. */
 export const getExportSummary = (story: Story): ExportSummaryRow[] => {
@@ -21,16 +28,13 @@ export const getExportSummary = (story: Story): ExportSummaryRow[] => {
   const meaning: ExportSummaryRow[] = usesMeaning(story)
     ? [{ field: "meaningModel", label: t("export.meaningModel"), value: MEANING_MODEL_LABEL[getMeaningModelInfo(story.meaningModel).id] }]
     : [];
-  const soundBytes = (story.sounds ?? []).reduce((total, sound) => total + getSoundBytes(sound.data), 0);
-  const sounds: ExportSummaryRow[] = story.sounds?.length
-    ? [{ field: "sounds", label: t("sounds.sounds"), value: `${story.sounds.length} · ${formatFileSize(soundBytes)}` }]
-    : [];
   return [
     { field: "theme", label: t("export.theme"), value: themes.find((theme) => theme.id === themeId)?.name ?? themeId },
     { field: "customCss", label: t("export.customCss"), value: getCssSummary(story.customCss) },
     { field: "script", label: t("export.script"), value: getScriptSummary(story.script) },
     ...meaning,
-    ...sounds,
+    ...getAssetsRow("images", t("images.images"), getUsedImages(story.nodes, story.images).map(({ data }) => getImageBytes(data))),
+    ...getAssetsRow("sounds", t("sounds.sounds"), (story.sounds ?? []).map(({ data }) => getSoundBytes(data))),
     { field: "typewriter", label: t("export.typewriter"), value: story.typewriter ? t("export.on") : t("export.off") },
     {
       field: "rememberProgress",

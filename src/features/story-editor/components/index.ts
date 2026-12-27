@@ -1,4 +1,5 @@
 export * from "./activity-bar/activity-bar.component";
+export * from "./assets";
 export * from "./bottom-panel/bottom-panel.component";
 export * from "./explorer/explorer.component";
 export * from "./inspector/inspector.component";

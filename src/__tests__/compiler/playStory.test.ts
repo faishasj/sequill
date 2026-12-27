@@ -14,8 +14,10 @@ import {
   linkNode,
   node,
   numberVariable,
+  image,
   paragraph,
   path,
+  picture,
   playMusic,
   playSound,
   stopMusic,
@@ -488,9 +490,7 @@ describe("an exported story", () => {
       }
     });
 
-    describe("with embedded pictures", () => {
-      const url = (name: string) => `data:image/png;base64,${name.repeat(500)}`;
-      const picture = (name: string) => ({ type: "image" as const, url: url(name), children: [{ text: "" }] });
+    describe("with images", () => {
       const illustrated = story(
         [
           blocksNode("a", [picture("hall"), paragraph("Name?")]),
@@ -498,49 +498,37 @@ describe("an exported story", () => {
           node("c", "Bye", { isEndNode: true }),
         ],
         [path("a", "b"), path("b", "c")],
+        { images: [image("hall"), image("attic"), image("porch")] },
       );
       const shownPictures = () => Array.from(document.querySelectorAll("#output img"), (img) => img.getAttribute("src"));
 
-      it("saves which pictures were shown, not copies of them, and shows them again", () => {
+      it("saves which images were shown, not where they are, and shows them again", () => {
         const storage = memoryStorage();
         const play = playExport(illustrated, { storage });
         play.type("Ada");
-        expect(storage.getItem(key)).not.toContain("data:image");
+        expect(storage.getItem(key)).not.toMatch(/data:image|images\//);
         const delayed = playExport(illustrated, { storage });
-        expect(shownPictures()).toEqual([url("hall")]);
+        expect(shownPictures()).toEqual(["images/hall.png"]);
         delayed.wait(500);
-        expect(storage.getItem(key)).not.toContain("data:image");
         const again = playExport(illustrated, { storage });
         expect(again.output()).toEqual(["node: Name?", "previousResponse: Ada", "node: Hi Ada."]);
-        expect(shownPictures()).toEqual([url("hall"), url("attic")]);
+        expect(shownPictures()).toEqual(["images/hall.png", "images/attic.png"]);
       });
 
-      it("tells pictures of the same size apart", () => {
-        const storage = memoryStorage();
-        const rooms = story(
-          [
-            blocksNode("a", [picture("hall"), paragraph("Name?")]),
-            blocksNode("b", [picture("bath"), paragraph("Age?")]),
-            node("c", "Bye", { isEndNode: true }),
-          ],
-          [path("a", "b"), path("b", "c")],
-        );
-        playExport(rooms, { storage }).type("Ada");
-        playExport(rooms, { storage });
-        expect(shownPictures()).toEqual([url("hall"), url("bath")]);
-      });
-
-      it("resumes a save that holds copies of the pictures", () => {
+      it.each([
+        ["a reference to it", "sequill-picture:30-2159940025", "images/hall.png"],
+        ["a copy of it", image("hall").data, image("hall").data],
+      ])("resumes a save from an earlier export holding %s", (_label, saved, shown) => {
         const storage = memoryStorage();
         playExport(illustrated, { storage });
         const save = JSON.parse(storage.getItem(key));
-        save.state.outputLog[0].content = `<img src="${url("hall")}"></img><p>Name?</p>`;
+        save.state.outputLog[0].content = `<img src="${saved}"></img><p>Name?</p>`;
         storage.setItem(key, JSON.stringify(save));
         expect(playExport(illustrated, { storage }).output()).toEqual(["node: Name?"]);
-        expect(shownPictures()).toEqual([url("hall")]);
+        expect(shownPictures()).toEqual([shown]);
       });
 
-      it("leaves out a saved picture the story no longer has", () => {
+      it("leaves out a saved image the story no longer has", () => {
         const storage = memoryStorage();
         playExport(illustrated, { storage });
         const edited = {
@@ -551,7 +539,7 @@ describe("an exported story", () => {
         expect(shownPictures()).toEqual([]);
       });
 
-      it("keeps a reply that looks like a saved picture as typed", () => {
+      it("keeps a reply that looks like a saved image as typed", () => {
         const storage = memoryStorage();
         const reply = '<img src="sequill-picture:1">';
         playExport(illustrated, { storage }).type(reply);

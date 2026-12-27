@@ -56,6 +56,8 @@ describe("stories kept in the browser", () => {
 
   it("names an untitled browser story rather than its key", () => {
     expect(storyFileName(key)).toBe("Untitled story");
+    expect(storyFileName(key, "The Lighthouse")).toBe("The Lighthouse");
+    expect(storyFileName("/x/cave.sequill", "Ignored")).toBe("cave");
     expect(storyTitle(file(key, "2026-01-01"))).toBe("Untitled story");
     expect(storyTitle(file(key, "2026-01-01", "The Lighthouse"))).toBe("The Lighthouse");
   });

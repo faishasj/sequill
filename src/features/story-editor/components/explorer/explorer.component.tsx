@@ -1,17 +1,15 @@
 import { useTranslation } from "react-i18next";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Box, Divider, IconButton, InputAdornment, List, Menu, MenuItem, TextField, Tooltip } from "@mui/material";
+import { Box, Divider, IconButton, List, Menu, MenuItem, Tooltip } from "@mui/material";
 import { selectLayout, selectSetLayout, useStore } from "@store";
 import { Node, StoryComment } from "@models";
 import {
   ContextMenuPosition,
-  ResizeHandle,
-  SearchIcon,
+  FilterField,
   TagIcon,
   useRowMenu,
 } from "@ui";
 import {
-  getExplorerPanes,
   getNodeLabel,
   getRangeSelection,
   getStoryTags,
@@ -31,7 +29,6 @@ import {
   selectPortals,
   selectSelectedCommentIds,
   selectSelectedNodeIds,
-  selectSounds,
 } from "@features/story-editor/store/selectors";
 import {
   doRenameTag,
@@ -43,28 +40,16 @@ import {
 import { useCommentMenu } from "../../hooks/use-comment-menu";
 import { useNodeMenu } from "../../hooks/use-node-menu";
 import { useEnterPortal, useRevealComment, useRevealNode } from "../../hooks/use-reveal-node";
+import { SectionStack, useOpenSections } from "../section-stack";
 import {
   CommentRow,
   EmptyRow,
   NodeRow,
-  SECTION_HEADER_HEIGHT,
   SectionHeader,
 } from "./explorer-rows.component";
 import { PortalEntry, PortalsSection } from "./portals-section.component";
 import { RenameTagDialog } from "./rename-tag-dialog.component";
-import { SoundsSection } from "./sounds-section.component";
 import { VariablesSection } from "./variables-section.component";
-
-const MIN_PANE = 80;
-
-const getPaneSx = (open: boolean, fraction: number) => ({
-  flex: open ? `0 1 ${fraction * 100}%` : "0 0 auto",
-  minHeight: 0,
-  display: "flex",
-  flexDirection: "column",
-  borderTop: open ? 0 : "1px solid",
-  borderColor: "divider",
-});
 
 const IS_MAC = isMacPlatform(navigator.platform);
 
@@ -100,8 +85,7 @@ const StoryExplorer: React.FC = () => {
   const selectedNodeIds = useStore(selectSelectedNodeIds);
   const selectedCommentIds = useStore(selectSelectedCommentIds);
   const activePortalId = useStore(selectActivePortalId);
-  const hasSounds = useStore(selectSounds).length > 0;
-  const { variablesFraction, soundsFraction, explorerFocus } = useStore(selectLayout);
+  const { variablesFraction, explorerFocus } = useStore(selectLayout);
   const setLayout = useStore(selectSetLayout);
   const setSelection = useStore(doSetSelection);
   const toggleNodeSelection = useStore(doToggleNodeSelection);
@@ -114,7 +98,6 @@ const StoryExplorer: React.FC = () => {
   const { selectForMenu, getSelectionMenu, getNodeMenu, confirmDialog } = useNodeMenu();
   const { selectCommentForMenu, getCommentMenu } = useCommentMenu();
   const { open: openMenu, element: menu } = useRowMenu();
-  const bodyRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const shownRef = useRef<{ selected: string[]; portalId: string | null }>({
     selected: [],
@@ -128,61 +111,13 @@ const StoryExplorer: React.FC = () => {
   const [filter, setFilter] = useState("");
   const [tagMenu, setTagMenu] = useState<HTMLElement | null>(null);
   const [renamingTag, setRenamingTag] = useState<string | null>(null);
-  const [collapsed, setCollapsed] = useState<Set<string>>(
-    () => new Set(hasSounds ? ["builtIn"] : ["builtIn", "sounds"]),
-  );
-  const [bodyHeight, setBodyHeight] = useState(0);
+  const { isOpen, toggle, open } = useOpenSections(["builtIn"]);
 
-  const isOpen = useCallback((key: string) => !collapsed.has(key), [collapsed]);
-  const toggle = useCallback((key: string) => {
-    setCollapsed((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
-  }, []);
-  const open = useCallback((key: string) => {
-    setCollapsed((prev) => {
-      if (!prev.has(key)) return prev;
-      const next = new Set(prev);
-      next.delete(key);
-      return next;
-    });
-  }, []);
-  useEffect(() => {
-    if (hasSounds) open("sounds");
-  }, [hasSounds, open]);
   useEffect(() => {
     if (!explorerFocus) return;
     open(explorerFocus);
     setLayout({ explorerFocus: null });
   }, [explorerFocus, open, setLayout]);
-  const variablesOpen = isOpen("variables");
-  const soundsOpen = isOpen("sounds");
-  const panes = getExplorerPanes({
-    bodyHeight,
-    minPane: MIN_PANE,
-    headerHeight: SECTION_HEADER_HEIGHT,
-    variables: variablesOpen ? variablesFraction : null,
-    sounds: soundsOpen ? soundsFraction : null,
-  });
-  const resizeVariables = (height: number) => {
-    if (bodyHeight <= 0) return;
-    setLayout({
-      variablesFraction: height / bodyHeight,
-      ...(soundsOpen && { soundsFraction: panes.sounds.height / bodyHeight }),
-    });
-  };
-  const resizeSounds = (height: number) => {
-    if (bodyHeight <= 0) return;
-    setLayout({
-      soundsFraction: height / bodyHeight,
-      ...(variablesOpen && {
-        variablesFraction: (panes.variables.height + panes.sounds.height - height) / bodyHeight,
-      }),
-    });
-  };
 
   const parsed = useMemo(() => parseExplorerFilter(filter), [filter]);
   const filtering = isExplorerFilterActive(parsed);
@@ -379,55 +314,37 @@ const StoryExplorer: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedNodeIds, selectedCommentIds, activePortalId]);
 
-  useEffect(() => {
-    const body = bodyRef.current;
-    if (!body) return;
-    const observer = new ResizeObserver(([entry]) => setBodyHeight(entry.contentRect.height));
-    observer.observe(body);
-    return () => observer.disconnect();
-  }, []);
-
   const mainOpen = isOpen("main");
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", minHeight: 0, flex: 1 }}>
       <Box sx={{ p: "10px 10px 6px" }}>
-        <TextField
-          size="small"
-          fullWidth
-          placeholder={t("explorer.filter")}
+        <FilterField
+          label={t("explorer.filterLabel")}
           value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-          inputProps={{ "aria-label": t("explorer.filterLabel"), style: { fontSize: "12px" } }}
-          InputProps={{
-            startAdornment: (
-              <InputAdornment position="start">
-                <SearchIcon sx={{ fontSize: "12px", color: "text.secondary" }} />
-              </InputAdornment>
-            ),
-            endAdornment: storyTags.length > 0 && (
-              <InputAdornment position="end">
-                <Tooltip title={t("explorer.filterByTag")}>
-                  <IconButton
-                    edge="end"
-                    aria-label={t("explorer.filterByTag")}
-                    aria-haspopup="menu"
-                    aria-expanded={!!tagMenu}
-                    onClick={(e) => setTagMenu(e.currentTarget)}
-                    sx={{
-                      width: "22px",
-                      height: "22px",
-                      color: parsed.tags.length ? "primary.light" : "text.secondary",
-                      "&:hover": { color: "text.primary" },
-                      "& .MuiSvgIcon-root": { fontSize: "12px" },
-                    }}
-                  >
-                    <TagIcon />
-                  </IconButton>
-                </Tooltip>
-              </InputAdornment>
-            ),
-          }}
+          onChange={setFilter}
+          endAdornment={
+            storyTags.length > 0 && (
+              <Tooltip title={t("explorer.filterByTag")}>
+                <IconButton
+                  edge="end"
+                  aria-label={t("explorer.filterByTag")}
+                  aria-haspopup="menu"
+                  aria-expanded={!!tagMenu}
+                  onClick={(e) => setTagMenu(e.currentTarget)}
+                  sx={{
+                    width: "22px",
+                    height: "22px",
+                    color: parsed.tags.length ? "primary.light" : "text.secondary",
+                    "&:hover": { color: "text.primary" },
+                    "& .MuiSvgIcon-root": { fontSize: "12px" },
+                  }}
+                >
+                  <TagIcon />
+                </IconButton>
+              </Tooltip>
+            )
+          }
         />
         <Menu
           anchorEl={tagMenu}
@@ -478,88 +395,62 @@ const StoryExplorer: React.FC = () => {
           />
         )}
       </Box>
-      <Box ref={bodyRef} sx={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
-        <Box ref={listRef} sx={{ flex: 1, minHeight: `${MIN_PANE}px`, overflowY: "auto", pb: "8px" }}>
-          <Box component="section" aria-label={t("explorer.mainGraph")}>
-            <SectionHeader title={t("explorer.mainGraph")} open={mainOpen} onToggle={() => toggle("main")} />
-            {mainOpen && (
-              <List dense disablePadding>
-                {mainRows.map(({ node, label }) => (
-                  <NodeRow
-                    key={node.id}
-                    node={node}
-                    label={label}
-                    depth={1}
-                    selected={selectedNodeIds.includes(node.id)}
-                    onClick={(e) => onNodeClick(e, node)}
-                    onDoubleClick={() => onNodeDoubleClick(node)}
-                    onMenu={(position) => onNodeMenu(node, position)}
-                  />
-                ))}
-                {mainComments.map((comment) => (
-                  <CommentRow
-                    key={comment.id}
-                    comment={comment}
-                    depth={1}
-                    selected={selectedCommentIds.includes(comment.id)}
-                    onClick={(e) => onCommentClick(e, comment)}
-                    onMenu={(position) => onCommentMenu(comment, position)}
-                  />
-                ))}
-                {mainRows.length === 0 && mainComments.length === 0 && (
-                  <EmptyRow depth={1}>{filtering ? t("explorer.noMatches") : t("explorer.empty")}</EmptyRow>
-                )}
-              </List>
-            )}
-          </Box>
-          <PortalsSection
-            entries={portalEntries}
-            total={portals.length}
-            filtering={filtering}
-            isOpen={isOpen}
-            toggle={toggle}
-            open={open}
-            onPortalClick={onPortalClick}
-            onNodeClick={onNodeClick}
-            onNodeDoubleClick={onNodeDoubleClick}
-            onNodeMenu={onNodeMenu}
-            onCommentClick={onCommentClick}
-            onCommentMenu={onCommentMenu}
-          />
+      <SectionStack
+        listRef={listRef}
+        bottom={<VariablesSection isOpen={isOpen} toggle={toggle} open={open} />}
+        bottomLabel={t("explorer.variables")}
+        bottomOpen={isOpen("variables")}
+        fraction={variablesFraction}
+        resizeLabel={t("explorer.resizeVariables")}
+        onResize={(fraction) => setLayout({ variablesFraction: fraction })}
+      >
+        <Box component="section" aria-label={t("explorer.mainGraph")}>
+          <SectionHeader title={t("explorer.mainGraph")} open={mainOpen} onToggle={() => toggle("main")} />
+          {mainOpen && (
+            <List dense disablePadding>
+              {mainRows.map(({ node, label }) => (
+                <NodeRow
+                  key={node.id}
+                  node={node}
+                  label={label}
+                  depth={1}
+                  selected={selectedNodeIds.includes(node.id)}
+                  onClick={(e) => onNodeClick(e, node)}
+                  onDoubleClick={() => onNodeDoubleClick(node)}
+                  onMenu={(position) => onNodeMenu(node, position)}
+                />
+              ))}
+              {mainComments.map((comment) => (
+                <CommentRow
+                  key={comment.id}
+                  comment={comment}
+                  depth={1}
+                  selected={selectedCommentIds.includes(comment.id)}
+                  onClick={(e) => onCommentClick(e, comment)}
+                  onMenu={(position) => onCommentMenu(comment, position)}
+                />
+              ))}
+              {mainRows.length === 0 && mainComments.length === 0 && (
+                <EmptyRow depth={1}>{filtering ? t("ui.noMatches") : t("explorer.empty")}</EmptyRow>
+              )}
+            </List>
+          )}
         </Box>
-        {variablesOpen && (
-          <ResizeHandle
-            orientation="horizontal"
-            label={t("explorer.resizeVariables")}
-            size={panes.variables.height}
-            onResize={resizeVariables}
-            min={MIN_PANE}
-            max={panes.variables.max}
-            invert
-          />
-        )}
-        <Box
-          component="section"
-          aria-label={t("explorer.variables")}
-          sx={getPaneSx(variablesOpen, variablesFraction)}
-        >
-          <VariablesSection isOpen={isOpen} toggle={toggle} open={open} />
-        </Box>
-        {soundsOpen && (
-          <ResizeHandle
-            orientation="horizontal"
-            label={t("sounds.resize")}
-            size={panes.sounds.height}
-            onResize={resizeSounds}
-            min={MIN_PANE}
-            max={panes.sounds.max}
-            invert
-          />
-        )}
-        <Box component="section" aria-label={t("sounds.sounds")} sx={getPaneSx(soundsOpen, soundsFraction)}>
-          <SoundsSection isOpen={isOpen} toggle={toggle} open={open} />
-        </Box>
-      </Box>
+        <PortalsSection
+          entries={portalEntries}
+          total={portals.length}
+          filtering={filtering}
+          isOpen={isOpen}
+          toggle={toggle}
+          open={open}
+          onPortalClick={onPortalClick}
+          onNodeClick={onNodeClick}
+          onNodeDoubleClick={onNodeDoubleClick}
+          onNodeMenu={onNodeMenu}
+          onCommentClick={onCommentClick}
+          onCommentMenu={onCommentMenu}
+        />
+      </SectionStack>
       {menu}
       {confirmDialog}
     </Box>

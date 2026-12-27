@@ -242,7 +242,7 @@ export const PortalsSection: React.FC<{
             })}
           </SortableList>
           {entries.length === 0 && (
-            <EmptyRow depth={1}>{filtering ? t("explorer.noMatches") : t("explorer.noPortals")}</EmptyRow>
+            <EmptyRow depth={1}>{filtering ? t("ui.noMatches") : t("explorer.noPortals")}</EmptyRow>
           )}
         </List>
       )}

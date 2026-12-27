@@ -14,7 +14,7 @@
   "exportedAt": "Exported at {time}",
   "exportedOn": "Exported {date} at {time}",
   "htmlHint": "One HTML file with everything included.",
-  "zipHint": "A web page (index.html) with separate css/ and js/ folders.",
+  "zipHint": "A web page (index.html) with separate css/, js/ and images/ folders.",
   "revealInFinder": "Reveal in Finder",
   "showInFolder": "Show in folder",
   "exportFailed": "Couldn't export the story: {reason}",

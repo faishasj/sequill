@@ -148,6 +148,31 @@ describe("music", () => {
     expect(audio.played[0].fades()).toBe(0);
   });
 
+  it("isn't heard when it's stopped before the browser lets it play", async () => {
+    const { audio, player } = setup(undefined, { allowed: false });
+    player.update([{ id: "rain" }], [], "start");
+    await decoded();
+    player.update([], [], "reply");
+    audio.allow();
+    document.body.click();
+    expect(audio.state()).toBe("running");
+    expect(audio.playing()).toEqual([]);
+    expect(audio.connected()).toBe(0);
+  });
+
+  it("isn't heard when other music replaces it before the browser lets it play", async () => {
+    const { audio, player } = setup(undefined, { allowed: false });
+    player.update([{ id: "rain" }], [], "start");
+    await decoded();
+    player.update([{ id: "theme" }], [], "reply");
+    await decoded();
+    audio.allow();
+    document.body.click();
+    expect(audio.playing()).toEqual(["theme"]);
+    expect(volumeOf(audio, "theme")).toBe(0.5);
+    expect(audio.connected()).toBe(1);
+  });
+
   it("begins again when the story starts over", async () => {
     const { audio, player } = setup();
     player.update([{ id: "rain" }], [], "start");

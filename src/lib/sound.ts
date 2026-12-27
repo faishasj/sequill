@@ -145,7 +145,8 @@ export const createSoundPlayer = (
 
   const end = (voice: Voice, seconds: number) => {
     voice.ended = true;
-    if (!voice.source) {
+    if (!voice.source || context.state !== "running") {
+      if (voice.source) voice.source.stop();
       drop(voice);
       return;
     }

@@ -84,8 +84,9 @@ export const installAudio = ({ allowed = true } = {}): FakeAudio => {
       played.push(this.entry);
       this.started.push(this.entry);
     }
-    stop() {
+    stop(at = 0) {
       if (!this.entry) throw new Error("stop before start");
+      if (context.state !== "running" && at > context.currentTime) return;
       this.entry.finish();
     }
   }

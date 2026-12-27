@@ -80,6 +80,7 @@ const makeState = (
   addImage: jest.fn(),
   deleteImage: jest.fn(),
   updateImage: jest.fn(),
+  reorderImages: jest.fn(),
   deleteSound: jest.fn(),
   updateSound: jest.fn(),
   reorderSounds: jest.fn(),

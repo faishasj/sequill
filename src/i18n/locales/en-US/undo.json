@@ -29,6 +29,7 @@
   "insertImage": "insert image",
   "deleteImage": "delete image",
   "updateImage": "update image",
+  "reorderImages": "reorder images",
   "addSound": "add sound",
   "deleteSound": "delete sound",
   "updateSound": "update sound",

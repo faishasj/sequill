@@ -41,6 +41,7 @@ export const doReorderVariables = (state: RootState) => state.reorderVariables;
 export const doAddImage = (state: RootState) => state.addImage;
 export const doUpdateImage = (state: RootState) => state.updateImage;
 export const doDeleteImage = (state: RootState) => state.deleteImage;
+export const doReorderImages = (state: RootState) => state.reorderImages;
 export const doAddSound = (state: RootState) => state.addSound;
 export const doUpdateSound = (state: RootState) => state.updateSound;
 export const doDeleteSound = (state: RootState) => state.deleteSound;

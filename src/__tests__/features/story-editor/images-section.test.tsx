@@ -150,12 +150,13 @@ describe("editing an image", () => {
     expect(storyImages()).toEqual([hall, cave]);
   });
 
-  it("keeps what's typed when the open image is clicked again", async () => {
+  it("closes, changing nothing, when the open image is clicked again", async () => {
     open([hall]);
-    await click("Edit image Hall");
+    await click("Hall unused");
     await rename("Corridor");
     await click("Hall unused");
-    expect(nameField()).toHaveValue("Corridor");
+    expect(screen.queryByRole("group", { name: /^Edit image/ })).not.toBeInTheDocument();
+    expect(storyImages()).toEqual([hall]);
   });
 
   it("lists the nodes using it, and goes to one", async () => {
@@ -165,6 +166,57 @@ describe("editing an image", () => {
     expect(usedIn.getAllByRole("button")).toHaveLength(2);
     await userEvent.click(usedIn.getAllByRole("button")[1]);
     expect(useStore.getState().selectedNodeIds).toEqual(["later"]);
+  });
+});
+
+describe("reordering images", () => {
+  const door = image("door", { name: "Door", file: undefined });
+  const tile = (name: string) => screen.getByRole("group", { name });
+
+  beforeEach(() => {
+    const cells = [hall, cave, door].map(({ name }, i) => [name, new DOMRect((i % 2) * 120, Math.floor(i / 2) * 80, 110, 74)]);
+    const places = new Map(cells as [string, DOMRect][]);
+    jest.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      return places.get(this.getAttribute("aria-label")) ?? new DOMRect();
+    });
+  });
+
+  afterEach(() => jest.restoreAllMocks());
+
+  const press = async (code: string) => {
+    fireEvent.keyDown(document.activeElement, { code });
+    await act(() => new Promise((resolve) => setTimeout(resolve)));
+  };
+
+  it("moves an image across rows with the keyboard, undoably", async () => {
+    open([hall, cave, door]);
+    act(() => tile("Hall").focus());
+    await press("Space");
+    await press("ArrowDown");
+    await press("Space");
+    expect(storyImages()).toEqual([cave, door, hall]);
+    expect(screen.getByText("Hall dropped at 3 of 3.")).toBeInTheDocument();
+    undo();
+    expect(storyImages()).toEqual([hall, cave, door]);
+  });
+
+  it("leaves the order alone when cancelled", async () => {
+    open([hall, cave, door]);
+    act(() => tile("Hall").focus());
+    await press("Space");
+    await press("ArrowRight");
+    await press("Escape");
+    expect(storyImages()).toEqual([hall, cave, door]);
+  });
+
+  it("is off while filtering or editing", async () => {
+    open([hall, cave, door]);
+    await click("Edit image Hall");
+    expect(screen.queryByRole("group", { name: "Cave" })).not.toBeInTheDocument();
+    await click("esc Cancel");
+    expect(tile("Cave")).toBeInTheDocument();
+    await userEvent.type(screen.getByRole("textbox", { name: "Filter assets" }), "a");
+    expect(screen.queryByRole("group", { name: "Cave" })).not.toBeInTheDocument();
   });
 });
 

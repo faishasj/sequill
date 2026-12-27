@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import React, { memo, useCallback, useMemo, useState } from "react";
 import { Box, ButtonBase, Typography } from "@mui/material";
+import { useSortable } from "@dnd-kit/sortable";
 import { StoryImage } from "@models";
 import { useStore } from "@store";
 import {
@@ -15,11 +16,12 @@ import {
 } from "@ui";
 import { addImageFiles, filterByName, fromImageDraft, getImageDeletionWarning } from "@utils";
 import { selectImages, selectImageUses, selectStory } from "@features/story-editor/store/selectors";
-import { doAddImage, doDeleteImage, doUpdateImage } from "@features/story-editor/store/actions";
+import { doAddImage, doDeleteImage, doReorderImages, doUpdateImage } from "@features/story-editor/store/actions";
 import { useImagePicker } from "../../hooks/use-image-picker";
 import { EmptyRow, RowAction, SectionHeader } from "../explorer/explorer-rows.component";
 import { ImageThumb } from "../image-thumb";
 import { ImageEditor } from "./image-editor.component";
+import { ImageGrid } from "./image-grid.component";
 
 const ACTIONS_CLASS = "image-tile-actions";
 
@@ -27,15 +29,44 @@ const ImageTile = memo<{
   image: StoryImage;
   unused: boolean;
   open: boolean;
-  onOpen: (image: StoryImage) => void;
+  onToggle: (image: StoryImage) => void;
+  onEdit: (image: StoryImage) => void;
   onDelete: (image: StoryImage) => void;
   onMenu: (image: StoryImage, position: ContextMenuPosition) => void;
-}>(({ image, unused, open, onOpen, onDelete, onMenu }) => {
+}>(({ image, unused, open, onToggle, onEdit, onDelete, onMenu }) => {
   const { t } = useTranslation();
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
+    id: image.id,
+  });
+  const menuProps = rowMenuProps((position) => onMenu(image, position));
+  const ref = useCallback(
+    (element: HTMLDivElement | null) => {
+      setNodeRef(element);
+      setActivatorNodeRef(element);
+    },
+    [setNodeRef, setActivatorNodeRef],
+  );
 
   return (
     <Box
-      {...rowMenuProps((position) => onMenu(image, position))}
+      ref={ref}
+      {...(listeners && {
+        ...listeners,
+        role: "group",
+        tabIndex: 0,
+        "aria-label": image.name,
+        "aria-describedby": attributes["aria-describedby"],
+      })}
+      {...menuProps}
+      onKeyDown={(e) => {
+        menuProps.onKeyDown(e);
+        listeners?.onKeyDown(e);
+      }}
+      style={{
+        transform: transform ? `translate(${transform.x}px, ${transform.y}px)` : undefined,
+        transition,
+        opacity: isDragging ? 0 : undefined,
+      }}
       sx={{
         position: "relative",
         minWidth: 0,
@@ -44,7 +75,7 @@ const ImageTile = memo<{
       }}
     >
       <ButtonBase
-        onClick={() => onOpen(image)}
+        onClick={() => onToggle(image)}
         aria-expanded={open}
         sx={{ width: "100%", flexDirection: "column", alignItems: "stretch", textAlign: "left" }}
       >
@@ -76,7 +107,7 @@ const ImageTile = memo<{
           borderColor: "divider",
         }}
       >
-        <RowAction label={t("images.editNamed", { name: image.name })} onClick={() => onOpen(image)}>
+        <RowAction label={t("images.editNamed", { name: image.name })} onClick={() => onEdit(image)}>
           <PencilIcon />
         </RowAction>
         <RowAction label={t("images.deleteNamed", { name: image.name })} onClick={() => onDelete(image)}>
@@ -99,6 +130,7 @@ export const ImagesSection: React.FC<{
   const addImage = useStore(doAddImage);
   const updateImage = useStore(doUpdateImage);
   const deleteImage = useStore(doDeleteImage);
+  const reorderImages = useStore(doReorderImages);
   const pickImage = useImagePicker();
 
   const [draft, setDraft] = useState<StoryImage | null>(null);
@@ -108,6 +140,11 @@ export const ImagesSection: React.FC<{
 
   const edit = useCallback((next: StoryImage | null) => {
     setDraft((current) => (current && current.id === next?.id ? current : next));
+    setError(null);
+  }, []);
+
+  const toggleImage = useCallback((image: StoryImage) => {
+    setDraft((current) => (current?.id === image.id ? null : image));
     setError(null);
   }, []);
 
@@ -192,23 +229,15 @@ export const ImagesSection: React.FC<{
       </SectionHeader>
       {sectionOpen &&
         (shown.length > 0 ? (
-          <Box
-            sx={{
-              display: "grid",
-              // Dense packing keeps the tiles after an open image in its row, above its full-width editor.
-              gridAutoFlow: "row dense",
-              gridTemplateColumns: "repeat(auto-fill, minmax(108px, 1fr))",
-              gap: "6px 8px",
-              p: "2px 12px 0",
-            }}
-          >
+          <ImageGrid images={shown} disabled={!!draft || !!filter || images.length < 2} onMove={reorderImages}>
             {shown.map((image) => (
               <React.Fragment key={image.id}>
                 <ImageTile
                   image={image}
                   unused={!uses.has(image.id)}
                   open={draft?.id === image.id}
-                  onOpen={edit}
+                  onToggle={toggleImage}
+                  onEdit={edit}
                   onDelete={remove}
                   onMenu={openTileMenu}
                 />
@@ -228,7 +257,7 @@ export const ImagesSection: React.FC<{
                 )}
               </React.Fragment>
             ))}
-          </Box>
+          </ImageGrid>
         ) : (
           <EmptyRow depth={1}>{t(images.length ? "ui.noMatches" : "images.none")}</EmptyRow>
         ))}

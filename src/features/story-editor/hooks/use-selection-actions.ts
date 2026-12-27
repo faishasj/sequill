@@ -9,12 +9,14 @@ import {
   cloneNodes,
   DistributeAxis,
   distributeNodes,
+  fitClipboardImages,
   getBoundingBox,
   getCanvasDeletion,
   getCommentBox,
   getNodeBox,
   getNodeClipboard,
   getPortalExtraction,
+  getUsedImages,
   NodeClipboard,
   Positions,
 } from "@utils";
@@ -61,6 +63,7 @@ export const useSelectionActions = () => {
       const s = state();
       const comments = clip.comments ?? [];
       s.beginBatch(undoName);
+      clip.images?.forEach((image) => s.addImage(image));
       clip.nodes.forEach((n) => s.addNode(n));
       clip.paths.forEach((p) => s.addPath(p));
       comments.forEach((c) => s.addComment(c));
@@ -85,15 +88,10 @@ export const useSelectionActions = () => {
 
     const copy = (): NodeClipboard | null => {
       const s = state();
-      return s.selectedNodeIds.length + s.selectedCommentIds.length > 0
-        ? getNodeClipboard(
-            s.story.nodes,
-            s.story.paths,
-            s.selectedNodeIds,
-            s.story.comments,
-            s.selectedCommentIds,
-          )
-        : null;
+      if (s.selectedNodeIds.length + s.selectedCommentIds.length === 0) return null;
+      const { comments, images, nodes, paths } = s.story;
+      const clip = getNodeClipboard(nodes, paths, s.selectedNodeIds, comments, s.selectedCommentIds);
+      return { ...clip, images: getUsedImages(clip.nodes, images) };
     };
 
     const deleteSelected = () => {
@@ -153,7 +151,7 @@ export const useSelectionActions = () => {
 
       duplicate: () => {
         const clip = copy();
-        if (clip) insert(cloneNodes(clip, DUPLICATE_OFFSET, graphMembership()), t("undo.duplicate"));
+        if (clip) insert(cloneNodes({ ...clip, images: undefined }, DUPLICATE_OFFSET, graphMembership()), t("undo.duplicate"));
       },
 
       paste: (clip: NodeClipboard) => {
@@ -166,7 +164,8 @@ export const useSelectionActions = () => {
           x: Math.round(centre.x - (bounds.left + bounds.right) / 2),
           y: Math.round(centre.y - (bounds.top + bounds.bottom) / 2),
         };
-        insert(cloneNodes(clip, offset, graphMembership()), t("undo.paste"));
+        const fitted = fitClipboardImages(clip, state().story.images ?? []);
+        insert(cloneNodes(fitted, offset, graphMembership()), t("undo.paste"));
       },
 
       deleteSelected,

@@ -56,6 +56,13 @@ Reference for persisted story data, editor model operations and migrations. See 
 - `Story.language` is a BCP 47 tag for the story page's `<html lang>`, absent for English (picking English stores nothing); `Story.restartLabel` is the Restart button's text, absent for `Restart` (blank or spaces store nothing), and `Story.muteLabel` the same for its mute button. None of them translates the editor or the story: they only say what language the page is in and what its own buttons read
 - `Story.errorMessages` are shown at random when a reply matches no path, absent for the page's default (`DEFAULT_ERROR_MESSAGES`). `newStory` saves none and `normalizeStory` drops the English default (or an empty list) that older stories saved (`isDefaultErrorMessages`), so a story that never set its own follows the default. Edited one per line (`formatErrorMessages` / `parseErrorMessages`, blank lines dropped)
 
+## Images
+
+- `Story.images` holds each `StoryImage`: `id`, `name` (unique), `file` (the name it was added from) and `data` (a `data:` URL). The field is absent when the story has none
+- An image block holds an image's id in `image`, or the address of a picture on the web in `url`, never both. Deleting an image (`deleteImage`) removes its blocks in the same undo step. Adding a file whose data the story already has uses that image (`addImageFiles`)
+- `normalizeStory` moves images embedded in blocks as `data:` URLs, from stories saved before images were shared, into `Story.images` (`shareEmbeddedImages`): one for each distinct picture, named after the first node that shows it, with no `file`
+- Copied nodes and copied text carry their images, so another story can add the ones it lacks (`fitClipboardImages`, `mergeImages`)
+
 ## Sounds
 
 - `Story.sounds` holds each `Sound`: `id`, `name` (unique, used by scripts), `file` (the name it was added from), `data` (a `data:` URL), `duration` in seconds and `volume` in percent, absent for 100. The field is absent when the story has none

@@ -1,0 +1,19 @@
+{
+  "images": "Images",
+  "image": "Image",
+  "add": "Add image…",
+  "none": "No images",
+  "edit": "Edit image",
+  "delete": "Delete image",
+  "editNamed": "Edit image {name}",
+  "deleteNamed": "Delete image {name}",
+  "deleteTitle": "Delete image {name}?",
+  "stillUsed_one": "{count} node still uses it. It will be removed from it too.",
+  "stillUsed_other": "{count} nodes still use it. It will be removed from them too.",
+  "name": "Image name",
+  "replace": "Replace…",
+  "usedIn": "Used in",
+  "unused": "unused",
+  "nameEmpty": "Image name cannot be empty.",
+  "nameTaken": "Another image already uses this name."
+}

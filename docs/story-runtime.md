@@ -84,7 +84,8 @@ Reference for changes to engine behaviour, player, meaning matching, scripts, th
 
 ## Saving
 - Only exports save (`playStory`); the Run frame never does. A story saves unless `rememberProgress` is `false`, under `sequill:<startNodeId>` in `localStorage` (null where reading it throws), as `{ v: 1, state }` after every new state, delayed and Auto states included
-- Embedded pictures are saved as references (`sequill-picture:<length>-<hash>`). Loading fills them in from the story, leaves out any it no longer has, and still accepts saves that hold copies
+- Content holds a story image as a reference (`sequill-picture:<length>-<hash>`, from its data by `getImageReference`), so the run state and saves do too; the view swaps it for the address in `RunStory.images` as it draws an entry, and leaves out an image the story no longer has. Readers' saves depend on the references, so keep them the same. Saves from older exports that hold copies still show them
+- `RunStory.images` holds the images nodes show: their data in the Run tab and an HTML export, and the path of a file in `images/`, named after the image, in a ZIP
 - On load, a save that parses and has a state's shape resumes through `engine.restore`; otherwise the story starts. A save that can't be written is reported once and the story plays on unsaved
 - `engine.restore(story, saved)` fits a save to the story as it is now: null when the current node, a call-stack ref or the pending node no longer exists; variables the story still has keep their saved value when it's of their type (clamped to current bounds), the rest take their initial value; the output, input mode and buttons stay as saved
 - Restart (`#restart`, `sequill.restart()`) removes the save and reloads the page, so the story script runs again; in the Run frame it asks the editor to restart

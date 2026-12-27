@@ -1,5 +1,6 @@
 import { ColorMode, UiScale, UserData } from "./store/slices/user-data-slice";
 import { ExportFiles, ExportFormat } from "./export-files";
+import { ImageFile } from "./image-files";
 import { SoundFileRead } from "./sound-files";
 import type { DocsPage } from "./docs-links";
 import type { ThirdPartyLicense } from "./third-party-licenses";
@@ -76,7 +77,7 @@ declare global {
       /** Opens the application menu at a point in the page (Windows and Linux, which show no menu bar). */
       showAppMenu: (x: number, y: number) => void;
       onOpenExample: (callback: (themeId: string) => void) => () => void;
-      selectImageFile: () => Promise<string | null>;
+      selectImageFile: () => Promise<ImageFile | null>;
       selectSoundFile: (onPicked?: OnFilePicked) => Promise<SoundFileRead | null>;
       /** Exports beside `lastPath` when given; resolves like a save. */
       exportStory: (

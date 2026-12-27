@@ -48,6 +48,8 @@ export interface CustomElement {
   align?: CustomElementAlign;
   children: (CustomElement | CustomText)[];
   url?: string;
+  /** The id of one of the story's `images`. */
+  image?: string;
   /** A link's choice id, unique within its node's content; `response` holds it when the link is clicked. */
   id?: string;
   /** A branch's test, as on a path: the first branch whose conditions hold shows, and an empty list always holds. */

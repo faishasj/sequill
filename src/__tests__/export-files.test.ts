@@ -37,6 +37,14 @@ describe("getZipEntries", () => {
     ]);
   });
 
+  it("puts images last", () => {
+    const image = { path: "images/hall.png", content: "aGFsbA==", base64: true };
+    expect(getZipEntries({ html: "<p>", js: "player", images: [image] }).slice(-2)).toEqual([
+      { path: "js/index.js", content: "player" },
+      image,
+    ]);
+  });
+
   it("leaves out files the story doesn't have", () => {
     expect(getZipEntries({ html: "<p>", js: "player", themeCss: "theme" }).map((e) => e.path)).toEqual([
       "index.html",

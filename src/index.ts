@@ -34,6 +34,7 @@ import { splashDone } from "./splash";
 import { TITLE_BAR_HEIGHT } from "./window-chrome";
 import { describeReadError, describeWriteError, readSoundFile, writeFileAtomic, writeFileAtomicSync } from "./file-io";
 import { ExportFiles, ExportFormat, getExportFileName, getSuggestedFileName, getZipEntries } from "./export-files";
+import { IMAGE_EXTENSIONS, ImageFile, toImageFile } from "./image-files";
 import { SOUND_EXTENSIONS, SoundFileRead } from "./sound-files";
 import { MEANING_MODELS } from "./meaning-models";
 import { getDocsUrl, isDocsPage } from "./docs-links";
@@ -810,32 +811,17 @@ handleIpc("open-story", async (event): Promise<StoryFileRead | null> => {
   return readStoryFile(chooseFile(openedPath));
 });
 
-handleIpc("select-image-file", async () => {
+handleIpc("select-image-file", async (): Promise<ImageFile | null> => {
   try {
     const result = await dialog.showOpenDialog({
       properties: ["openFile"],
       defaultPath: dialogPath(),
-      filters: [
-        {
-          name: t("files.imageFiles"),
-          extensions: ["jpg", "jpeg", "png", "gif", "webp", "svg"],
-        },
-      ],
+      filters: [{ name: t("files.imageFiles"), extensions: IMAGE_EXTENSIONS }],
     });
     if (result.canceled || !result.filePaths.length) return null;
     const filePath = result.filePaths[0];
     rememberDialogFolder(filePath);
-    const ext = path.extname(filePath).slice(1).toLowerCase();
-    const mimeMap: Record<string, string> = {
-      jpg: "image/jpeg",
-      jpeg: "image/jpeg",
-      png: "image/png",
-      gif: "image/gif",
-      webp: "image/webp",
-      svg: "image/svg+xml",
-    };
-    const buffer = await fs.promises.readFile(filePath);
-    return `data:${mimeMap[ext] ?? "image/png"};base64,${buffer.toString("base64")}`;
+    return toImageFile(path.basename(filePath), await fs.promises.readFile(filePath, "base64"));
   } catch (error) {
     console.error("Error selecting image file:", error);
     return null;
@@ -895,7 +881,7 @@ handleIpc(
     try {
       if (format === "zip") {
         const zip = new JSZip();
-        getZipEntries(files).forEach(({ path: entry, content }) => zip.file(entry, content));
+        getZipEntries(files).forEach(({ path: entry, content, base64 }) => zip.file(entry, content, { base64 }));
         await writeFileAtomic(result.filePath, await zip.generateAsync({ type: "uint8array" }));
       } else {
         await writeFileAtomic(result.filePath, files.html);

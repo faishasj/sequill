@@ -561,11 +561,24 @@ describe("exportStory", () => {
   });
 });
 
+describe("exporting images", () => {
+  it("writes them into the ZIP as files", async () => {
+    const images = [
+      { path: "images/hall.png", content: "aGFsbA==", base64: true },
+      { path: "images/map.svg", content: "<svg/>" },
+    ];
+    await api.exportStory({ html: "<p>", images }, "The Lighthouse", "zip");
+    const zip = await JSZip.loadAsync(mocked(downloadFile).mock.lastCall[1] as Blob);
+    expect(await zip.file("images/hall.png")!.async("string")).toBe("hall");
+    expect(await zip.file("images/map.svg")!.async("string")).toBe("<svg/>");
+  });
+});
+
 describe("selectImageFile", () => {
-  it("reads a picked image as a data URL", async () => {
+  it("reads a picked image's name and data", async () => {
     mocked(pickFile).mockResolvedValue(new File(["x"], "a.png", { type: "image/png" }));
     mocked(readAsDataUrl).mockResolvedValue("data:image/png;base64,eA==");
-    expect(await api.selectImageFile()).toBe("data:image/png;base64,eA==");
+    expect(await api.selectImageFile()).toEqual({ name: "a.png", data: "data:image/png;base64,eA==" });
   });
 });
 

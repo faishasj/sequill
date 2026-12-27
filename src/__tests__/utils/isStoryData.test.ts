@@ -31,6 +31,12 @@ describe("isStoryData", () => {
     for (const sounds of [{}, null, [null], [{ id: "s1" }], [{ name: "rain" }]]) expect(withSounds(sounds)).toBe(false);
   });
 
+  it("refuses images that aren't a list of named images with data", () => {
+    const withImages = (images: unknown) => isStoryData({ ...minimalStory, images });
+    expect(withImages([{ id: "i1", name: "Hall", data: "data:image/png;base64,AAAA" }])).toBe(true);
+    for (const images of [{}, null, [null], [{ id: "i1", name: "Hall" }]]) expect(withImages(images)).toBe(false);
+  });
+
   it("leaves the rest of a story's fields to the editor", () => {
     expect(isStoryData({ ...minimalStory, script: 1, portals: [null] })).toBe(true);
   });

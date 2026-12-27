@@ -8,6 +8,8 @@ export interface SerializeOptions {
   renderBranch?: (branch: CustomElement, index: number, html: string, conditional: CustomElement) => string;
   /** Writes tagged text and blocks with the neutral `sq-tagged` / `sq-tagged-block` classes instead of their tags, for prose drawn in the app's own DOM. */
   previewTags?: boolean;
+  /** Gives the address of one of the story's images; without it only images on the web are written. */
+  getImageUrl?: (id: string) => string | undefined;
 }
 
 /** Left is the default, written as nothing so stylesheets can set alignment. */
@@ -73,8 +75,10 @@ export const serializeSlateToHTML = (
       return `<h2${blockAttrs(node, options)}>${children}</h2>`;
     case "paragraph":
       return `<p${blockAttrs(node, options)}>${children}</p>`;
-    case "image":
-      return `<img src="${escapeHtml(node.url)}">${children}</img>`;
+    case "image": {
+      const url = node.image === undefined ? node.url : options.getImageUrl?.(node.image);
+      return url ? `<img src="${escapeHtml(url)}">${children}</img>` : "";
+    }
     case "conditional":
       return options.renderBranch ? `<div class="sq-conditional">${children}</div>` : children;
     case "link":

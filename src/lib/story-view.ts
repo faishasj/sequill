@@ -1,7 +1,6 @@
 import type { createEngine, Engine, MusicChange, OutputEntry, RunState, RunStory } from "./engine";
 import type { createRuntimeScope } from "./runtime";
 import type { createScriptHost, ScriptNodeInfo } from "./script-host";
-import type { createPictureStore } from "./picture-store";
 import type { createMeaningModel, decodeMeaningModel, MeaningModel } from "./meaning";
 import type { createSoundPlayer } from "./sound";
 import { getSoundIconHtml } from "./sound";
@@ -179,6 +178,11 @@ export const createStoryView = (doc: Document, actions: StoryViewActions, events
     return { nodeId, anchor: node ? node.anchor : undefined, tags: ((node && node.tags) || []).slice() };
   };
 
+  const withImages = (html: string, story: RunStory) =>
+    html.replace(/<img src="sequill-picture:([^"]*)">/g, (_tag, reference) =>
+      story.images[reference] ? `<img src="${escapeHtml(story.images[reference])}">` : "",
+    );
+
   /** A node deleted mid-run in the Run tab is missing from `story`; its entries keep only the `node` class. */
   const entryHtml = (entry: OutputEntry, story: RunStory) => {
     switch (entry.type) {
@@ -191,7 +195,7 @@ export const createStoryView = (doc: Document, actions: StoryViewActions, events
         const tags = escapeHtml(((node && node.tags) || []).join(" "));
         const anchor = node && node.anchor ? ` data-anchor="${escapeHtml(node.anchor)}"` : "";
         const tagData = tags ? ` data-tags="${tags}"` : "";
-        return `<div class="node${tags ? " " + tags : ""}" id="${entry.nodeId}"${anchor}${tagData}>${entry.content}</div>`;
+        return `<div class="node${tags ? " " + tags : ""}" id="${entry.nodeId}"${anchor}${tagData}>${withImages(entry.content, story)}</div>`;
       }
     }
   };
@@ -608,7 +612,6 @@ export interface PlayerParts {
   createStoryView: typeof createStoryView;
   createPlayer: typeof createPlayer;
   createScriptHost: typeof createScriptHost;
-  createPictureStore: typeof createPictureStore;
   createMeaningModel: typeof createMeaningModel;
   decodeMeaningModel: typeof decodeMeaningModel;
   createSoundPlayer: typeof createSoundPlayer;
@@ -686,13 +689,12 @@ export const playStory = (
   mutedKey: string,
 ) => {
   const store = saveKey ? storage : null;
-  const pictures = store ? parts.createPictureStore(story) : null;
   let saving = !!store;
 
   const save = (state: RunState) => {
     if (!saving) return;
     try {
-      store.setItem(saveKey, JSON.stringify({ v: 1, state: pictures.pack(state) }));
+      store.setItem(saveKey, JSON.stringify({ v: 1, state }));
     } catch (e) {
       saving = false;
       console.error("Sequill: can't save progress: " + (e instanceof Error ? e.message : String(e)));
@@ -714,7 +716,7 @@ export const playStory = (
         Array.isArray(state.callStack) &&
         Array.isArray(state.buttons) &&
         (!state.music || Array.isArray(state.music));
-      return valid ? pictures.unpack(state) : null;
+      return valid ? state : null;
     } catch (e) {
       return null;
     }

@@ -12,7 +12,7 @@ import { isLanguageSetting, resolveLocale } from "../i18n/locale";
 import { MEANING_MODELS } from "../meaning-models";
 import { isThirdPartyLicenses, LICENSES_FILE } from "../third-party-licenses";
 import { initialUserData, normalizeUserData, type UserData } from "../store/slices/user-data-slice";
-import { idbDelete, idbGet, idbKeys, idbMove, idbPut } from "./idb";
+import { idbDelete, idbGet, idbKeys, idbPut } from "./idb";
 import { fireMenuAction, onMenuAction, undoLabels } from "./menu-events";
 import {
   deleteBrowserStory,
@@ -131,79 +131,109 @@ const parseStoredRecovery = async (value: unknown): Promise<Recovery | null> => 
     : { json };
 };
 
-const readRecoveryAt = async (key: string): Promise<Recovery | null> => {
-  try {
-    return await parseStoredRecovery(await idbGet("app", key));
-  } catch (error) {
-    console.error("Couldn't read a recovery copy:", error);
-    return null;
-  }
-};
+const recoveryKeyOf = (sessionId: string) => `${RECOVERY_PREFIX}:${sessionId}`;
+
+const readRecoveryOf = async (sessionId: string): Promise<Recovery | null> =>
+  parseStoredRecovery(await idbGet("app", recoveryKeyOf(sessionId)));
+
+interface Session {
+  id: string;
+  /** Let other tabs take the session; otherwise its Web Lock is held until the tab closes. */
+  release: () => void;
+}
 
 /**
- * Hold a Web Lock until tab close. With ifAvailable, don't wait; reject if the request fails before
- * grant.
+ * Hold a session's Web Lock if `claim` returns a value under it. With ifAvailable, don't wait; reject if
+ * the request or claim fails.
  */
-const holdLock = (name: string, ifAvailable: boolean) =>
-  new Promise<boolean>((resolve, reject) => {
+const holdSession = <T>(id: string, ifAvailable: boolean, claim: () => Promise<T | null>) =>
+  new Promise<{ session: Session; claimed: T } | null>((resolve, reject) => {
     navigator.locks
-      .request(name, { ifAvailable }, (lock) => {
-        resolve(!!lock);
-        return lock ? new Promise<void>(() => undefined) : undefined;
+      .request(`${SESSION_LOCK_PREFIX}${id}`, { ifAvailable }, async (lock) => {
+        const claimed = lock ? await claim() : null;
+        if (claimed === null) {
+          resolve(null);
+          return;
+        }
+        await new Promise<void>((release) => resolve({ session: { id, release }, claimed }));
       })
       .catch(reject);
   });
+
+const rememberSession = (session: Session) => {
+  try {
+    sessionStorage.setItem(SESSION_KEY, session.id);
+  } catch {
+    // Storage blocked: use a page-local session.
+  }
+};
+
+const newSession = async (): Promise<Session> => {
+  // Wait until the new session lock is granted before using its ID.
+  const held = await holdSession(crypto.randomUUID(), false, async () => true);
+  if (!held) throw new Error("Couldn't lock a new session");
+  rememberSession(held.session);
+  return held.session;
+};
 
 /**
  * Session IDs persist across reloads and are held by Web Locks. Duplicate tabs get fresh IDs; resolve
  * only once locked so live recovery copies cannot be taken.
  */
-const startSession = async (): Promise<string> => {
-  let session: string | null = null;
+const startSession = async (): Promise<Session> => {
+  let id: string | null = null;
   try {
-    session = sessionStorage.getItem(SESSION_KEY);
+    id = sessionStorage.getItem(SESSION_KEY);
   } catch {
     // Storage blocked: a session for this page load only.
   }
-  if (!session || !(await holdLock(`${SESSION_LOCK_PREFIX}${session}`, true))) {
-    session = crypto.randomUUID();
-    // Wait until the new session lock is granted before using its ID.
-    await holdLock(`${SESSION_LOCK_PREFIX}${session}`, false);
+  const held = id ? await holdSession(id, true, async () => true) : null;
+  return held?.session ?? newSession();
+};
+
+interface SessionRecovery {
+  session: Session;
+  recovery: Recovery | null;
+}
+
+/** Take over a closed tab's session with its recovery copy; skip live sessions and unreadable copies. */
+const takeOrphanedSession = async (): Promise<SessionRecovery | null> => {
+  const prefix = recoveryKeyOf("");
+  const ids = (await idbKeys("app")).filter((key) => key.startsWith(prefix)).map((key) => key.slice(prefix.length));
+  for (const id of ids) {
+    try {
+      const held = await holdSession(id, true, () => readRecoveryOf(id));
+      if (!held) continue;
+      rememberSession(held.session);
+      return { session: held.session, recovery: held.claimed };
+    } catch (error) {
+      console.error("Couldn't read a recovery copy:", error);
+    }
   }
-  try {
-    sessionStorage.setItem(SESSION_KEY, session);
-  } catch {
-    // Storage blocked: use a page-local session.
-  }
-  return session;
+  return null;
 };
 
 /**
- * Move orphaned recovery under this session only while holding the old session's lock; skip live,
- * missing or unreadable copies.
+ * Find the recovery copy to offer and the session that owns it. A tab that can't read its own copy leaves
+ * that session, so its later writes and deletions can't destroy a copy that may be readable next time.
  */
-const takeOrphanedRecovery = async (own: string): Promise<Recovery | null> => {
-  const prefix = `${RECOVERY_PREFIX}:`;
-  const keys = (await idbKeys("app")).filter((key) => key !== own && key.startsWith(prefix));
-  for (const key of keys) {
-    const taken = await navigator.locks.request(
-      `${SESSION_LOCK_PREFIX}${key.slice(prefix.length)}`,
-      { ifAvailable: true },
-      async (lock) => {
-        if (!lock) return null;
-        const recovery = await readRecoveryAt(key);
-        if (!recovery) return null;
-        try {
-          await idbMove("app", key, own);
-        } catch (error) {
-          console.error("Couldn't move a recovery copy:", error);
-        }
-        return recovery;
-      },
-    );
-    if (taken) return taken;
+const findRecovery = async (own: Session): Promise<SessionRecovery> => {
+  let unreadable = false;
+  try {
+    const recovery = await readRecoveryOf(own.id);
+    if (recovery) return { session: own, recovery };
+  } catch (error) {
+    console.error("Couldn't read this tab's recovery copy:", error);
+    unreadable = true;
   }
-  return null;
+  const taken = await takeOrphanedSession().catch((error: unknown): null => {
+    console.error("Couldn't look for other recovery copies:", error);
+    return null;
+  });
+  if (!taken && !unreadable) return { session: own, recovery: null };
+  const found = taken ?? { session: await newSession(), recovery: null };
+  own.release();
+  return found;
 };
 
 /** Web implementation of the desktop preload bridge. */
@@ -237,10 +267,10 @@ export const createWebMenuAPI = (): MenuAPI => {
         : stored,
     };
   };
-  const session = startSession();
+  let session = startSession();
   // Recovery calls await and report session startup failures.
   session.catch((): void => undefined);
-  const recoveryKey = async () => `${RECOVERY_PREFIX}:${await session}`;
+  const recoveryKey = async () => recoveryKeyOf((await session).id);
 
   /** Serialize this tab's writes per story so each expects the previous revision. */
   const writes = new Map<string, Promise<unknown>>();
@@ -340,9 +370,11 @@ export const createWebMenuAPI = (): MenuAPI => {
     autosaveStoryOnClose: () => "IndexedDB can't write synchronously",
 
     readRecovery: async () => {
-      const own = await recoveryKey();
-      let stored = await readRecoveryAt(own);
-      if (!stored) stored = await takeOrphanedRecovery(own);
+      const finding = session.then(findRecovery);
+      // Recovery calls made meanwhile wait for the session this settles on.
+      session = finding.then((found) => found.session);
+      session.catch((): void => undefined);
+      const { recovery: stored } = await finding;
       if (!stored) return null;
       if (stored.base) revisions.set(stored.base.key, stored.base.rev);
       return stored.json;

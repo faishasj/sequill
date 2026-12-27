@@ -81,29 +81,6 @@ export const idbUpdate = async <T>(
   });
 };
 
-/** Move a record atomically; return the moved value, or undefined if absent. */
-export const idbMove = async <T>(store: StoreName, from: string, to: string): Promise<T | undefined> => {
-  const db = await open();
-  return new Promise<T | undefined>((resolve, reject) => {
-    const transaction = db.transaction(store, "readwrite");
-    const objects = transaction.objectStore(store);
-    let failure: unknown = null;
-    const read = objects.get(from);
-    read.onsuccess = () => {
-      if (read.result === undefined) return;
-      try {
-        objects.put(read.result, to);
-        objects.delete(from);
-      } catch (error) {
-        failure = error;
-        transaction.abort();
-      }
-    };
-    transaction.oncomplete = () => resolve(read.result as T | undefined);
-    transaction.onabort = () => reject(failure ?? transaction.error ?? read.error);
-  });
-};
-
 export const idbGet = <T>(store: StoreName, key: string): Promise<T | undefined> =>
   run<T | undefined>(store, "readonly", (objects) => objects.get(key));
 

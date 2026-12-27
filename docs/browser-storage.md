@@ -28,7 +28,8 @@ Reference for cross-tab storage, recovery, file lifecycle and browser-specific b
 ## Per-tab recovery
 
 - A tab owns `recovery:<session>` in the `app` store. Session lives in sessionStorage (survives reload) and its Web Lock is held while open; a duplicated tab whose copied session is locked starts its own.
-- Welcome offers its own recovery copy first. Otherwise it takes an abandoned copy under that session's lock (`ifAvailable`), moving it in a single transaction. If the move fails, it still offers the copy, which stays under its old key. Skip locked, missing or unreadable copies; don't steal from a concurrent reload.
+- Welcome offers its own recovery copy first. Otherwise it takes over the session of an abandoned copy, holding its lock (`ifAvailable`) from before the read until the tab closes; the copy is never moved. Skip locked, missing or unreadable copies; don't steal from a concurrent reload.
+- A tab that can't read its own copy never writes to or clears that key: it takes over another session, or starts a fresh one, then releases the old session's lock so the copy can be tried again. Recovery calls wait for that switch, and sessionStorage follows it.
 - IndexedDB cannot write synchronously on unload. `autosaveStoryOnClose` fails on web, so closing with unsaved changes asks rather than assuming the write landed.
 
 ## User data and Recent

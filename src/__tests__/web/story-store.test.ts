@@ -1,6 +1,6 @@
 import "fake-indexeddb/auto";
 import { IDBFactory, IDBObjectStore } from "fake-indexeddb";
-import { closeIdb, idbGet, idbKeys, idbMove, idbPut } from "../../web/idb";
+import { closeIdb, idbGet, idbKeys, idbPut } from "../../web/idb";
 import { MAX_STORED_STRING } from "../../web/stored-text";
 import {
   deleteBrowserStory,
@@ -121,20 +121,6 @@ describe("browser stories", () => {
     expect(await readBrowserStory(key)).toEqual({ json: '{"title":"A"}', rev: 1 });
   });
 
-  it("rejects with the browser's own error when it refuses a move, keeping the record", async () => {
-    await idbPut("app", "from", "draft");
-    const refusal = new DOMException("full", "QuotaExceededError");
-    const put = jest.spyOn(IDBObjectStore.prototype, "put").mockImplementation(() => {
-      throw refusal;
-    });
-    try {
-      await expect(idbMove("app", "from", "to")).rejects.toBe(refusal);
-    } finally {
-      put.mockRestore();
-    }
-    expect(await idbKeys("app")).toEqual(["from"]);
-  });
-
   it("reads null for a story it doesn't hold or a key that isn't a browser key", async () => {
     expect(await readBrowserStory(newBrowserStoryKey())).toBeNull();
     expect(await readBrowserStory("/tmp/a.sequill")).toBeNull();
@@ -170,9 +156,9 @@ describe("describeStorageError", () => {
     expect(describeStorageError(new StoryConflictError())).toMatch(/^another tab changed or deleted it/);
   });
 
-  it("gives any other error's message", () => {
+  it("gives any other error's message, without its full stop", () => {
     expect(describeStorageError(new Error("The database connection is closing."))).toBe(
-      "The database connection is closing.",
+      "The database connection is closing",
     );
     expect(describeStorageError("broken")).toBe("broken");
   });

@@ -76,5 +76,5 @@ export const describeStorageError = (error: unknown): string => {
     return t("files.browserTooLarge");
   }
   if (error instanceof StoryConflictError) return t("files.changedInAnotherTab");
-  return error instanceof Error && error.message ? error.message : String(error);
+  return (error instanceof Error && error.message ? error.message : String(error)).replace(/\.$/, "");
 };

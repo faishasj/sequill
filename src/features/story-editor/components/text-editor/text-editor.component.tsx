@@ -115,6 +115,8 @@ import { useStore } from "@store";
 import { selectImageData, selectImages, selectNodeLabels, selectNodes, selectVariables } from "@features/story-editor/store";
 import type { ImageFile } from "../../../../image-files";
 import { useShallow } from "zustand/react/shallow";
+import { useImagePicker } from "../../hooks/use-image-picker";
+import { ImagePicker } from "../image-picker";
 import {
   ConditionList,
   blankCondition,
@@ -194,6 +196,7 @@ export const TextEditor: React.FC<{
   useLayoutEffect(() => {
     undoHandlers.current = { onUndo, onRedo };
   }, [onUndo, onRedo]);
+  const pickImage = useImagePicker();
   const mounted = useRef(false);
   useLayoutEffect(() => {
     mounted.current = true;
@@ -259,10 +262,10 @@ export const TextEditor: React.FC<{
     syncing.current = false;
   }, [editor, initialValue]);
 
-  const handleInsertImage = useCallback(async () => {
-    const file = await window.menuAPI.selectImageFile();
+  const handleAddImage = useCallback(async () => {
+    const file = await pickImage();
     if (file && mounted.current) insertImageFiles(editor, [file]);
-  }, [editor]);
+  }, [editor, pickImage]);
 
   return (
     <Box
@@ -313,17 +316,7 @@ export const TextEditor: React.FC<{
           <TagButton />
           {conditionVariables && <ConditionButton onInsert={setOpenBranchPath} />}
           {variables && <VariableButton variables={variables} />}
-          <Tooltip title={t("textEditor.imageTooltip")}>
-            <ToolbarButton
-              onMouseDown={(e) => {
-                e.preventDefault();
-                handleInsertImage();
-              }}
-            >
-              <ImageIcon sx={{ fontSize: "12px" }} />
-              {t("textEditor.image")}
-            </ToolbarButton>
-          </Tooltip>
+          <ImageButton onAdd={handleAddImage} />
         </Box>
         <TagHint>
         <Editable
@@ -1095,6 +1088,49 @@ const VariableButton: React.FC<{ variables: Variable[] }> = ({ variables }) => {
           />
         ))}
       </Menu>
+    </>
+  );
+};
+
+const ImageButton: React.FC<{ onAdd: () => void }> = ({ onAdd }) => {
+  const { t } = useTranslation();
+  const editor = useSlate();
+  const hasImages = useStore(selectImages).length > 0;
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+
+  const close = () => {
+    setAnchor(null);
+    ReactEditor.focus(editor as ReactEditor);
+  };
+
+  return (
+    <>
+      <Tooltip title={t("textEditor.imageTooltip")}>
+        <ToolbarButton
+          aria-label={t("textEditor.image")}
+          aria-haspopup={hasImages ? "dialog" : undefined}
+          aria-expanded={hasImages ? !!anchor : undefined}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={(e) => (hasImages ? setAnchor(e.currentTarget) : onAdd())}
+        >
+          <ImageIcon sx={{ fontSize: "12px" }} />
+          {t("textEditor.image")}
+        </ToolbarButton>
+      </Tooltip>
+      {anchor && (
+        <ImagePicker
+          anchorEl={anchor}
+          onClose={close}
+          onPick={(image) => {
+            insertImage(editor, { image });
+            close();
+          }}
+          onAdd={() => {
+            close();
+            onAdd();
+          }}
+        />
+      )}
     </>
   );
 };

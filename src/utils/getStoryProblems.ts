@@ -35,6 +35,7 @@ import { getScriptFunctions } from "./getScriptFunctions";
 import { getScriptProblems } from "./getScriptProblems";
 import { getScriptStrings } from "./getScriptStrings";
 import { formatFileSize } from "./sounds";
+import { groupPathsBySource } from "./routePath";
 
 export type ProblemSeverity = "error" | "warning";
 
@@ -212,8 +213,7 @@ const analyseStory = ({
 }: CheckedStory): { groups: ProblemGroup[]; uses: NodeUses; soundUses: NodeUses } => {
   const functionNames = Array.from(new Set(getScriptFunctions(script).map((f) => f.name)));
   const nodeById = new Map(nodes.map((n) => [n.id, n]));
-  const outgoing = new Map<string, Path[]>();
-  paths.forEach((p) => outgoing.set(p.source, [...(outgoing.get(p.source) ?? []), p]));
+  const outgoing = groupPathsBySource(paths);
   const outgoingOf = (id: string) => outgoing.get(id) ?? [];
 
   const successors = new Map(
@@ -243,10 +243,9 @@ const analyseStory = ({
     if (resolved.keyVariable) use(resolved.keyVariable.id);
     return true;
   };
-  const readable = [...variables, ...COUNTER_MAGIC_VARIABLES];
-  const isMap = (id: string) => readable.some((v) => v.id === id && v.type === VARIABLE_TYPE.MAP);
-  const isNumberTarget = (id: string) =>
-    getTargetType(readable.find((v) => v.id === id)) === VARIABLE_TYPE.NUMBER;
+  const readable = new Map([...variables, ...COUNTER_MAGIC_VARIABLES].map((v) => [v.id, v]));
+  const isMap = (id: string) => readable.get(id)?.type === VARIABLE_TYPE.MAP;
+  const isNumberTarget = (id: string) => getTargetType(readable.get(id)) === VARIABLE_TYPE.NUMBER;
   const invalidExpression = (id: string, values: unknown[]): string | undefined => {
     if (!isNumberTarget(id)) return undefined;
     const bad = values.find((v) => typeof v === "string" && getExpressionError(v, functionNames) !== null);
@@ -284,6 +283,12 @@ const analyseStory = ({
     if (entry) markUnreachable(members, entry.id);
   });
 
+  const locations: Record<Where, { where: string }> = {
+    path: { where: t("problems.where.path") },
+    content: { where: t("problems.where.content") },
+    onEnter: { where: t("problems.where.onEnter") },
+    onExit: { where: t("problems.where.onExit") },
+  };
   const checkConditions = (
     conditions: Condition[] | undefined,
     where: Where,
@@ -292,9 +297,9 @@ const analyseStory = ({
     onChoice = false,
   ) =>
     (conditions ?? []).forEach((c) => {
-      const at = { where: t(`problems.where.${where}`) };
+      const at = locations[where];
       if (c.comparator === COMPARATOR.MEANS) {
-        const type = getTargetType(readable.find((v) => v.id === c.variable)) ?? VARIABLE_TYPE.TEXT;
+        const type = getTargetType(readable.get(c.variable)) ?? VARIABLE_TYPE.TEXT;
         const picksChoice = c.choice || (onChoice && c.variable === ResponseVariable.id);
         if (picksChoice || type !== VARIABLE_TYPE.TEXT || NODE_VARIABLE_IDS.has(c.variable))
           add({ severity: "warning", message: t("problems.conditionMeaningNeverHolds", at), tab });
@@ -335,7 +340,7 @@ const analyseStory = ({
   ) =>
     (groups ?? []).forEach((group) => {
       checkConditions(group.conditions, where, "actions", add, onChoice);
-      const at = { where: t(`problems.where.${where}`) };
+      const at = locations[where];
       group.actions.forEach((a) => {
         if (isSoundAction(a)) {
           if (a.action === ACTION.STOP_MUSIC && a.sound === undefined) return;

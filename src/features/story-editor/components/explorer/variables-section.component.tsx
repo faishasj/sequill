@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import React, { useCallback, useState } from "react";
+import React, { memo, useCallback, useState } from "react";
 import { Box, List, ListItemButton, Typography } from "@mui/material";
 import {
   COUNTER_MAGIC_VARIABLES,
@@ -32,7 +32,7 @@ import {
   VariableDraft,
   VariableDraftError,
 } from "@utils";
-import { selectStory } from "@features/story-editor/store/selectors";
+import { selectVariables } from "@features/story-editor/store/selectors";
 import {
   doAddVariable,
   doDeleteVariable,
@@ -71,13 +71,13 @@ const VariableName: React.FC<{ variable: Variable }> = ({ variable }) => (
   </>
 );
 
-export const VariablesSection: React.FC<{
+export const VariablesSection = memo<{
   isOpen: (key: string) => boolean;
   toggle: (key: string) => void;
   open: (key: string) => void;
-}> = ({ isOpen, toggle, open }) => {
+}>(function VariablesSection({ isOpen, toggle, open }) {
   const { t } = useTranslation();
-  const story = useStore(selectStory);
+  const variables = useStore(selectVariables);
   const addVariable = useStore(doAddVariable);
   const updateVariable = useStore(doUpdateVariable);
   const deleteVariable = useStore(doDeleteVariable);
@@ -102,7 +102,7 @@ export const VariablesSection: React.FC<{
 
   const save = useCallback(() => {
     if (!draft) return;
-    const result = fromVariableDraft(draft, story.variables);
+    const result = fromVariableDraft(draft, variables);
     if ("error" in result) {
       setError(result.error);
       return;
@@ -110,7 +110,7 @@ export const VariablesSection: React.FC<{
     if (isNew) addVariable(result.variable);
     else updateVariable(result.variable.id, result.variable, t("undo.editVariable"));
     edit(null);
-  }, [draft, isNew, story.variables, addVariable, updateVariable, edit, t]);
+  }, [draft, isNew, variables, addVariable, updateVariable, edit, t]);
 
   const change = useCallback((next: VariableDraft) => {
     setDraft(next);
@@ -123,7 +123,7 @@ export const VariablesSection: React.FC<{
         if (draft?.id === variable.id) edit(null);
         deleteVariable(variable.id);
       };
-      const warning = getVariableDeletionWarning(story, variable.id);
+      const warning = getVariableDeletionWarning(useStore.getState().story, variable.id);
       if (!warning) {
         confirm();
         return;
@@ -135,10 +135,8 @@ export const VariablesSection: React.FC<{
         onConfirm: confirm,
       });
     },
-    [draft, story, deleteVariable, edit, t],
+    [draft, deleteVariable, edit, t],
   );
-
-  const variables = story.variables;
 
   const sectionOpen = isOpen("variables");
   const builtInOpen = isOpen("builtIn");
@@ -160,7 +158,7 @@ export const VariablesSection: React.FC<{
         title={t("explorer.variables")}
         open={sectionOpen}
         onToggle={() => toggle("variables")}
-        count={story.variables.length}
+        count={variables.length}
         onMenu={(position) =>
           openMenu([{ label: t("explorer.newVariable"), action: startNew }], position)
         }
@@ -263,4 +261,4 @@ export const VariablesSection: React.FC<{
       {menu}
     </>
   );
-};
+});

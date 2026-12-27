@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import React, { useCallback, useState } from "react";
+import React, { memo, useCallback, useState } from "react";
 import { Box, List, ListItemButton, Typography } from "@mui/material";
 import { Node, Portal, StoryComment } from "@models";
 import { useStore } from "@store";
@@ -35,6 +35,7 @@ import {
   NodeRow,
   RowAction,
   RowActions,
+  RowDragHandleProps,
   SectionHeader,
   SortableItem,
   SortableList,
@@ -45,6 +46,68 @@ export interface PortalEntry {
   rows: { node: Node; label: string }[];
   comments: StoryComment[];
 }
+
+const PortalRow = memo<{
+  portal: Portal;
+  expanded: boolean;
+  active: boolean;
+  handleProps: RowDragHandleProps;
+  onToggle: (portalId: string) => void;
+  onClick: (portalId: string) => void;
+  onRename: (portal: Portal) => void;
+  onDelete: (portal: Portal) => void;
+  onMenu: (portal: Portal, position: ContextMenuPosition) => void;
+}>(function PortalRow({ portal, expanded, active, handleProps, onToggle, onClick, onRename, onDelete, onMenu }) {
+  const { t } = useTranslation();
+  return (
+    <Box
+      {...handleProps}
+      {...rowMenuProps((position) => onMenu(portal, position))}
+      sx={{ ...HOVER_ROW_SX, pl: "10px" }}
+    >
+      <GroupToggle
+        open={expanded}
+        onToggle={() => onToggle(portal.id)}
+        label={t(expanded ? "explorer.collapse" : "explorer.expand", { name: portal.name })}
+      />
+      <ListItemButton
+        data-explorer-item={portal.id}
+        onClick={() => onClick(portal.id)}
+        aria-current={active ? "location" : undefined}
+        sx={{
+          flex: 1,
+          minWidth: 0,
+          height: "100%",
+          px: 0,
+          gap: "8px",
+          "&:hover": { backgroundColor: "transparent" },
+        }}
+      >
+        <NodeKindIcon glyph="portal" sx={{ color: "tokens.cyan" }} />
+        <Typography
+          noWrap
+          variant="body2"
+          sx={{
+            flex: 1,
+            fontSize: "12px",
+            color: active ? "primary.light" : "text.primary",
+            fontWeight: active ? 600 : 400,
+          }}
+        >
+          {portal.name}
+        </Typography>
+      </ListItemButton>
+      <RowActions>
+        <RowAction label={t("explorer.renamePortalNamed", { name: portal.name })} onClick={() => onRename(portal)}>
+          <PencilIcon />
+        </RowAction>
+        <RowAction label={t("explorer.deletePortalNamed", { name: portal.name })} onClick={() => onDelete(portal)}>
+          <TrashIcon />
+        </RowAction>
+      </RowActions>
+    </Box>
+  );
+});
 
 export const PortalsSection: React.FC<{
   entries: PortalEntry[];
@@ -162,52 +225,17 @@ export const PortalsSection: React.FC<{
                 >
                   {(handleProps) => (
                     <>
-                      <Box
-                        {...handleProps}
-                        {...rowMenuProps((position) => openPortalMenu(portal, position))}
-                        sx={{ ...HOVER_ROW_SX, pl: "10px" }}
-                      >
-                        <GroupToggle
-                          open={expanded}
-                          onToggle={() => toggle(portal.id)}
-                          label={t(expanded ? "explorer.collapse" : "explorer.expand", { name: portal.name })}
-                        />
-                        <ListItemButton
-                          data-explorer-item={portal.id}
-                          onClick={() => onPortalClick(portal.id)}
-                          aria-current={active ? "location" : undefined}
-                          sx={{
-                            flex: 1,
-                            minWidth: 0,
-                            height: "100%",
-                            px: 0,
-                            gap: "8px",
-                            "&:hover": { backgroundColor: "transparent" },
-                          }}
-                        >
-                          <NodeKindIcon glyph="portal" sx={{ color: "tokens.cyan" }} />
-                          <Typography
-                            noWrap
-                            variant="body2"
-                            sx={{
-                              flex: 1,
-                              fontSize: "12px",
-                              color: active ? "primary.light" : "text.primary",
-                              fontWeight: active ? 600 : 400,
-                            }}
-                          >
-                            {portal.name}
-                          </Typography>
-                        </ListItemButton>
-                        <RowActions>
-                          <RowAction label={t("explorer.renamePortalNamed", { name: portal.name })} onClick={() => setRenaming(portal)}>
-                            <PencilIcon />
-                          </RowAction>
-                          <RowAction label={t("explorer.deletePortalNamed", { name: portal.name })} onClick={() => confirmDelete(portal)}>
-                            <TrashIcon />
-                          </RowAction>
-                        </RowActions>
-                      </Box>
+                      <PortalRow
+                        portal={portal}
+                        expanded={expanded}
+                        active={active}
+                        handleProps={handleProps}
+                        onToggle={toggle}
+                        onClick={onPortalClick}
+                        onRename={setRenaming}
+                        onDelete={confirmDelete}
+                        onMenu={openPortalMenu}
+                      />
                       {expanded &&
                         rows.map(({ node, label }) => (
                           <NodeRow
@@ -216,9 +244,9 @@ export const PortalsSection: React.FC<{
                             label={label}
                             depth={2}
                             selected={selectedNodeIds.includes(node.id)}
-                            onClick={(e) => onNodeClick(e, node)}
-                            onDoubleClick={() => onNodeDoubleClick(node)}
-                            onMenu={(position) => onNodeMenu(node, position)}
+                            onClick={onNodeClick}
+                            onDoubleClick={onNodeDoubleClick}
+                            onMenu={onNodeMenu}
                           />
                         ))}
                       {expanded &&
@@ -228,8 +256,8 @@ export const PortalsSection: React.FC<{
                             comment={comment}
                             depth={2}
                             selected={selectedCommentIds.includes(comment.id)}
-                            onClick={(e) => onCommentClick(e, comment)}
-                            onMenu={(position) => onCommentMenu(comment, position)}
+                            onClick={onCommentClick}
+                            onMenu={onCommentMenu}
                           />
                         ))}
                       {expanded && rows.length === 0 && comments.length === 0 && (

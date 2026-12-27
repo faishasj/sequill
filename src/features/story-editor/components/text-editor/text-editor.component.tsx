@@ -114,7 +114,6 @@ import {
 import { useStore } from "@store";
 import { selectClipboardSource, selectImageData, selectImages, selectNodeLabels, selectNodes, selectVariables } from "@features/story-editor/store";
 import type { ImageFile } from "../../../../image-files";
-import { useShallow } from "zustand/react/shallow";
 import { useImagePicker } from "../../hooks/use-image-picker";
 import { ImagePicker } from "../image-picker";
 import {
@@ -182,7 +181,7 @@ export const TextEditor: React.FC<{
 }> = ({ initialValue, onChange, variables, conditionVariables, onUndo, onRedo }) => {
   const { t } = useTranslation();
   const storyVariables = useStore(selectVariables);
-  const nodeLabels = useStore(useShallow(selectNodeLabels));
+  const nodeLabels = useStore(selectNodeLabels);
   const [openBranchPath, setOpenBranchPath] = useState<Path | null>(null);
   const renderElement = useCallback(
     (props: RenderElementProps) => <Element {...props} />,

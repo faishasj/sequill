@@ -11,7 +11,6 @@ import {
 import { styled } from "@mui/material/styles";
 import { useMatch, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
-import { selectStory } from "@features/story-editor/store/selectors";
 import { selectRequestRun, useStore } from "@store";
 import { MenuIcon, PlayIcon } from "../icons";
 import { Wordmark } from "../wordmark/wordmark.component";
@@ -60,7 +59,7 @@ export const AppBar = () => {
   const { t } = useTranslation();
   const match = useMatch("/edit/:storyId");
   const storyId = match?.params?.storyId;
-  const story = useStore(selectStory);
+  const title = useStore((state) => state.story?.title);
   const openingTitle = useStore((state) => state.layout.openingTitle);
   const requestRun = useStore(selectRequestRun);
   const [webMenuAnchor, setWebMenuAnchor] = useState<HTMLElement | null>(null);
@@ -108,7 +107,7 @@ export const AppBar = () => {
             ▸
           </Typography>
           <Typography noWrap sx={{ fontWeight: 500, fontSize: "13px" }}>
-            {(openingTitle ?? story?.title) || t("ui.untitledStory")}
+            {(openingTitle ?? title) || t("ui.untitledStory")}
           </Typography>
         </>
       )}

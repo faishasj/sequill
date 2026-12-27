@@ -22,7 +22,7 @@ export const useStoryFileHandlers = () => {
   const restoreStory = useStore((state) => state.restoreStory);
   const setFilePath = useStore((state) => state.setFilePath);
   const markSaved = useStore((state) => state.markSaved);
-  const story = useStore((state) => state.story);
+  const title = useStore((state) => state.story.title);
   const filePath = useStore((state) => state.filePath);
   const locale = useStore(selectLocale);
   const loadCount = useStore((state) => state.loadCount);
@@ -280,11 +280,11 @@ export const useStoryFileHandlers = () => {
 
   useEffect(() => {
     if (filePath) {
-      document.title = t("editor.windowTitle", { title: story.title });
+      document.title = t("editor.windowTitle", { title });
     } else {
       document.title = "Sequill";
     }
-  }, [filePath, story.title, locale]);
+  }, [filePath, title, locale]);
 
   return {
     handleNew,

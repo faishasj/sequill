@@ -78,6 +78,7 @@ import {
   groupPathsBySource,
   isMacPlatform,
   isModClick,
+  keepUnchanged,
   NODE_CLIPBOARD_TYPE,
   parseNodeClipboard,
   parseSourceHandle,
@@ -109,6 +110,9 @@ const isToggleClick = (e: React.MouseEvent) => e.shiftKey || isModClick(e, IS_MA
 
 const NODE_TYPES = { GraphNode, GraphComment };
 const PATH_TYPES = { GraphPath };
+const NODE_ORIGIN: [number, number] = [0.5, 0];
+const PRO_OPTIONS = { hideAttribution: true };
+const MULTI_SELECTION_KEYS = ["Shift", IS_MAC ? "Meta" : "Control"];
 
 /**
  * Offset selected comments by -1000 to cancel React Flow's elevation; bring the editing comment above
@@ -317,6 +321,39 @@ export const GraphEditor = () => {
       else selectComment(id);
     },
     [toggleCommentSelection, selectComment],
+  );
+
+  const onNodeClick = useCallback(
+    (e: React.MouseEvent, node: CanvasNode) => {
+      if (isCommentNode(node)) onCommentClick(e, node.id);
+      else if (isToggleClick(e)) toggleNodeSelection(node.id);
+      else selectNode(node.id);
+      focusNodeElement(node.id);
+    },
+    [onCommentClick, toggleNodeSelection, selectNode],
+  );
+
+  const onNodeDoubleClick = useCallback(
+    (_: React.MouseEvent, node: CanvasNode) => {
+      if (isCommentNode(node)) {
+        if (!node.data.isDraft) selectComment(node.id);
+        setLayout({ editingCommentId: node.id });
+      } else if (node.data.isPortalRef) {
+        setActivePortalId(node.data.portalId);
+      } else {
+        selectNode(node.id);
+        setLayout({ inspectorTab: "content" });
+      }
+    },
+    [selectComment, setLayout, setActivePortalId, selectNode],
+  );
+
+  const onPathClick = useCallback(
+    (_: React.MouseEvent, path: Path) => {
+      selectNode(path.source);
+      setLayout({ inspectorTab: "paths" });
+    },
+    [selectNode, setLayout],
   );
 
   const onNodeDragStop = useCallback(
@@ -622,7 +659,7 @@ export const GraphEditor = () => {
           data: { comment: c, isDraft: c === commentDraft },
         };
       });
-      return [...comments, ...displayedNodes.map((n): Node => {
+      return keepUnchanged<CanvasNode>(prev, [...comments, ...displayedNodes.map((n): Node => {
         const height = getFrameHeight(n, outgoing.get(n.id) ?? []);
         // React Flow prefers `measured`; omitting it drops handle bounds until remeasure.
         const previous = measured.get(n.id);
@@ -634,17 +671,17 @@ export const GraphEditor = () => {
           selected: selectedIds.has(n.id),
           data: { ...n.data, isStartNode: n.id === startNodeId },
         };
-      })];
+      })]);
     });
     // Kept in evaluation order: GraphNode lists its footer rows from these. A path stays
     // selected only while its source is the selected node.
     setPaths((prev) => {
       const selected = new Set(prev.filter((p) => p.selected).map((p) => p.id));
-      return displayedPaths.map((p) => ({
+      return keepUnchanged(prev, displayedPaths.map((p) => ({
         ...p,
         type: "GraphPath",
         selected: selected.has(p.id) && p.source === selectedNodeId,
-      }));
+      })));
     });
   }, [
     displayedNodes,
@@ -725,8 +762,8 @@ export const GraphEditor = () => {
         disableKeyboardA11y
         connectionLineComponent={GraphConnectionLine}
         elevateEdgesOnSelect
-        proOptions={{ hideAttribution: true }}
-        nodeOrigin={[0.5, 0]}
+        proOptions={PRO_OPTIONS}
+        nodeOrigin={NODE_ORIGIN}
         nodeTypes={NODE_TYPES}
         edgeTypes={PATH_TYPES}
         nodes={nodes}
@@ -737,28 +774,10 @@ export const GraphEditor = () => {
         onNodeDragStart={onNodeDragStart}
         onNodeDragStop={onNodeDragStop}
         onEdgesChange={onPathsChange}
-        onNodeClick={(e, node) => {
-          if (isCommentNode(node)) onCommentClick(e, node.id);
-          else if (isToggleClick(e)) toggleNodeSelection(node.id);
-          else selectNode(node.id);
-          focusNodeElement(node.id);
-        }}
-        onNodeDoubleClick={(_, node) => {
-          if (isCommentNode(node)) {
-            if (!node.data.isDraft) selectComment(node.id);
-            setLayout({ editingCommentId: node.id });
-          } else if (node.data.isPortalRef) {
-            setActivePortalId(node.data.portalId);
-          } else {
-            selectNode(node.id);
-            setLayout({ inspectorTab: "content" });
-          }
-        }}
-        onEdgeClick={(_, edge) => {
-          selectNode(edge.source);
-          setLayout({ inspectorTab: "paths" });
-        }}
-        multiSelectionKeyCode={["Shift", IS_MAC ? "Meta" : "Control"]}
+        onNodeClick={onNodeClick}
+        onNodeDoubleClick={onNodeDoubleClick}
+        onEdgeClick={onPathClick}
+        multiSelectionKeyCode={MULTI_SELECTION_KEYS}
         onSelectionStart={onSelectionStart}
         onSelectionEnd={onSelectionEnd}
         onBeforeDelete={onBeforeDelete}

@@ -35,20 +35,20 @@ export const SIDEBAR_VIEWS: {
     command: "view.assets",
   },
   {
-    view: "export",
-    get label() {
-      return translate("editor.views.export");
-    },
-    Icon: DownloadIcon,
-    command: "view.export",
-  },
-  {
     view: "settings",
     get label() {
       return translate("editor.views.settings");
     },
     Icon: SettingsIcon,
     command: "view.settings",
+  },
+  {
+    view: "export",
+    get label() {
+      return translate("editor.views.export");
+    },
+    Icon: DownloadIcon,
+    command: "view.export",
   },
 ];
 

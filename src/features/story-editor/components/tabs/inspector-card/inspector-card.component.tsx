@@ -54,7 +54,7 @@ export const fieldRowSx: SxProps<Theme> = {
   "& .MuiInputBase-root": { height: "26px", fontSize: "12px" },
   "& .MuiSelect-select": { padding: "0 6px !important" },
   "& .MuiAutocomplete-root .MuiAutocomplete-inputRoot": { padding: "0 8px" },
-  "& .MuiAutocomplete-root .MuiInputBase-input": { padding: "0 !important", fontSize: "12px" },
+  "& .MuiAutocomplete-root .MuiInputBase-input": { padding: "0 !important" },
 };
 
 export const ruleSx: SxProps<Theme> = { flex: 1, borderTop: "1px dashed", borderColor: "divider" };

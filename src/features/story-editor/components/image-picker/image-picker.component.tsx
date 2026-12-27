@@ -61,6 +61,7 @@ export const ImagePicker: React.FC<{
   const optionId = (index: number) => `${listId}-${index}`;
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.nativeEvent.isComposing) return;
     if (e.key === "Enter") {
       e.preventDefault();
       if (shown[active]) onPick(shown[active].id);

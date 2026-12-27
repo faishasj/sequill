@@ -78,6 +78,16 @@ describe("inserting an image", () => {
     await waitFor(() => expect(usedImages()).toEqual(["dark-hall"]));
   });
 
+  it("leaves the keyboard to an input method while it composes", async () => {
+    setup({ images });
+    await openPicker();
+    fireEvent.keyDown(filter(), { key: "ArrowRight", isComposing: true });
+    expect(option("Hall")).toHaveAttribute("aria-selected", "true");
+    fireEvent.keyDown(filter(), { key: "Enter", isComposing: true });
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(usedImages()).toEqual([]);
+  });
+
   it("inserts nothing when no image matches", async () => {
     setup({ images });
     await openPicker();
@@ -118,6 +128,27 @@ describe("inserting an image", () => {
     expect(usedImages()).toEqual([]);
     expect(storyImages()).toEqual([]);
   });
+});
+
+it("inserts the files it can read when one can't be", async () => {
+  const logged = jest.spyOn(console, "error").mockImplementation(() => undefined);
+  const { readAsDataURL } = FileReader.prototype;
+  const read = jest.spyOn(FileReader.prototype, "readAsDataURL").mockImplementation(function (this: FileReader, file) {
+    if ((file as File).name === "broken.png") this.dispatchEvent(new ProgressEvent("error"));
+    else readAsDataURL.call(this, file);
+  });
+  try {
+    setup();
+    const files = ["hall.png", "broken.png", "cave.png"].map((name) => new File([name], name, { type: "image/png" }));
+    const editor = document.querySelector("[data-slate-editor]");
+    fireEvent.paste(editor, { clipboardData: { files, types: ["Files"], getData: () => "" } });
+    await waitFor(() => expect(usedImages()).toHaveLength(2));
+    expect(storyImages().map(({ name }) => name)).toEqual(["hall", "cave"]);
+    expect(logged).toHaveBeenCalledTimes(1);
+  } finally {
+    read.mockRestore();
+    logged.mockRestore();
+  }
 });
 
 it("reuses the story's image when the same file is pasted", async () => {

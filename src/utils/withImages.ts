@@ -63,9 +63,14 @@ export const withImages = <T extends CustomEditor>(editor: T, handlers: ImageHan
 
     if (files && files.length > 0) {
       const images = Array.from(files).filter((file) => file.type.startsWith("image/"));
-      Promise.all(images.map(readImageFile)).then(handlers.insertFiles, (error) =>
-        console.error("Couldn't read the image:", error),
-      );
+      Promise.allSettled(images.map(readImageFile)).then((results) => {
+        const read = results.flatMap((result) => {
+          if (result.status === "fulfilled") return [result.value];
+          console.error("Couldn't read the image:", result.reason);
+          return [];
+        });
+        if (read.length) handlers.insertFiles(read);
+      });
       return;
     }
     if (isImageUrl(text)) {

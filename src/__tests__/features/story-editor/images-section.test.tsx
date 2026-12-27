@@ -131,6 +131,15 @@ describe("editing an image", () => {
     expect(editor("Edit image Cave")).not.toHaveTextContent("door.png");
   });
 
+  it.each(["Enter", "Escape"])("stays open when %s goes to an input method", async (key) => {
+    open([hall]);
+    await click("Edit image Hall");
+    await rename("Corridor");
+    fireEvent.keyDown(nameField(), { key, isComposing: true });
+    expect(nameField()).toHaveValue("Corridor");
+    expect(storyImages()).toEqual([hall]);
+  });
+
   it("refuses another image's name, and changes nothing when cancelled", async () => {
     open([hall, cave]);
     await click("Edit image Hall");

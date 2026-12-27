@@ -29,6 +29,7 @@ export const ImageEditor: React.FC<{
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
+      if (e.nativeEvent.isComposing) return;
       if (e.key === "Escape") {
         e.stopPropagation();
         onCancel();

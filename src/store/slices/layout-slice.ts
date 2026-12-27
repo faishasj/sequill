@@ -133,6 +133,9 @@ export interface LayoutSlice {
   editRunPane: (pane: "style" | "script") => void;
 }
 
+export const isRunVisible = ({ runPoppedOut, panelOpen, panelTab }: LayoutState): boolean =>
+  runPoppedOut || (panelOpen && panelTab === "run");
+
 export const createLayoutSlice: StateCreator<LayoutSlice> = (
   set,
 ): LayoutSlice => ({
@@ -169,8 +172,10 @@ export const createLayoutSlice: StateCreator<LayoutSlice> = (
     set(({ layout }) => ({
       layout: {
         ...layout,
-        // A popped-out run restarts in its window; otherwise surface the docked tab.
-        ...(layout.runPoppedOut ? {} : { panelOpen: true, panelTab: "run" }),
+        ...(!layout.runPoppedOut &&
+          (isRunVisible(layout)
+            ? { runPoppedOut: true, panelOpen: false }
+            : { panelOpen: true, panelTab: "run" })),
         runRequest: layout.runRequest + 1,
       },
     }));

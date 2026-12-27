@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import {
   ColorModeSetting,
   InspectorTab,
+  isRunVisible,
   selectLayout,
   selectRequestRun,
   selectSetLayout,
@@ -66,12 +67,14 @@ export const useCommands = (files: FileHandlers): Command[] => {
       window.menuAPI.saveUserData({ ...userData, colorMode });
     };
     const node = selectedNode?.data;
-    const runVisible = layout.runPoppedOut || (layout.panelOpen && layout.panelTab === "run");
 
     const actions: Record<CommandId, { run: () => void; enabled?: boolean }> = {
       "palette.open": { run: () => setLayout({ paletteOpen: true }) },
       "run.start": { run: requestRun },
-      "run.restart": { run: requestRun, enabled: runVisible },
+      "run.restart": {
+        run: () => setLayout({ runRequest: layout.runRequest + 1 }),
+        enabled: isRunVisible(layout),
+      },
       "run.popOut": {
         run: () => setLayout({ runPoppedOut: true, panelOpen: false }),
         enabled: !layout.runPoppedOut,

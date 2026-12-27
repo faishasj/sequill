@@ -15,6 +15,7 @@ import type { StoryFileRead } from "../../../../story-files";
 import { exampleStories } from "../../../../examples";
 import { addStoryToRecent, keepOpenedStory } from "@features/story-editor/hooks/keep-opened-story";
 import { getRecentTitle, Opening, pickStory, readStory } from "@features/story-editor/hooks/opening-story";
+import { newOpenRequest } from "../../hooks/open-request";
 import {
   autosaveSettled,
   forgetUnkeptStory,
@@ -127,27 +128,19 @@ export const MainMenu = () => {
     else picked.opening.hide();
   }, [openResult]);
 
-  const openFileRequest = useRef(0);
-
-  // The latest OS file-open request wins; let the editor confirm replacement of unsaved stories.
   const handleOpenFile = useCallback(async () => {
+    const request = newOpenRequest();
     const taken = await window.menuAPI.takeFileToOpen();
-    if (!taken) return;
+    if (!taken || !request.claim()) return;
     const { filePath } = taken;
     if (!showing.current) {
       window.menuAPI.giveBackFileToOpen(filePath, taken.request);
       return;
     }
-    // An empty take must not cancel a request already in flight.
-    const request = ++openFileRequest.current;
+    const { loadCount } = useStore.getState();
     const { read, opening } = await readStory(filePath);
-    if (request !== openFileRequest.current) {
+    if (!showing.current || !request.isLatest() || useStore.getState().loadCount !== loadCount) {
       opening.hide();
-      return;
-    }
-    if (!showing.current) {
-      opening.hide();
-      window.menuAPI.giveBackFileToOpen(filePath, taken.request);
       return;
     }
     openResult(read, opening);

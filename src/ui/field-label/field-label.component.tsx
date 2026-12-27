@@ -32,7 +32,7 @@ export const LabelledField: React.FC<{
 );
 
 export const FieldRow: React.FC<{
-  label: string;
+  label: React.ReactNode;
   htmlFor?: string;
   labelId?: string;
   /** The label column's width, shared by every row of a section. */
@@ -41,7 +41,7 @@ export const FieldRow: React.FC<{
   children: React.ReactNode;
 }> = ({ label, htmlFor, labelId, labelWidth, below, children }) => (
   <Box sx={{ display: "flex", alignItems: "flex-start", gap: "10px" }}>
-    <Box sx={{ width: labelWidth, flexShrink: 0, minHeight: "30px", display: "flex", alignItems: "center" }}>
+    <Box sx={{ width: labelWidth, flexShrink: 0, minHeight: "30px", display: "flex", alignItems: "center", "& > *": { minWidth: 0 } }}>
       <FieldLabel htmlFor={htmlFor} id={labelId}>
         {label}
       </FieldLabel>

@@ -33,6 +33,7 @@ import {
   ButtonBase,
   Menu,
   Popover,
+  PopoverActions,
   ToggleButton,
   ToggleButtonGroup,
   Tooltip,
@@ -99,6 +100,7 @@ import {
   isLinkActive,
   mergeImages,
   removeBranch,
+  getMeaningTargets,
   setBranchConditions,
   setConditionalRandom,
   setSelectionTags,
@@ -121,6 +123,7 @@ import {
   blankCondition,
   smallButtonSx,
 } from "../tabs/inspector-card/inspector-card.component";
+import { ConditionMeaningTests } from "../tabs/meaning-test/meaning-test.component";
 
 const HOTKEYS: { [key: string]: CustomTextMark } = {
   "mod+b": "bold",
@@ -726,6 +729,20 @@ const BranchPopover: React.FC<{ path: Path; onClose: () => void }> = ({ path, on
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const node = SlateNode.has(editor, path) ? SlateNode.get(editor, path) : undefined;
   useLayoutEffect(() => setAnchor(branchLabelAt(editor, path)), [editor, path]);
+  const popover = useRef<PopoverActions>(null);
+  const reposition = useCallback(() => popover.current?.updatePosition(), []);
+  const siblings = node && (SlateNode.parent(editor, path) as CustomElement).children;
+  const meaningTargets = useMemo(
+    () =>
+      isBranch(node)
+        ? getMeaningTargets(
+            node.conditions ?? [],
+            variables,
+            siblings.filter(isBranch).flatMap((b) => b.conditions ?? []),
+          )
+        : [],
+    [node, siblings, variables],
+  );
   if (!isBranch(node) || !anchor) return null;
 
   const conditions = node.conditions ?? [];
@@ -743,6 +760,7 @@ const BranchPopover: React.FC<{ path: Path; onClose: () => void }> = ({ path, on
   return (
     <Popover
       open
+      action={popover}
       anchorEl={anchor}
       onClose={close}
       disableRestoreFocus
@@ -775,6 +793,7 @@ const BranchPopover: React.FC<{ path: Path; onClose: () => void }> = ({ path, on
             />
           </Box>
         )}
+        <ConditionMeaningTests targets={meaningTargets} onResize={reposition} />
         <Box sx={{ display: "flex", gap: "4px" }}>
           <Button
             variant="text"

@@ -25,6 +25,7 @@
     "if": "If",
     "deleteCondition": "Delete condition",
     "connective": "Join conditions",
+    "testValue": "Test a value",
     "copyAll": "Copy all",
     "copied": "Copied",
     "paste": "Paste"
@@ -37,6 +38,7 @@
     "auto": "Auto",
     "autoHint": "Continues automatically after showing the content.",
     "replyMatching": "Reply matching",
+    "variableMatching": "Variable matching",
     "ignore": "Ignore",
     "capitalization": "Capitalization",
     "punctuation": "Punctuation",

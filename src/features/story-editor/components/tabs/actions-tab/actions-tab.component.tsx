@@ -45,8 +45,19 @@ import {
   ValueSelect,
   VariableSelect,
 } from "@ui";
-import { ActionContext, getActionRightHandType, getActionVariables, getContentLinks, getNewSoundName, getNodeChoices, isPathless, isSameVariableType } from "@utils";
+import {
+  ActionContext,
+  getActionRightHandType,
+  getActionVariables,
+  getContentLinks,
+  getMeaningTargets,
+  getNewSoundName,
+  getNodeChoices,
+  isPathless,
+  isSameVariableType,
+} from "@utils";
 import { useCopiedIds, useInspectorClipboard } from "../../../hooks/use-inspector-clipboard";
+import { ConditionMeaningTests } from "../meaning-test/meaning-test.component";
 import { useSoundPicker } from "../../../hooks/use-sound-picker";
 import {
   CardButtons,
@@ -318,6 +329,10 @@ const ActionCard: React.FC<{
   const commitBatch = useStore(doCommitBatch);
   const { pick: pickSound, reading } = useSoundPicker<Action>();
   const conditions = group.conditions ?? [];
+  const meaningTargets = useMemo(
+    () => getMeaningTargets(group.conditions ?? [], variableList),
+    [group.conditions, variableList],
+  );
 
   const updateAction = useCallback(
     (i: number, data: Partial<Action>) =>
@@ -537,6 +552,7 @@ const ActionCard: React.FC<{
         >
           {t("inspector.actions.addCondition")}
         </Button>
+        <ConditionMeaningTests targets={meaningTargets} />
       </Box>
     </InspectorCard>
   );

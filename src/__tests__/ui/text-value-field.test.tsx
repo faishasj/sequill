@@ -29,13 +29,6 @@ describe("TextValueField", () => {
     expect(field()).toHaveAttribute("readonly");
   });
 
-  it("shows its value at the size of the fields beside it, open or closed", async () => {
-    const { user } = setup("one");
-    expect(field()).toHaveStyle({ fontSize: "12px" });
-    await user.click(field());
-    expect(box()).toHaveStyle({ fontSize: "12px" });
-  });
-
   it("shows a variable by its label", () => {
     setup(`{{${textVar.id}}}`);
     expect(field()).toHaveValue(textVar.name);

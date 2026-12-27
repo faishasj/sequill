@@ -4,7 +4,7 @@
 import "fake-indexeddb/auto";
 import { IDBFactory } from "fake-indexeddb";
 import JSZip from "jszip";
-import { closeIdb, idbGet, idbKeys } from "../../web/idb";
+import * as idb from "../../web/idb";
 import * as storedText from "../../web/stored-text";
 import { downloadFile, pickFile, readAsDataUrl, readAsText } from "../../web/files";
 import { fireMenuAction } from "../../web/menu-events";
@@ -66,7 +66,7 @@ const openTab = () => {
 let api: ReturnType<typeof createWebMenuAPI>;
 
 beforeEach(async () => {
-  await closeIdb();
+  await idb.closeIdb();
   globalThis.indexedDB = new IDBFactory();
   localStorage.clear();
   held.clear();
@@ -199,7 +199,7 @@ describe("user data", () => {
   it("reads and saves user data when the browser's stories can't be listed, dropping nothing", async () => {
     const { filePath: a } = (await api.saveStory("{}")) as { filePath: string };
     await api.saveUserData({ autosave: true, recentFiles: [recent(a, "2026-01-01")] } as unknown as UserData);
-    await closeIdb();
+    await idb.closeIdb();
     const open = jest.spyOn(globalThis.indexedDB, "open").mockImplementation(() => {
       throw new DOMException("blocked", "InvalidStateError");
     });
@@ -433,7 +433,7 @@ describe("stories", () => {
 
   it("says why a stored story couldn't be read", async () => {
     const { filePath: key } = (await api.saveStory('{"title":"A"}')) as { filePath: string };
-    await closeIdb();
+    await idb.closeIdb();
     const open = jest.spyOn(globalThis.indexedDB, "open").mockImplementation(() => {
       throw new DOMException("blocked", "InvalidStateError");
     });
@@ -511,8 +511,8 @@ describe("recovery", () => {
     try {
       const large = JSON.stringify({ story: "a".repeat(storedText.MAX_STORED_STRING) });
       expect(await api.writeRecovery(large)).toBeNull();
-      const [key] = await idbKeys("app");
-      expect((await idbGet<{ json: unknown }>("app", key))?.json).toBeInstanceOf(Blob);
+      const [key] = await idb.idbKeys("app");
+      expect((await idb.idbGet<{ json: unknown }>("app", key))?.json).toBeInstanceOf(Blob);
       expect((await api.readRecovery()) === large).toBe(true);
       held.clear(); // the tab closes
       const next = openTab();
@@ -524,14 +524,17 @@ describe("recovery", () => {
     }
   });
 
-  it("passes over copies it can't read for one another tab left behind", async () => {
+  it.each([
+    ["record", (): jest.SpyInstance => jest.spyOn(idb, "idbGet")],
+    ["text", (): jest.SpyInstance => jest.spyOn(storedText, "readStoredText")],
+  ])("passes over copies whose %s can't be read for one another tab left behind", async (_, spyOnRead) => {
     await openTab().writeRecovery('{"story":"left behind"}');
     await openTab().writeRecovery('{"story":"left behind"}');
     await openTab().writeRecovery('{"story":"mine"}');
     held.clear(); // the tabs close
     const log = jest.spyOn(console, "error").mockImplementation(() => undefined);
     const gone = new DOMException("gone", "NotReadableError");
-    const read = jest.spyOn(storedText, "readStoredText").mockRejectedValueOnce(gone).mockRejectedValueOnce(gone);
+    const read = spyOnRead().mockRejectedValueOnce(gone).mockRejectedValueOnce(gone);
     try {
       const reloaded = createWebMenuAPI();
       expect(await reloaded.readRecovery()).toBe('{"story":"left behind"}');
@@ -539,6 +542,21 @@ describe("recovery", () => {
       expect(await openTab().readRecovery()).toBe('{"story":"left behind"}');
     } finally {
       read.mockRestore();
+      log.mockRestore();
+    }
+  });
+
+  it("offers a copy another tab left behind even when it can't be moved", async () => {
+    await api.writeRecovery('{"story":"left behind"}');
+    held.clear(); // the tab closes
+    const log = jest.spyOn(console, "error").mockImplementation(() => undefined);
+    const move = jest.spyOn(idb, "idbMove").mockRejectedValueOnce(new DOMException("full", "QuotaExceededError"));
+    try {
+      const next = openTab();
+      expect(await next.readRecovery()).toBe('{"story":"left behind"}');
+      expect(await next.readRecovery()).toBe('{"story":"left behind"}');
+    } finally {
+      move.mockRestore();
       log.mockRestore();
     }
   });

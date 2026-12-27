@@ -120,18 +120,24 @@ interface StoredRecovery {
 
 type Recovery = StoredRecovery & { json: string };
 
-const readStoredRecovery = async (value: unknown): Promise<Recovery | null> => {
+const parseStoredRecovery = async (value: unknown): Promise<Recovery | null> => {
   if (typeof value === "string") return { json: value };
   if (typeof value !== "object" || value === null) return null;
   const { json: stored, base } = value as Partial<StoredRecovery>;
-  const json = await readStoredText(stored).catch((error: unknown): null => {
-    console.error("Couldn't read a recovery copy:", error);
-    return null;
-  });
+  const json = await readStoredText(stored);
   if (json === null) return null;
   return typeof base?.key === "string" && Number.isInteger(base.rev)
     ? { json, base }
     : { json };
+};
+
+const readRecoveryAt = async (key: string): Promise<Recovery | null> => {
+  try {
+    return await parseStoredRecovery(await idbGet("app", key));
+  } catch (error) {
+    console.error("Couldn't read a recovery copy:", error);
+    return null;
+  }
 };
 
 /**
@@ -185,8 +191,13 @@ const takeOrphanedRecovery = async (own: string): Promise<Recovery | null> => {
       { ifAvailable: true },
       async (lock) => {
         if (!lock) return null;
-        const recovery = await readStoredRecovery(await idbGet("app", key));
-        if (recovery) await idbMove("app", key, own);
+        const recovery = await readRecoveryAt(key);
+        if (!recovery) return null;
+        try {
+          await idbMove("app", key, own);
+        } catch (error) {
+          console.error("Couldn't move a recovery copy:", error);
+        }
         return recovery;
       },
     );
@@ -330,7 +341,7 @@ export const createWebMenuAPI = (): MenuAPI => {
 
     readRecovery: async () => {
       const own = await recoveryKey();
-      let stored = await readStoredRecovery(await idbGet("app", own));
+      let stored = await readRecoveryAt(own);
       if (!stored) stored = await takeOrphanedRecovery(own);
       if (!stored) return null;
       if (stored.base) revisions.set(stored.base.key, stored.base.rev);

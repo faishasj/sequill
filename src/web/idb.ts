@@ -87,14 +87,20 @@ export const idbMove = async <T>(store: StoreName, from: string, to: string): Pr
   return new Promise<T | undefined>((resolve, reject) => {
     const transaction = db.transaction(store, "readwrite");
     const objects = transaction.objectStore(store);
+    let failure: unknown = null;
     const read = objects.get(from);
     read.onsuccess = () => {
       if (read.result === undefined) return;
-      objects.put(read.result, to);
-      objects.delete(from);
+      try {
+        objects.put(read.result, to);
+        objects.delete(from);
+      } catch (error) {
+        failure = error;
+        transaction.abort();
+      }
     };
     transaction.oncomplete = () => resolve(read.result as T | undefined);
-    transaction.onabort = () => reject(transaction.error ?? read.error);
+    transaction.onabort = () => reject(failure ?? transaction.error ?? read.error);
   });
 };
 

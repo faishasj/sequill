@@ -92,6 +92,14 @@ describe("autosave to the story's file", () => {
     await leaveWindow();
     expect(layout().errorMessage).toBeNull();
   });
+
+  it("names a browser story by its title when the write fails", async () => {
+    await setup("browser:0f8e2c3a-0000-4000-8000-000000000000");
+    autosaveStory.mockResolvedValue("disk full");
+    rename("Gale");
+    await leaveWindow();
+    expect(layout().errorMessage).toBe("Couldn't save “Gale”: disk full");
+  });
 });
 
 describe("a story with no file", () => {
@@ -108,14 +116,6 @@ describe("a story with no file", () => {
     expect(clearRecovery).toHaveBeenCalledTimes(1);
   });
 
-  it("names a browser story by its title when the write fails", async () => {
-    await setup("browser:0f8e2c3a-0000-4000-8000-000000000000");
-    autosaveStory.mockResolvedValue("disk full");
-    rename("Gale");
-    await leaveWindow();
-    expect(layout().errorMessage).toBe("Couldn't save “Gale”: disk full");
-  });
-
   it("reports a recovery copy that can't be written", async () => {
     await setup(null);
     writeRecovery.mockRejectedValue(new Error("quota exceeded"));
@@ -126,11 +126,14 @@ describe("a story with no file", () => {
 
   it("suggests Download on the web when a recovery copy can't be written", async () => {
     const web = jest.replaceProperty(platform, "IS_WEB", true);
-    await setup(null);
-    writeRecovery.mockResolvedValue("it's too large for this browser to keep");
-    rename("Gale");
-    await leaveWindow();
-    web.restore();
+    try {
+      await setup(null);
+      writeRecovery.mockResolvedValue("it's too large for this browser to keep");
+      rename("Gale");
+      await leaveWindow();
+    } finally {
+      web.restore();
+    }
     expect(layout().errorMessage).toBe(
       "Couldn't save a recovery copy: it's too large for this browser to keep. Use Download in the menu to keep your changes.",
     );

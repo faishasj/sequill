@@ -49,14 +49,22 @@ describe("GraphPath", () => {
     expect(drawn(paths[1].id).style.strokeDasharray).toBe("");
   });
 
-  it("highlights the selected node's paths, or a selected path alone", () => {
-    const paths = [path("a", "b"), path("b", "c"), path("c", "d")];
-    const nodes = [placed("a", 0, { selected: true }), placed("b", 300), placed("c", 600), placed("d", 900)];
-    const colours = () => paths.map((p) => drawn(p.id).style.stroke);
-    setup(nodes, paths);
+  const paths = [path("a", "b"), path("b", "c"), path("c", "d")];
+  const colours = () => paths.map((p) => drawn(p.id).style.stroke);
+  const setupSelected = (id: string) =>
+    setup(["a", "b", "c", "d"].map((nodeId, i) => placed(nodeId, i * 300, { selected: nodeId === id })), paths);
+
+  it("highlights the paths into and out of the selected node", () => {
+    setupSelected("b");
+    const [into, outOf, other] = colours();
+    expect(into).toBe(outOf);
+    expect(other).not.toBe(into);
+  });
+
+  it("highlights a selected path alone", () => {
+    setupSelected("a");
     const [highlighted, plain] = colours();
     expect(highlighted).not.toBe(plain);
-    expect(colours()[2]).toBe(plain);
     act(() => flow.getState().setEdges(flow.getState().edges.map((e) => ({ ...e, selected: e.id === paths[1].id }))));
     expect(colours()).toEqual([plain, highlighted, plain]);
   });

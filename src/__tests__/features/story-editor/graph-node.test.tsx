@@ -1,9 +1,9 @@
 /**
  * @jest-environment jsdom
  */
-import React from "react";
+import React, { useEffect } from "react";
 import { act, fireEvent, screen } from "@testing-library/react";
-import { ReactFlow } from "@xyflow/react";
+import { ReactFlow, ReactFlowProvider, useStoreApi } from "@xyflow/react";
 import { GraphNode } from "@features/story-editor/components";
 import { Node, NodeData, PATH_TYPE, Story } from "@models";
 import { useStore } from "@store";
@@ -118,6 +118,45 @@ describe("GraphNode", () => {
     setup({}, { nodes: [portalRef("a", "inn"), portalRef("b", "gone")], portals: [{ id: "inn", name: "The Inn" }], startNodeId: "a" });
     expect(canvasNode("a")).toHaveTextContent("The Inn");
     expect(canvasNode("b")).toHaveTextContent("Missing portal");
+  });
+});
+
+describe("remeasuring", () => {
+  const nextFrame = () => act(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+  const updateNodeInternals = jest.fn();
+  const requests = () => updateNodeInternals.mock.calls.map(([updates]) => [...updates.keys()]);
+
+  const Spy = (): null => {
+    const flow = useStoreApi();
+    useEffect(() => flow.setState({ updateNodeInternals }), [flow]);
+    return null;
+  };
+
+  const setupRemeasured = async () => {
+    openStory({ nodes: [node("start", "Start"), node("hall", "Hall")] });
+    renderWithTheme(
+      <ReactFlowProvider>
+        <Canvas />
+        <Spy />
+      </ReactFlowProvider>,
+    );
+    await nextFrame();
+    updateNodeInternals.mockReset();
+  };
+
+  it("measures a node again when it gains a path", async () => {
+    await setupRemeasured();
+    act(() => useStore.getState().addPath(path("start", "hall")));
+    await nextFrame();
+    expect(requests()).toEqual([["start"]]);
+  });
+
+  it("measures a node again when an On enter action moves its paths", async () => {
+    await setupRemeasured();
+    const { data } = useStore.getState().story.nodes[0];
+    act(() => useStore.getState().updateNode("start", { data: { ...data, onEnter: playMusic("rain") } }));
+    await nextFrame();
+    expect(requests()).toEqual([["start"]]);
   });
 });
 

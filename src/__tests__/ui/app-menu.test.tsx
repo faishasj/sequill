@@ -87,6 +87,14 @@ describe("AppMenu submenus", () => {
     expect(isSubmenuOpen()).toBe(false);
   });
 
+  it("stays closed when a row is hovered as the menu closes", () => {
+    const { rerender } = renderWithTheme(<AppMenu anchorEl={document.body} onClose={jest.fn()} />);
+    rerender(<AppMenu anchorEl={null} onClose={jest.fn()} />);
+    fireEvent.mouseOver(getTrigger());
+    wait();
+    expect(screen.queryByText(EXAMPLE.title)).not.toBeInTheDocument();
+  });
+
   it("closes when another row is hovered", () => {
     const onClose = openMenu();
     hoverTrigger();

@@ -51,12 +51,13 @@ export const AppMenu: React.FC<AppMenuProps> = ({ anchorEl, onClose }) => {
   const showSubmenuOnHover = useCallback(
     (next: Submenu | null) => {
       cancelHover();
+      if (!anchorEl) return;
       hoverTimer.current = setTimeout(() => {
         next?.anchor.focus();
         showSubmenu(next);
       }, SUBMENU_HOVER_MS);
     },
-    [cancelHover, showSubmenu],
+    [anchorEl, cancelHover, showSubmenu],
   );
 
   const closeAll = useCallback(() => {

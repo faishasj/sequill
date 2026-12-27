@@ -1,5 +1,5 @@
 import { StateCreator } from "zustand";
-import type { ProblemSeverity } from "@utils";
+import type { InspectorClipboard, ProblemSeverity } from "@utils";
 import type { StoryComment } from "@models";
 import type { StoryExport } from "./user-data-slice";
 import type { AppLocale } from "../../i18n/locale";
@@ -36,6 +36,9 @@ export interface LayoutState {
   soundsFraction: number;
   inspectorWidth: number;
   inspectorTab: InspectorTab;
+  inspectorClipboard: InspectorClipboard | null;
+  /** The paths, actions and choices just pasted, outlined until the next click. */
+  pastedIds: string[];
   panelOpen: boolean;
   panelHeight: number;
   panelTab: PanelTab;
@@ -91,6 +94,8 @@ export const initialLayoutState: LayoutState = {
   soundsFraction: 1 / 4,
   inspectorWidth: 420,
   inspectorTab: "content",
+  inspectorClipboard: null,
+  pastedIds: [],
   panelOpen: false,
   panelHeight: 260,
   panelTab: "run",

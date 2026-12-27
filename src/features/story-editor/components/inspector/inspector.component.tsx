@@ -16,6 +16,7 @@ import { ActionsTab } from "../tabs/actions-tab/actions-tab.component";
 import { PropertiesTab } from "../tabs/properties-tab/properties-tab.component";
 import { PanelHeader } from "../panel-header/panel-header.component";
 import { mnemonicOf } from "@features/commands/command-specs";
+import { useClearPastedIds } from "../../hooks/use-inspector-clipboard";
 
 export const Inspector: React.FC<{ width: number }> = ({ width }) => {
   const { t } = useTranslation();
@@ -25,6 +26,7 @@ export const Inspector: React.FC<{ width: number }> = ({ width }) => {
   const clearSelectedNode = useStore(doClearSelectedNode);
   const { inspectorTab: tab } = useStore(selectLayout);
   const setLayout = useStore(selectSetLayout);
+  useClearPastedIds();
 
   const data = selectedNode?.data;
   const contentless = !!data && isContentless(data);

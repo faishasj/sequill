@@ -21,6 +21,11 @@ export const selectLoadCount = (state: RootState) => state.loadCount;
 const WINDOW_ID = crypto.randomUUID();
 /** Tells a paste into the open story from one into another story, or another copy of it. */
 export const selectClipboardSource = (state: RootState) => `${WINDOW_ID}:${state.loadCount}`;
+export const selectInspectorClipboard = (state: RootState) => {
+  const clipboard = state.layout.inspectorClipboard;
+  return clipboard?.source === selectClipboardSource(state) ? clipboard : null;
+};
+export const selectPastedIds = (state: RootState) => state.layout.pastedIds;
 export const selectSelectedNode = (state: RootState) => {
   const id = selectSelectedNodeId(state);
   return id === null ? undefined : state.story.nodes.find((n) => n.id === id);

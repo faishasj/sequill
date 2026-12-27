@@ -1,5 +1,6 @@
 import React from "react";
 import { Box, ButtonBase, SxProps, Theme, Typography } from "@mui/material";
+import { ContextMenuPosition, rowMenuProps } from "../context-menu/context-menu.component";
 import { CountBadge } from "../count-badge/count-badge.component";
 
 const stripSx: SxProps<Theme> = {
@@ -21,10 +22,11 @@ export const Section: React.FC<{
   open?: boolean;
   onToggle?: () => void;
   actions?: React.ReactNode;
+  onMenu?: (position: ContextMenuPosition) => void;
   gutter?: number;
   bodySx?: SxProps<Theme>;
   children?: React.ReactNode;
-}> = ({ title, titleId, count, open = true, onToggle, actions, gutter = 12, bodySx, children }) => {
+}> = ({ title, titleId, count, open = true, onToggle, actions, onMenu, gutter = 12, bodySx, children }) => {
   const heading = (
     <>
       {onToggle && (
@@ -48,7 +50,10 @@ export const Section: React.FC<{
       aria-labelledby={titleId}
       sx={{ "&:not(:first-of-type)": { borderTop: "1px solid", borderColor: "divider" } }}
     >
-      <Box sx={{ ...stripSx, pr: actions ? "4px" : `${gutter}px`, pl: onToggle ? 0 : `${gutter}px` } as SxProps<Theme>}>
+      <Box
+        {...(onMenu && rowMenuProps(onMenu))}
+        sx={{ ...stripSx, pr: actions ? "4px" : `${gutter}px`, pl: onToggle ? 0 : `${gutter}px` } as SxProps<Theme>}
+      >
         <Box component="h3" id={titleId} sx={{ m: 0, flex: 1, minWidth: 0, display: "flex", height: "100%" }}>
           {onToggle ? (
             <ButtonBase

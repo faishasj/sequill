@@ -1,13 +1,17 @@
 import { useTranslation } from "react-i18next";
 import { t as translate } from "@i18n";
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { Box, IconButton, MenuItem, SxProps, Theme, Typography } from "@mui/material";
 import { DraggableProvidedDragHandleProps } from "@hello-pangea/dnd";
 import {
+  CheckIcon,
   ComparatorSelect,
+  ContextMenuPosition,
+  CopyIcon,
   DragIndicatorIcon,
   FunctionSelect,
   OutlinedSelect,
+  rowMenuProps,
   SelectCaret,
   TrashIcon,
   ValueSelect,
@@ -29,7 +33,7 @@ import {
 } from "@models";
 import { selectNodes, selectPortals, selectScriptFunctionNames } from "@features/story-editor/store";
 import { useStore } from "@store";
-import { getComparatorRightHandType, getNodeLabel, getVariableLabel, isSameVariableType } from "@utils";
+import { getComparatorRightHandType, getNodeLabel, getVariableLabel, isEditableTarget, isSameVariableType } from "@utils";
 
 export const sectionSx: SxProps<Theme> = { display: "flex", flexDirection: "column", gap: "8px" };
 
@@ -78,45 +82,94 @@ export const Field: React.FC<{ grow?: number; children: React.ReactNode }> = ({
   <Box sx={{ flex: `${grow} 1 0`, minWidth: 0, "& > *": { width: "100%" } }}>{children}</Box>
 );
 
+export const pastedSx = { outline: "1px solid", outlineColor: "tokens.accentText", borderColor: "tokens.accentText" };
+
+/** Leaves out fields, and menus the card opened, whose events React bubbles here through their portals. */
+const cardMenuProps = (onMenu: (position: ContextMenuPosition) => void) => {
+  const { onContextMenu, onKeyDown } = rowMenuProps(onMenu);
+  const isOnCard = (e: React.SyntheticEvent<HTMLElement>) =>
+    e.currentTarget.contains(e.target as HTMLElement) && !isEditableTarget(e.target);
+  return {
+    onContextMenu: (e: React.MouseEvent<HTMLElement>) => {
+      if (isOnCard(e)) onContextMenu(e);
+    },
+    onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => {
+      if (isOnCard(e)) onKeyDown(e);
+    },
+  };
+};
+
+export const CardButtons: React.FC<{
+  copyLabel: string;
+  isCopied: boolean;
+  onCopy: () => void;
+  deleteLabel: string;
+  onDelete: () => void;
+}> = ({ copyLabel, isCopied, onCopy, deleteLabel, onDelete }) => (
+  <Box sx={{ display: "flex", flexShrink: 0, marginLeft: "auto" }}>
+    <IconButton
+      aria-label={isCopied ? translate("inspector.card.copied") : copyLabel}
+      onClick={onCopy}
+      sx={{ ...iconButtonSx, height: "28px", ...(isCopied && { color: "tokens.green" }) }}
+    >
+      {isCopied ? <CheckIcon sx={{ fontSize: "12px" }} /> : <CopyIcon sx={{ fontSize: "12px" }} />}
+    </IconButton>
+    <IconButton aria-label={deleteLabel} onClick={onDelete} sx={{ ...iconButtonSx, width: "28px", height: "28px" }}>
+      <TrashIcon sx={{ fontSize: "12px" }} />
+    </IconButton>
+  </Box>
+);
+
 export const InspectorCard: React.FC<{
   dragLabel: string;
   dragHandleProps?: DraggableProvidedDragHandleProps | null;
   isDragging: boolean;
+  isPasted: boolean;
+  onMenu: (position: ContextMenuPosition) => void;
   header: React.ReactNode;
   children: React.ReactNode;
-}> = ({ dragLabel, dragHandleProps, isDragging, header, children }) => (
-  <Box
-    sx={{
-      border: "1px solid",
-      borderColor: isDragging ? "tokens.accentText" : "tokens.borderStrong",
-      backgroundColor: "background.paper",
-    }}
-  >
+}> = ({ dragLabel, dragHandleProps, isDragging, isPasted, onMenu, header, children }) => {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (isPasted) ref.current?.scrollIntoView({ block: "nearest" });
+  }, [isPasted]);
+  return (
     <Box
+      ref={ref}
+      {...cardMenuProps(onMenu)}
       sx={{
-        height: "30px",
-        boxSizing: "border-box",
-        display: "flex",
-        alignItems: "center",
-        gap: "6px",
-        paddingLeft: "4px",
-        backgroundColor: "tokens.raised",
-        borderBottom: "1px solid",
-        borderColor: "divider",
+        border: "1px solid",
+        borderColor: isDragging ? "tokens.accentText" : "tokens.borderStrong",
+        backgroundColor: "background.paper",
+        ...(isPasted && pastedSx),
       }}
     >
       <Box
-        {...dragHandleProps}
-        aria-label={dragLabel}
-        sx={{ display: "flex", color: "text.secondary", cursor: "grab" }}
+        sx={{
+          height: "30px",
+          boxSizing: "border-box",
+          display: "flex",
+          alignItems: "center",
+          gap: "6px",
+          paddingLeft: "4px",
+          backgroundColor: "tokens.raised",
+          borderBottom: "1px solid",
+          borderColor: "divider",
+        }}
       >
-        <DragIndicatorIcon sx={{ fontSize: "12px" }} />
+        <Box
+          {...dragHandleProps}
+          aria-label={dragLabel}
+          sx={{ display: "flex", color: "text.secondary", cursor: "grab" }}
+        >
+          <DragIndicatorIcon sx={{ fontSize: "12px" }} />
+        </Box>
+        {header}
       </Box>
-      {header}
+      {children}
     </Box>
-    {children}
-  </Box>
-);
+  );
+};
 
 const KEY_VARIABLE_TYPES = [VARIABLE_TYPE.TEXT, VARIABLE_TYPE.NUMBER, VARIABLE_TYPE.NODE];
 

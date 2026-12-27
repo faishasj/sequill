@@ -29,6 +29,7 @@ export * from "./moveItem";
 export * from "./getPortalOptions";
 export * from "./arrangeNodes";
 export * from "./cloneNodes";
+export * from "./inspectorClipboard";
 export * from "./getPortalExtraction";
 export * from "./migrateCursor";
 export * from "./getTextChangePoint";

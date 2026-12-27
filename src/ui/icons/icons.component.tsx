@@ -21,7 +21,6 @@ import { ExternalLink } from "pixelarticons/react/ExternalLink.js";
 import { Eye } from "pixelarticons/react/Eye.js";
 import { GitBranch } from "pixelarticons/react/GitBranch.js";
 import { Image } from "pixelarticons/react/Image.js";
-import { Images } from "pixelarticons/react/Images.js";
 import { Unlink } from "pixelarticons/react/Unlink.js";
 import { Invert } from "pixelarticons/react/Invert.js";
 import { Computer } from "pixelarticons/react/Computer.js";
@@ -108,7 +107,6 @@ export const ExternalLinkIcon = pixelIcon(ExternalLink, "ExternalLinkIcon");
 export const EyeIcon = pixelIcon(Eye, "EyeIcon");
 export const FolderOpenIcon = pixelIcon(Open, "FolderOpenIcon");
 export const ImageIcon = pixelIcon(Image, "ImageIcon");
-export const ImagesIcon = pixelIcon(Images, "ImagesIcon");
 export const LinkIcon = pixelIcon(Link, "LinkIcon");
 export const TagIcon = pixelIcon(LabelSolid, "TagIcon");
 export const UnlinkIcon = pixelIcon(Unlink, "UnlinkIcon");
@@ -143,6 +141,12 @@ export const VolumeMutedIcon = pixelIcon(VolumeX, "VolumeMutedIcon");
 export const ZapIcon = pixelIcon(Zap, "ZapIcon");
 
 // Drawn for Sequill: the free pixelarticons set has no equivalent.
+export const AssetsIcon = pixelIcon(
+  customGlyph(
+    "M4 2h14v2h-14zM2 4h2v12h-2zM18 4h2v4h-2zM10 6h2v2h-2zM6 10h2v2h-2zM14 10h8v2h-8zM4 12h2v2h-2zM8 12h2v2h-2zM14 12h2v8h-2zM20 12h2v6h-2zM4 16h6v2h-6zM18 16h2v2h-2zM12 18h2v2h-2z",
+  ),
+  "AssetsIcon",
+);
 export const BoldIcon = pixelIcon(
   customGlyph(
     "M4 2h12v2h-12zM4 4h4v2h-4zM14 4h4v2h-4zM4 6h4v2h-4zM14 6h4v2h-4zM4 8h4v2h-4zM14 8h4v2h-4zM4 10h12v2h-12zM4 12h4v2h-4zM16 12h4v2h-4zM4 14h4v2h-4zM16 14h4v2h-4zM4 16h4v2h-4zM16 16h4v2h-4zM4 18h14v2h-14z",

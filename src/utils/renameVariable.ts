@@ -6,20 +6,25 @@ import { isCssIdentifier } from "./nodeAttributes";
 /** Same pattern the runtime substitutes. */
 const PLACEHOLDER = /\{\{(.*?)\}\}/g;
 
-type Rename = (text: string) => string;
+export type Rename = (text: string) => string;
 
-/** Rewrite matching variable/map-key placeholders using the pre-rename resolver. */
+/** Rewrite variable/map-key placeholders using the pre-rename resolver. */
 const renamePlaceholders =
-  (resolve: ProseResolver, id: string, name: string): Rename =>
+  (resolve: ProseResolver, nameOf: (variable: Variable) => string): Rename =>
   (text) =>
     text.replace(PLACEHOLDER, (match, ref: string) => {
       const resolved = resolve(ref);
-      if (!resolved || (resolved.variable.id !== id && resolved.keyVariable?.id !== id)) return match;
-      const nameOf = (v: Variable) => (v.id === id ? name : v.name);
+      if (!resolved) return match;
       const map = nameOf(resolved.variable);
       if (resolved.key !== undefined) return `{{${map}.${resolved.key}}}`;
       return resolved.keyVariable ? `{{${map}[${nameOf(resolved.keyVariable)}]}}` : `{{${map}}}`;
     });
+
+/** Renames what a story's variables were called `before` to what they are called `after`. */
+export const getVariableRename = (before: Variable[], after: Variable[]): Rename => {
+  const names = new Map(after.map((v) => [v.id, v.name]));
+  return renamePlaceholders(getProseResolver(before), (v) => names.get(v.id) ?? v.name);
+};
 
 const mapSame = <T,>(list: T[], f: (item: T) => T): T[] => {
   const next = list.map(f);
@@ -37,10 +42,10 @@ const renameFields = <T extends object>(item: T, fields: (keyof T)[], rename: Re
   return Object.keys(changes).length ? { ...item, ...changes } : item;
 };
 
-const renameConditions = (conditions: Condition[] | undefined, rename: Rename) =>
+export const renameConditions = (conditions: Condition[] | undefined, rename: Rename) =>
   conditions && mapSame(conditions, (c) => renameFields(c, ["value", "key"], rename));
 
-const renameActionGroups = (groups: ActionGroup[] | undefined, rename: Rename) =>
+export const renameActionGroups = (groups: ActionGroup[] | undefined, rename: Rename) =>
   groups &&
   mapSame(groups, (group) => {
     const actions = mapSame(group.actions, (a) => renameFields(a, ["value", "key", "to"], rename));
@@ -79,7 +84,7 @@ export const renameVariableReferences = (
   const variable = story.variables.find((v) => v.id === id);
   if (!variable || variable.isMagic || variable.name === name)
     return { nodes: story.nodes, paths: story.paths, ...(story.customCss !== undefined && { customCss: story.customCss }) };
-  const rename = renamePlaceholders(getProseResolver(story.variables), id, name);
+  const rename = renamePlaceholders(getProseResolver(story.variables), (v) => (v.id === id ? name : v.name));
 
   const nodes = mapSame(story.nodes, (node) => {
     const { data } = node;

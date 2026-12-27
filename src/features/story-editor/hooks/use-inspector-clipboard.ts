@@ -2,7 +2,7 @@ import { t } from "@i18n";
 import { useEffect, useMemo, useState } from "react";
 import { ActionGroup, Node, Path } from "@models";
 import { selectSetLayout, useStore } from "@store";
-import { ActionContext, getNodeChoices, getPastablePaths, pasteActions, pastePaths } from "@utils";
+import { ActionContext, getContentLinks, getPastablePaths, pasteActions, pastePaths, usesNodeVariables } from "@utils";
 import { selectClipboardSource, selectInspectorClipboard } from "@features/story-editor/store";
 
 const COPIED_MS = 1500;
@@ -12,11 +12,22 @@ export const useInspectorClipboard = () => {
 
   return useMemo(() => {
     const state = () => useStore.getState();
-    const copied = (node: Node) => ({ choices: getNodeChoices(node.data), source: selectClipboardSource(state()) });
+    const copied = (node: Node) => ({
+      nodeId: node.id,
+      buttons: node.data.pathOptions?.buttons ?? [],
+      links: getContentLinks(node.data.content),
+      variables: state().story.variables,
+      source: selectClipboardSource(state()),
+    });
+    const isForOneSection =
+      clipboard?.kind === "actions" && usesNodeVariables(clipboard.groups, clipboard.variables);
     const findNode = (id: string) => state().story.nodes.find((n) => n.id === id);
 
     return {
       copiedContext: clipboard?.kind === "actions" ? clipboard.context : null,
+
+      canPasteActions: (context: ActionContext) =>
+        clipboard?.kind === "actions" && (clipboard.context === context || !isForOneSection),
 
       canPastePaths: (node: Node) =>
         clipboard?.kind === "paths" && getPastablePaths(clipboard.paths, node, state().story.nodes).length > 0,
@@ -34,7 +45,13 @@ export const useInspectorClipboard = () => {
         const pastable = getPastablePaths(clipboard.paths, node, s.story.nodes);
         if (!pastable.length) return;
         const outgoing = s.story.paths.filter((p) => p.source === nodeId);
-        const { data, paths, order, addedChoices } = pastePaths(pastable, clipboard.choices, node, outgoing);
+        const { data, paths, order, addedChoices } = pastePaths(
+          pastable,
+          clipboard,
+          node,
+          outgoing,
+          s.story.variables,
+        );
         s.beginBatch(t("undo.paste"));
         if (addedChoices.length) s.updateNode(nodeId, { data });
         paths.forEach((p) => s.addPath(p));
@@ -46,9 +63,16 @@ export const useInspectorClipboard = () => {
       pasteActions: (nodeId: string, context: ActionContext) => {
         const node = findNode(nodeId);
         if (!node || clipboard?.kind !== "actions") return;
-        const { data, groups, addedChoices } = pasteActions(clipboard.groups, clipboard.choices, node, context);
-        state().updateNode(nodeId, { data }, t("undo.paste"));
-        state().setLayout({ pastedIds: [...groups, ...addedChoices].map(({ id }) => id) });
+        const s = state();
+        const { data, groups, addedChoices } = pasteActions(
+          clipboard.groups,
+          clipboard,
+          node,
+          context,
+          s.story.variables,
+        );
+        s.updateNode(nodeId, { data }, t("undo.paste"));
+        s.setLayout({ pastedIds: [...groups, ...addedChoices].map(({ id }) => id) });
       },
     };
   }, [clipboard]);

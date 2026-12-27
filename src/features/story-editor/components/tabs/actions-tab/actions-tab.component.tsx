@@ -160,6 +160,7 @@ const ActionSection: React.FC<{
   const selectedNode = useStore(selectSelectedNode);
   const pastedIds = useStore(selectPastedIds);
   const clipboard = useInspectorClipboard();
+  const canPaste = clipboard.canPasteActions(context);
   const [copiedIds, setCopiedIds] = useCopiedIds();
   const { open: openMenu, element: menu } = useRowMenu();
 
@@ -180,7 +181,7 @@ const ActionSection: React.FC<{
           },
         ]
       : []),
-    ...(clipboard.copiedContext ? [{ label: t("inspector.actions.pasteActions"), action: paste }] : []),
+    ...(canPaste ? [{ label: t("inspector.actions.pasteActions"), action: paste }] : []),
   ];
 
   return (
@@ -195,7 +196,7 @@ const ActionSection: React.FC<{
               {t("inspector.card.copyAll")}
             </Button>
           )}
-          {clipboard.copiedContext && (
+          {canPaste && (
             <Button variant="text" onClick={paste} sx={smallButtonSx}>
               {t("inspector.card.paste")}
             </Button>

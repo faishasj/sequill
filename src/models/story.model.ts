@@ -1,5 +1,5 @@
 import { messageRecord } from "@i18n";
-import { Variable, Node, Path, Sound, StoryComment } from "@models";
+import { Variable, Node, Path, Sound, StoryComment, StoryImage } from "@models";
 
 export interface Portal {
   id: string;
@@ -11,6 +11,7 @@ export interface Story {
   nodes: Node[];
   paths: Path[];
   variables: Variable[];
+  images?: StoryImage[];
   sounds?: Sound[];
   startNodeId: string;
   portals?: Portal[];

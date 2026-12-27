@@ -3,7 +3,7 @@ import { getThemeCss, themes } from "../../themes";
 import { FONT_COPYRIGHT, OFL_TEXT } from "../../themes/fonts";
 import { buildRunStory } from "../../lib/engine";
 import { demoStory, minimalStory } from "../fixtures/stories";
-import { add, node, path, playMusic, responseMeans, sound, story, textMeans } from "../fixtures/storyBuilder";
+import { add, blocksNode, image, node, path, picture, playMusic, responseMeans, sound, story, textMeans } from "../fixtures/storyBuilder";
 import { newComment, Story } from "@models";
 
 const compile = (
@@ -355,6 +355,45 @@ describe("sounds", () => {
     expect(files.sounds).toBeUndefined();
     expect(files.html.indexOf(data)).toBeGreaterThan(-1);
     expect(files.html.indexOf(data)).toBeLessThan(files.html.indexOf("createEngine:"));
+  });
+});
+
+describe("images", () => {
+  const illustrated = story([blocksNode("a", [picture("hall")]), blocksNode("b", [picture("hall"), picture("map")])], [], {
+    images: [
+      image("hall", { name: "The hall" }),
+      image("map", { name: "地図", data: "data:image/svg+xml,%3Csvg%2F%3E" }),
+      image("unused"),
+    ],
+  });
+  const count = (text: string, part: string) => text.split(part).length - 1;
+
+  it("embedJs=true: go in the page once each, without those no node shows", () => {
+    const files = compileStory(illustrated, { embedJs: true, embedCss: true });
+    expect(files.images).toBeUndefined();
+    expect(count(files.html, image("hall").data)).toBe(1);
+    expect(files.html).not.toContain(image("unused").data);
+  });
+
+  it("embedJs=false: go in images/ as files named after them, linked from js/index.js", () => {
+    const files = compileStory(illustrated, { embedJs: false, embedCss: false });
+    expect(files.images).toEqual([
+      { path: "images/the-hall.png", content: "aGFsbA==", base64: true },
+      { path: "images/image.svg", content: "<svg/>", base64: false },
+    ]);
+    expect(files.js).not.toContain("data:image");
+    files.images.forEach(({ path }) => expect(count(files.js, `"${path}"`)).toBe(1));
+  });
+
+  it("names files apart when image names come to the same", () => {
+    const names = ["Hall!", "hall", "Hall 2"];
+    const s = story([blocksNode("a", names.map(picture))], [], { images: names.map((name) => image(name)) });
+    const paths = compileStory(s, { embedJs: false, embedCss: false }).images.map(({ path }) => path);
+    expect(paths).toEqual(["images/hall.png", "images/hall-2.png", "images/hall-2-2.png"]);
+  });
+
+  it("are left out of a story without any", () => {
+    expect(compileStory(minimalStory, { embedJs: false, embedCss: false }).images).toBeUndefined();
   });
 });
 

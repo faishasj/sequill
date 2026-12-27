@@ -1,6 +1,8 @@
 {
   "cancel": "Cancel",
   "dismiss": "Dismiss",
+  "filter": "Filter",
+  "noMatches": "No matches",
   "severity": {
     "error": "Error",
     "success": "Done",

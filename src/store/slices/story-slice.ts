@@ -1,9 +1,9 @@
 import { t } from "@i18n";
 import { StateCreator } from "zustand";
 import { Command, HistorySlice } from "./history-slice";
-import { Story, StoryComment, Node, Variable, Path, Portal, Sound } from "@models";
+import { Story, StoryComment, Node, Variable, Path, Portal, Sound, StoryImage } from "@models";
 import { initialStory } from "../initial";
-import { getStoryJson, moveItem, normalizeStory, renameCssHook, renameTag, renameVariableReferences } from "@utils";
+import { getStoryJson, mapNodeImages, moveItem, normalizeStory, renameCssHook, renameTag, renameVariableReferences } from "@utils";
 
 export interface StorySlice {
   story: Story;
@@ -73,6 +73,11 @@ export interface StorySlice {
   updateVariable: (id: string, data: Partial<Variable>, name?: string) => void;
   reorderVariables: (from: number, to: number) => void;
 
+  addImage: (image: StoryImage) => void;
+  /** Removes it from nodes too, in the same undo step. */
+  deleteImage: (id: string) => void;
+  updateImage: (id: string, data: Partial<StoryImage>) => void;
+
   addSound: (sound: Sound) => void;
   /** Actions that play it stay. */
   deleteSound: (id: string) => void;
@@ -84,6 +89,12 @@ export interface StorySlice {
 const withComments = (story: Story, comments: StoryComment[]): Story => {
   const next = { ...story, comments };
   if (comments.length === 0) delete next.comments;
+  return next;
+};
+
+const withImages = (story: Story, images: StoryImage[] | undefined): Story => {
+  const next = { ...story, images };
+  if (!images?.length) delete next.images;
   return next;
 };
 
@@ -718,6 +729,46 @@ export const createStorySlice: StateCreator<
         set((state) => ({
           story: { ...state.story, variables: previousVariables },
         })),
+    });
+  },
+
+  addImage: (image) => {
+    let previous: StoryImage[] | undefined;
+    get().executeCommand({
+      name: t("undo.addImage"),
+      execute: () =>
+        set((state) => {
+          previous = state.story.images;
+          return { story: withImages(state.story, [...(previous ?? []), image]) };
+        }),
+      undo: () => set((state) => ({ story: withImages(state.story, previous) })),
+    });
+  },
+
+  deleteImage: (id) => {
+    let previous: Story;
+    get().executeCommand({
+      name: t("undo.deleteImage"),
+      execute: () =>
+        set((state) => {
+          previous = state.story;
+          const nodes = mapNodeImages(previous.nodes, (element) => (element.image === id ? null : element));
+          return { story: withImages({ ...previous, nodes }, previous.images?.filter((image) => image.id !== id)) };
+        }),
+      undo: () => set({ story: previous }),
+    });
+  },
+
+  updateImage: (id, data) => {
+    let previous: StoryImage[] | undefined;
+    get().executeCommand({
+      name: t("undo.updateImage"),
+      execute: () =>
+        set((state) => {
+          previous = state.story.images;
+          return { story: withImages(state.story, previous?.map((i) => (i.id === id ? { ...i, ...data } : i))) };
+        }),
+      undo: () => set((state) => ({ story: withImages(state.story, previous) })),
     });
   },
 

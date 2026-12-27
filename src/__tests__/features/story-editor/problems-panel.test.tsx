@@ -37,11 +37,11 @@ describe("ProblemsPanel", () => {
     expect(screen.getByText("No problems in this story")).toBeInTheDocument();
   });
 
-  it("lists a sound's problems under its name, and goes to the Explorer", async () => {
+  it("lists a sound's problems under its name, and goes to Assets", async () => {
     setup({ sounds: [sound("bell")] });
     act(() => useStore.getState().setLayout({ sidebarView: "settings" }));
     await userEvent.click(button("bell SOUND 1"));
-    expect(layout()).toMatchObject({ sidebarView: "explorer", explorerFocus: "sounds" });
+    expect(layout()).toMatchObject({ sidebarView: "assets", assetsFocus: "sounds" });
     expect(button("Never used")).toBeInTheDocument();
   });
 

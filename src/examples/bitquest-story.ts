@@ -5,6 +5,7 @@ import {
   PATH_TYPE,
   VARIABLE_TYPE,
   Story,
+  StoryImage,
   StoryComment,
   COMMENT_COLOR,
   Variable,
@@ -27,7 +28,16 @@ const paragraph = (text: string, marks: { bold?: boolean; italic?: boolean } = {
 });
 
 /** Bitquest pins the latest picture above the text, so each scene's picture leads its content. */
-const picture = (url: string) => ({ type: "image" as const, url, children: [{ text: "" }] });
+const picture = (image: string) => ({ type: "image" as const, image, children: [{ text: "" }] });
+
+const images: StoryImage[] = [
+  { id: "entrance", name: "Entrance", data: DUNGEON_ENTRANCE },
+  { id: "corridor", name: "Corridor", data: DUNGEON_CORRIDOR },
+  { id: "goblin", name: "Goblin", data: DUNGEON_GUARD },
+  { id: "rain-bell", name: "Rain bell", data: DUNGEON_BELL },
+  { id: "boss-door", name: "Boss door", data: DUNGEON_DOOR },
+  { id: "treasure", name: "Treasure", data: DUNGEON_TREASURE },
+];
 
 const visitedTreasureRoom = () => ({
   variable: "visits",
@@ -63,7 +73,7 @@ const nodes: Node[] = [
       },
       content: {
         children: [
-          picture(DUNGEON_ENTRANCE),
+          picture("entrance"),
           paragraph(" ____________________________", { bold: true }),
           paragraph("| DUNGEON OF DOOM.EXE  v1.0 |", { bold: true }),
           paragraph("|____________________________|", { bold: true }),
@@ -103,7 +113,7 @@ const nodes: Node[] = [
       pathType: PATH_TYPE.BUTTON,
       content: {
         children: [
-          picture(DUNGEON_CORRIDOR),
+          picture("corridor"),
           paragraph("[HP: {{hp}}] [GOLD: {{gold}}] [ARMED]", { bold: true }),
           {
             type: "conditional",
@@ -139,7 +149,7 @@ const nodes: Node[] = [
       pathType: PATH_TYPE.BUTTON,
       content: {
         children: [
-          picture(DUNGEON_CORRIDOR),
+          picture("corridor"),
           paragraph("[HP: {{hp}}] [GOLD: {{gold}}] [UNARMED]", { bold: true }),
           {
             type: "conditional",
@@ -176,7 +186,7 @@ const nodes: Node[] = [
       delay: 800,
       content: {
         children: [
-          picture(DUNGEON_GUARD),
+          picture("goblin"),
           paragraph("  *** GOBLIN ATTACKS! ***", { bold: true }),
           paragraph("  (>._.)>  [CLUB]"),
           paragraph("The dungeon master’s guard stands between you and the bell. It raises its club and swings..."),
@@ -330,7 +340,7 @@ const nodes: Node[] = [
       isEndNode: true,
       content: {
         children: [
-          picture(DUNGEON_BELL),
+          picture("rain-bell"),
           paragraph("  *** BOSS CHAMBER ***", { bold: true }),
           paragraph("  [HP: {{hp}}] [GOLD: {{gold}}] [TURNS: {{turns}}]"),
           paragraph("  [INV: {{inventory}}]"),
@@ -404,7 +414,7 @@ const nodes: Node[] = [
       pathOptions: { buttons: [{ id: "enter", label: "ENTER" }] },
       content: {
         children: [
-          picture(DUNGEON_DOOR),
+          picture("boss-door"),
           paragraph("  *** IRON DOOR ***", { bold: true }),
           paragraph("Beyond a heavy iron door, you hear the stolen rain bell. Its keeper laughs: ONE MORE HERO?"),
           paragraph("You catch your breath."),
@@ -426,7 +436,7 @@ const nodes: Node[] = [
       portalMembership: "35d95788-9f4b-41d4-b778-20ae279f6965",
       content: {
         children: [
-          picture(DUNGEON_TREASURE),
+          picture("treasure"),
           paragraph("  *** TREASURE ROOM ***", { bold: true }),
           {
             type: "conditional",
@@ -647,6 +657,7 @@ export const bitquestStory: Story = {
   nodes,
   paths,
   comments,
+  images,
   variables,
   portals: [{ id: "35d95788-9f4b-41d4-b778-20ae279f6965", name: "TREASURE_ROOM" }],
   startNodeId: "49b65588-e5a9-465e-8b39-68dd07af5526",

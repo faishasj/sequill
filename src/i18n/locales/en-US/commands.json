@@ -19,6 +19,7 @@
     },
     "view": {
       "explorer": "Sidebar: Explorer",
+      "assets": "Sidebar: Assets",
       "settings": "Sidebar: Story settings",
       "export": "Export story…"
     },

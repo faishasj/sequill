@@ -1,12 +1,18 @@
 import { t } from "./i18n";
 
-/** One HTML file with everything inside, or a ZIP holding `index.html` beside `css/` and `js/` folders. */
+/** One HTML file with everything inside, or a ZIP holding `index.html` beside `css/`, `js/` and `images/` folders. */
 export type ExportFormat = "html" | "zip";
 
 export const DEFAULT_EXPORT_FORMAT: ExportFormat = "html";
 
 export const isExportFormat = (value: unknown): value is ExportFormat =>
   value === "html" || value === "zip";
+
+export interface ZipEntry {
+  path: string;
+  content: string;
+  base64?: boolean;
+}
 
 export interface ExportFiles {
   html: string;
@@ -17,10 +23,11 @@ export interface ExportFiles {
   script?: string;
   themeCss?: string;
   css?: string;
+  images?: ZipEntry[];
 }
 
-/** Where each of `ExportFiles` goes in a ZIP, in the order they're listed. */
-const ZIP_PATHS: [keyof ExportFiles, string][] = [
+/** Where each of `ExportFiles` but the images goes in a ZIP, in the order they're listed. */
+const ZIP_PATHS: [Exclude<keyof ExportFiles, "images">, string][] = [
   ["html", "index.html"],
   ["themeCss", "css/theme.css"],
   ["css", "css/style.css"],
@@ -30,11 +37,10 @@ const ZIP_PATHS: [keyof ExportFiles, string][] = [
   ["script", "js/script.js"],
 ];
 
-export const getZipEntries = (files: ExportFiles): { path: string; content: string }[] =>
-  ZIP_PATHS.filter(([key]) => files[key] !== undefined).map(([key, path]) => ({
-    path,
-    content: files[key] as string,
-  }));
+export const getZipEntries = (files: ExportFiles): ZipEntry[] => [
+  ...ZIP_PATHS.flatMap(([key, path]) => (files[key] === undefined ? [] : [{ path, content: files[key] }])),
+  ...(files.images ?? []),
+];
 
 export const getCompileOptions = (format: ExportFormat) => ({
   embedJs: format === "html",

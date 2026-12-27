@@ -8,7 +8,7 @@ import {
   SidebarView,
   useStore,
 } from "@store";
-import { DownloadIcon, SettingsIcon, SitemapIcon } from "@ui";
+import { AssetsIcon, DownloadIcon, SettingsIcon, SitemapIcon } from "@ui";
 import { formatShortcut, isMacPlatform } from "@utils";
 import { CommandId, commandSpec } from "@features/commands/command-specs";
 
@@ -27,12 +27,12 @@ export const SIDEBAR_VIEWS: {
     command: "view.explorer",
   },
   {
-    view: "export",
+    view: "assets",
     get label() {
-      return translate("editor.views.export");
+      return translate("editor.views.assets");
     },
-    Icon: DownloadIcon,
-    command: "view.export",
+    Icon: AssetsIcon,
+    command: "view.assets",
   },
   {
     view: "settings",
@@ -41,6 +41,14 @@ export const SIDEBAR_VIEWS: {
     },
     Icon: SettingsIcon,
     command: "view.settings",
+  },
+  {
+    view: "export",
+    get label() {
+      return translate("editor.views.export");
+    },
+    Icon: DownloadIcon,
+    command: "view.export",
   },
 ];
 

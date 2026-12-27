@@ -12,11 +12,12 @@ import {
 } from "@xyflow/react";
 import { Box, IconButton, Typography, useTheme } from "@mui/material";
 import { useEffect, useMemo, useState } from "react";
-import { CustomElement, NEW_NODE_SIZE_LIMITS, Node, Path, PATH_TYPE } from "@models";
+import { NEW_NODE_SIZE_LIMITS, Node, Path, PATH_TYPE } from "@models";
 import {
   ActionRow,
   buttonHandleId,
   generateNodePreview,
+  getContentImages,
   getProseResolver,
   getActionRows,
   PathLabelPart,
@@ -37,6 +38,7 @@ import {
 import { selectImagePosition, useStore } from "@store";
 import { useShallow } from "zustand/react/shallow";
 import {
+  selectImageData,
   selectNodeLabels,
   selectPortals,
   selectSelectedNodeIds,
@@ -72,16 +74,6 @@ const PATH_TYPE_TAG: Partial<Record<PATH_TYPE, string>> = messageRecord({
 
 const ACTION_PHASE_TAG = messageRecord({ enter: "canvas.enterTag", exit: "canvas.exitTag" });
 
-const extractImageUrls = (element: CustomElement): string[] =>
-  (element.children ?? []).flatMap((child) => {
-    if (!("children" in child)) return [];
-    const el = child as CustomElement;
-    return [
-      ...(el.type === "image" && el.url ? [el.url] : []),
-      ...extractImageUrls(el),
-    ];
-  });
-
 export const GraphNode: React.FC<NodeProps<Node>> = ({
   id,
   data,
@@ -97,6 +89,7 @@ export const GraphNode: React.FC<NodeProps<Node>> = ({
   const portals = useStore(selectPortals);
   const variables = useStore(selectVariables);
   const sounds = useStore(selectSounds);
+  const imageData = useStore(selectImageData);
   const nodeLabels = useStore(useShallow(selectNodeLabels));
   const selectedNodeIds = useStore(selectSelectedNodeIds);
   const imagePosition = useStore(selectImagePosition);
@@ -108,7 +101,7 @@ export const GraphNode: React.FC<NodeProps<Node>> = ({
     (c) => c.inProgress && c.fromNode?.id === id && c.fromHandle?.id === NEW_PATH_HANDLE,
   );
 
-  const [imageIndex, setImageIndex] = useState(0);
+  const [pickedImage, setPickedImage] = useState(0);
 
   const outgoing = useMemo(
     () => paths.filter((p) => p.source === id),
@@ -123,9 +116,14 @@ export const GraphNode: React.FC<NodeProps<Node>> = ({
   const anyPathSelected = useMemo(() => paths.some((p) => p.selected), [paths]);
 
   const imageUrls = useMemo(
-    () => (data.content ? extractImageUrls(data.content) : []),
-    [data.content],
+    () =>
+      getContentImages(data.content)
+        .map(({ image, url }) => (image ? imageData.get(image) : url))
+        .filter((url) => url),
+    [data.content, imageData],
   );
+
+  const imageIndex = Math.min(pickedImage, Math.max(0, imageUrls.length - 1));
 
   const resolveVariable = useMemo(() => getProseResolver(variables), [variables]);
 
@@ -340,9 +338,7 @@ export const GraphNode: React.FC<NodeProps<Node>> = ({
                         aria-label={translate("canvas.previousImage")}
                         onClick={(e) => {
                           e.stopPropagation();
-                          setImageIndex(
-                            (i) => (i - 1 + imageUrls.length) % imageUrls.length,
-                          );
+                          setPickedImage((imageIndex - 1 + imageUrls.length) % imageUrls.length);
                         }}
                       >
                         <ChevronLeftIcon sx={{ fontSize: 12 }} />
@@ -355,7 +351,7 @@ export const GraphNode: React.FC<NodeProps<Node>> = ({
                         aria-label={translate("canvas.nextImage")}
                         onClick={(e) => {
                           e.stopPropagation();
-                          setImageIndex((i) => (i + 1) % imageUrls.length);
+                          setPickedImage((imageIndex + 1) % imageUrls.length);
                         }}
                       >
                         <ChevronRightIcon sx={{ fontSize: 12 }} />

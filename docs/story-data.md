@@ -10,7 +10,10 @@ erDiagram
     STORY ||--o{ NODE : has
     STORY ||--o{ PATH : has
     STORY ||--o{ VARIABLE : has
+    STORY ||--o{ PORTAL : has
+    PORTAL |o--o{ NODE : contains
     NODE ||--o{ PATH : "source and target of"
+    NODE ||--o{ CONDITION : "shows text if"
     NODE ||--o{ ACTION_GROUP : "On enter, On exit"
     PATH ||--o{ CONDITION : "followed if"
     ACTION_GROUP ||--o{ CONDITION : "runs if"
@@ -19,10 +22,13 @@ erDiagram
     ACTION }o--o| VARIABLE : changes
 ```
 
+The diagram leaves out a story's settings, images, sounds and comments.
+
 - **Nodes** all share one type. Flags in `node.data` make a node a fork, an end node or part of a portal. Its text is a [Slate](https://docs.slatejs.org/) document in `data.content`.
 - **Paths** join two nodes. Their order matters: a story follows the first path out of a node whose conditions hold (a random fork picks among them), and a path without conditions always holds.
-- **Variables** hold the story's state. Conditions and actions refer to them by ID. Text, such as `{{name}}` in prose, refers to them by name.
+- **Variables** hold the story's state. A condition or action holds the ID of the variable it tests or changes. Anything an author types, such as `{{name}}` in prose or `{{strength}} * 2` in an action's value, holds names, which `renameVariableReferences` rewrites when a variable is renamed.
 - **Portals** are sections of a story that can be reused. Their nodes and paths sit in the same lists as all the others, and `portalMembership` says which portal a node belongs to.
+- **Images** are each kept once, in `Story.images`. An image in a node's content holds the ID of one of these, or the address of a picture on the web.
 
 ## Changing the format
 

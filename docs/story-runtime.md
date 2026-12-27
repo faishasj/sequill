@@ -11,8 +11,9 @@ flowchart LR
     subgraph page [Story page]
         player[Player] -->|reply or timer| engine[Engine]
         engine -->|new state| player
-        player --> view[View]
+        player <-->|state and replies| view[View]
         script[Story script] <--> player
+        engine -->|calls functions| script
     end
 ```
 
@@ -26,30 +27,32 @@ flowchart LR
 | Meaning | `meaning.ts` | Scores how close text is to a phrase in meaning |
 | Sound | `sound.ts` | Plays music and sounds |
 
-The engine has no timers and never touches the page. Each of its functions takes a `RunState` and returns a new one, never changing the one it was given. The Run tab relies on this to step back.
+The engine has no timers and never touches the page. It never changes the `RunState` it's given: a step returns a new one, and the Run tab relies on this to step back.
 
 ## What happens in a step
 
 ```mermaid
 flowchart TD
-    wait([Wait for a reply]) --> match{Does a path match?}
-    match -->|No| error[Show an error message] --> wait
-    match -->|Yes| exit[Run On exit of the node being left]
-    exit --> enter[Run On enter of the next node]
-    enter --> show[Show its content, if it has any]
+    start([Start]) --> enter[Run On enter]
+    enter --> show[Show the content, if any]
     show --> kind{Kind of node?}
-    kind -->|Text or Choice| wait
-    kind -->|Auto or fork| next{Does a path match?}
+    kind -->|Text or Choice| wait([Wait for a reply])
+    kind -->|Auto or fork| match{Does a path match?}
+    kind -->|Portal node or exit| portals[See Portals below]
     kind -->|End| stop([Stop])
-    next -->|Yes| exit
-    next -->|No| stop
+    wait --> match
+    match -->|Yes| exit[Run On exit, then go to the next node]
+    exit --> enter
+    match -->|No, after a reply| error[Show an error message]
+    error --> wait
+    match -->|No, without a reply| stop
 ```
 
 Content shows after On enter runs, so text and its conditions see any changes On enter made. If a node has a delay, the player waits before showing its content.
 
 ### Portals
 
-A portal works like a function call. A portal node on the canvas enters the portal, and the portal's exit returns to that same node, whose paths decide where the story goes next.
+A portal works like a function call. A portal node on the canvas enters the portal, and the portal's exit returns to that same node, whose paths decide where the story goes next. The portal node's On exit runs then, when the story returns, not when it enters the portal. The exit's own On exit never runs.
 
 ```mermaid
 flowchart LR
@@ -64,20 +67,28 @@ flowchart LR
 
 ## The Run tab
 
-Story scripts are untrusted: anyone can share a story file. The Run tab plays the story in a sandboxed iframe that can't reach the editor, its storage or the user's files. `RunProvider` and the frame only exchange the messages defined in `story-frame.ts`.
+Story scripts are untrusted: anyone can share a story file. The Run tab plays the story in a sandboxed iframe that can't reach the editor, its storage or the user's files. `RunProvider` and the frame only talk by messages, which are defined in `story-frame.ts`. The web version first exchanges two more, to give the frame its page (see `src/web/run/index.html`).
 
 ```mermaid
 sequenceDiagram
     participant Editor as Editor (RunProvider)
     participant Frame as Run frame
+    opt On the web
+        Frame->>Editor: loaded
+        Editor->>Frame: document
+    end
     Frame->>Editor: ready
     Editor->>Frame: style
     Editor->>Frame: start or resume
     loop Each step
         Frame->>Editor: state
     end
-    Note over Editor,Frame: When the author edits the story
-    Editor->>Frame: story or style
+    alt The author edits the script
+        Editor->>Frame: stop
+        Note over Editor,Frame: The frame reloads, as above
+    else The author edits anything else
+        Editor->>Frame: story or style
+    end
 ```
 
 Never add `allow-same-origin` to the frame's sandbox, and check where each message came from before acting on it. The web version also serves the frame from its own domain (see [web hosting](web-hosting.md)).
@@ -93,10 +104,11 @@ Exports also save the reader's progress in the browser. After a story is updated
 
 ## What authors rely on
 
-Published stories have custom CSS and scripts that depend on the page. Add to these, but don't rename or remove anything:
+Published stories, and readers' progress in them, depend on these. Add to them, but don't change or remove what's there:
 
 - the page's IDs, classes and `data-` attributes, listed in [`src/utils/pageHooks.ts`](../src/utils/pageHooks.ts) and documented under [Style hooks](https://sequill.app/docs/advanced/style-hooks/)
 - the `sequill` object, documented in the [scripting API](https://sequill.app/docs/reference/scripting-api/)
+- the `sequill-picture:` references that stand in for a story's images, made by `getImageReference` ([`src/utils/images.ts`](../src/utils/images.ts)). Readers' saves hold them, so the same image must always get the same reference
 
 ## Testing
 

@@ -26,6 +26,7 @@ import {
 } from "./runtime";
 import { serializeSlateToHTML } from "../utils/serializeSlateToHTML";
 import { getContentLinks } from "../utils/getNodeChoices";
+import { getImageReference, getUsedImages } from "../utils/images";
 import { getProseResolver } from "../utils/highlightVariables";
 import { isBranch, isConditional } from "../utils/withConditionals";
 import { getPageVariables } from "../utils/pageHooks";
@@ -83,6 +84,8 @@ export interface RunStory {
   /** How similar in meaning, in percent, text must be to a `means` phrase (the story's, else its model's), unless a Text node's `pathOptions` says for its replies. */
   meaningThreshold: number;
   errorMessages: string[];
+  /** Image addresses by the reference content holds them under: `<img src="sequill-picture:<reference>">`. */
+  images: Record<string, string>;
   /** Without their data, which the page gets separately. */
   sounds: RunSound[];
 }
@@ -97,6 +100,7 @@ export const getRunDisplay = (story: Pick<Story, "listFormat" | "numberFormat" |
 });
 
 export const buildRunStory = (story: Story): RunStory => {
+  const images = getUsedImages(story.nodes, story.images);
   const portalEntries: Record<string, string> = {};
   story.nodes.forEach((node) => {
     if (node.data.isPortalEntry && node.data.portalMembership) {
@@ -133,6 +137,8 @@ export const buildRunStory = (story: Story): RunStory => {
       actions: g.actions.map(withVariableIds),
       conditions: g.conditions?.map(toRunCondition),
     }));
+  const imageUrls = new Map(images.map((image) => [image.id, `sequill-picture:${getImageReference(image)}`]));
+  const getImageUrl = (id: string) => imageUrls.get(id);
   /** Adjacent blocks join into one HTML run; a conditional becomes its branches. */
   const toContent = (blocks: (CustomElement | CustomText)[]): RuntimeContent =>
     blocks.reduce<RuntimeContent>((content, block) => {
@@ -146,7 +152,7 @@ export const buildRunStory = (story: Story): RunStory => {
         });
         return content;
       }
-      const html = toVariableIds(serializeSlateToHTML(block));
+      const html = toVariableIds(serializeSlateToHTML(block, { getImageUrl }));
       const last = content.length - 1;
       if (typeof content[last] === "string") content[last] += html;
       else content.push(html);
@@ -218,6 +224,7 @@ export const buildRunStory = (story: Story): RunStory => {
     display: getRunDisplay(story),
     meaningThreshold,
     errorMessages: story.errorMessages?.length ? story.errorMessages : DEFAULT_ERROR_MESSAGES,
+    images: Object.fromEntries(images.map((image) => [getImageReference(image), image.data])),
     sounds: (story.sounds ?? [])
       .filter((sound) => isSoundData(sound.data))
       .map((sound) => ({ id: sound.id, name: sound.name, volume: getSoundVolume(sound) })),
@@ -322,7 +329,7 @@ export const createEngine = (rt: ReturnType<typeof createRuntimeScope>) => {
       return track ? music.filter((m) => m !== track) : music;
     }
     if (!track || !isFinite(change.volume)) return music;
-    const volume = Math.min(100, Math.max(0, change.volume));
+    const volume = Math.min(200, Math.max(0, change.volume));
     return track.volume === volume ? music : music.map((m) => (m === track ? { id: m.id, volume } : m));
   };
 

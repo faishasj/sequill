@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import React, { useCallback, useEffect, useRef } from "react";
 import { Box, Button, IconButton, Slider, TextField, Tooltip, Typography } from "@mui/material";
-import { LARGE_SOUND_BYTES } from "@models";
+import { LARGE_SOUND_BYTES, MAX_SOUND_VOLUME } from "@models";
 import { Hint, Keycap, LoadingBar, PlayIcon, SeverityIcon, StopIcon } from "@ui";
 import { formatDuration, formatFileSize, getMp3Bytes, SoundDraft } from "@utils";
 import { getSoundBytes } from "../../../../sound-files";
@@ -93,6 +93,8 @@ export const SoundEditor: React.FC<{
           </Box>
           <Slider
             size="small"
+            max={MAX_SOUND_VOLUME}
+            step={5}
             value={draft.volume}
             onChange={(_e, volume) => onChange({ ...draft, volume: volume as number })}
             aria-label={t("sounds.volume")}
@@ -147,7 +149,7 @@ export const SoundEditor: React.FC<{
           >
             {reading !== null ? t("sounds.reading", { file: reading }) : draft.file}
           </Typography>
-          {reading === null && `${formatDuration(draft.duration)} · ${formatFileSize(bytes)}`}
+          {reading === null && `${formatDuration(draft.duration)} (${formatFileSize(bytes)})`}
         </Box>
         {reading !== null ? (
           <LoadingBar size="small" />

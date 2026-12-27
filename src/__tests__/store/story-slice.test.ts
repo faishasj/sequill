@@ -27,6 +27,7 @@ import {
 } from "@models";
 import { selectHasUnsavedChanges } from "../../features/story-editor/store/selectors";
 import { RootState } from "@store";
+import { blocksNode, image, node, paragraph, picture, story } from "../fixtures/storyBuilder";
 
 const makePortal = (): Portal => ({ id: crypto.randomUUID(), name: "Test Portal" });
 
@@ -741,6 +742,46 @@ describe("variables", () => {
       store.getState().redo();
       expect(ids()).toEqual([original[2], original[0], original[1]]);
     });
+  });
+});
+
+describe("images", () => {
+  const illustrated = () => {
+    const store = makeStore();
+    store.getState().loadStory(
+      story([blocksNode("a", [picture("hall"), paragraph("Hall")]), blocksNode("b", [picture("hall")]), node("c", "C")], [], {
+        images: [image("hall"), image("attic")],
+      }),
+    );
+    return store;
+  };
+
+  it("adds an image, leaving no images field once undone", () => {
+    const store = makeStore();
+    store.getState().addImage(image("hall"));
+    expect(store.getState().story.images).toEqual([image("hall")]);
+    store.getState().undo();
+    expect(store.getState().story).not.toHaveProperty("images");
+  });
+
+  it("updates one image, undoably", () => {
+    const store = illustrated();
+    store.getState().updateImage("hall", { name: "The hall" });
+    expect(store.getState().story.images).toEqual([image("hall", { name: "The hall" }), image("attic")]);
+    store.getState().undo();
+    expect(store.getState().story.images).toEqual([image("hall"), image("attic")]);
+  });
+
+  it("deletes an image from the story and its nodes in one undo step", () => {
+    const store = illustrated();
+    const before = store.getState().story;
+    store.getState().deleteImage("hall");
+    const { images, nodes } = store.getState().story;
+    expect(images).toEqual([image("attic")]);
+    expect(nodes.map((n) => n.data.content.children)).toEqual([[paragraph("Hall")], [paragraph("")], [paragraph("C")]]);
+    expect(nodes[2]).toBe(before.nodes[2]);
+    store.getState().undo();
+    expect(store.getState().story).toEqual(before);
   });
 });
 

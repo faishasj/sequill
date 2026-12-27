@@ -1,13 +1,15 @@
 import { Story } from "@models";
 import { createRuntimeScope } from "../lib/runtime";
-import { buildRunStory, createEngine } from "../lib/engine";
+import { buildRunStory, createEngine, RunStory } from "../lib/engine";
 import { assemblePlayer, createPlayer, createStoryView, getStoryBodyHtml, playStory } from "../lib/story-view";
 import { createScriptHost } from "../lib/script-host";
-import { createPictureStore } from "../lib/picture-store";
 import { createMeaningModel, decodeMeaningModel } from "../lib/meaning";
 import { createSoundPlayer, getSoundIconHtml } from "../lib/sound";
 import { isSoundData } from "../sound-files";
 import { getMeaningModelInfo } from "../meaning-models";
+import { parseImageData } from "../image-files";
+import { getImageReference, getUsedImages } from "./images";
+import { getUniqueName } from "./uniqueName";
 import { usesMeaning } from "./meaningConditions";
 import { createWindowPort, runStoryFrame } from "../lib/story-frame";
 import { getThemeCss } from "../themes";
@@ -83,7 +85,6 @@ export const getPlayerPartsJs = () => `{
   createStoryView: ${createStoryView.toString()},
   createPlayer: ${createPlayer.toString()},
   createScriptHost: ${createScriptHost.toString()},
-  createPictureStore: ${createPictureStore.toString()},
   createMeaningModel: ${createMeaningModel.toString()},
   decodeMeaningModel: ${decodeMeaningModel.toString()},
   createSoundPlayer: ${createSoundPlayer.toString()},
@@ -96,9 +97,9 @@ const getSaveKey = (story: Story) => (story.rememberProgress === false ? null : 
 /** The page's `localStorage`, or null where reading it throws (storage blocked). */
 const STORAGE_JS = "(function () { try { return localStorage; } catch (e) { return null; } })()";
 
-const getJs = (story: Story) =>
+const getJs = (story: Story, runStory: RunStory) =>
   `(${playStory.toString()})(
-  ${toScriptJson(buildRunStory(story))},
+  ${toScriptJson(runStory)},
   ${getPlayerPartsJs()},
   ${assemblePlayer.toString()},
   document,
@@ -122,13 +123,33 @@ const getSoundsJs = (story: Story) => {
   return Object.keys(sounds).length ? `window.sequillSounds = ${toScriptJson(sounds)};` : undefined;
 };
 
+const getImageFiles = (story: Story) => {
+  const names: string[] = [];
+  const references = new Set<string>();
+  return getUsedImages(story.nodes, story.images).flatMap((image) => {
+    const reference = getImageReference(image);
+    const data = parseImageData(image.data);
+    if (!data || references.has(reference)) return [];
+    references.add(reference);
+    const base = image.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "image";
+    const name = getUniqueName(base, names, "-");
+    names.push(name);
+    return [{ reference, path: `images/${name}.${data.extension}`, content: data.content, base64: data.base64 }];
+  });
+};
+
 /** Embed the model only for stories using `means`; ZIP exports put it in js/meaning.js. */
 export const compileStory = (
   story: Story,
   options: ExportOptions,
   meaningModel = "",
 ): ExportFiles => {
-  const js = getJs(story);
+  const runStory = buildRunStory(story);
+  const images = options.embedJs ? [] : getImageFiles(story);
+  images.forEach(({ reference, path }) => {
+    runStory.images[reference] = path;
+  });
+  const js = getJs(story, runStory);
   const meaning = usesMeaning(story) ? getMeaningJs(story, meaningModel) : undefined;
   const sounds = getSoundsJs(story);
   const themeCss = getThemeCss(story.theme);
@@ -145,6 +166,7 @@ export const compileStory = (
     script: options.embedJs || !getScript(story) ? undefined : getScript(story),
     themeCss: options.embedCss || !themeCss ? undefined : themeCss,
     css: !options.embedCss && story.customCss ? story.customCss : undefined,
+    images: images.length ? images.map(({ path, content, base64 }) => ({ path, content, base64 })) : undefined,
   };
 };
 

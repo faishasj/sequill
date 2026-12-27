@@ -21,7 +21,15 @@ The store in [`src/store/`](../src/store/) has four slices:
 | User data | Settings and recent files, kept between launches |
 | Layout | What the window is showing, such as the open tab |
 
-Every change to a story is a command that can be undone. The story slice's actions, such as `updateNode`, already work this way. For a new kind of change, pass `executeCommand` a function that makes the change and one that reverses it.
+Every change to a story is a command that can be undone. The story slice's actions, such as `updateNode`, already work this way. For a new kind of change, pass `executeCommand` a command with a name, which the Edit menu shows, and functions that make the change and reverse it:
+
+```ts
+executeCommand({
+  name: t("undo.reorderVariables"),
+  execute: () => set((state) => ({ story: { ...state.story, variables } })),
+  undo: () => set((state) => ({ story: { ...state.story, variables: previousVariables } })),
+});
+```
 
 To make several changes one undo step, put them in a batch:
 
@@ -46,11 +54,11 @@ Menu items for both versions are in `src/app-menu.ts`. See [browser storage](bro
 
 ## Saving and recovery
 
-With autosave on, the editor saves a story to its file two seconds after the last change. Changes that can't go to a file are kept in a recovery copy, which the Welcome screen offers to restore.
+With autosave on, the editor saves a story to its file two seconds after the last change, or as soon as the window loses focus. Changes that can't go to a file are kept in a recovery copy, which the Welcome screen offers to restore.
 
 ```mermaid
 flowchart TD
-    edit([The story changes]) --> idle[Wait for two seconds without changes]
+    edit([The story changes]) --> idle[Wait for two seconds without changes, or for the window to lose focus]
     idle --> file{Has a file, and autosave is on?}
     file -->|Yes| save[Save to the file]
     file -->|No| recovery[Write the recovery copy]

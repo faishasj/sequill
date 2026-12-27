@@ -1,7 +1,7 @@
 import { COMPARATOR, Story } from "@models";
 import { getExportedLabel, getExportSummary } from "@utils";
 import { minimalStory } from "../fixtures/stories";
-import { sound } from "../fixtures/storyBuilder";
+import { blocksNode, image, picture, sound } from "../fixtures/storyBuilder";
 
 describe("getExportSummary", () => {
   it("lists the theme, custom CSS, script, typewriter and progress, each with its settings field", () => {
@@ -47,14 +47,29 @@ describe("getExportSummary", () => {
   it("lists the sounds with their size only when the story has some", () => {
     const data = `data:audio/mpeg;base64,${"A".repeat(2_000_000)}`;
     const sounds = [sound("rain", { data }), sound("door", { data })];
-    expect(getExportSummary({ ...minimalStory, sounds })[3]).toEqual({ field: "sounds", label: "Sounds", value: "2 · 3 MB" });
+    expect(getExportSummary({ ...minimalStory, sounds })[3]).toEqual({ field: "sounds", label: "Sounds", value: "2 (3 MB)" });
     expect(getExportSummary(minimalStory).map((row) => row.field)).not.toContain("sounds");
   });
 
   it("counts a sound whose data is missing from the story file as empty", () => {
     const data = `data:audio/mpeg;base64,${"A".repeat(2_000_000)}`;
     const sounds = [sound("rain", { data }), sound("door", { data: undefined })];
-    expect(getExportSummary({ ...minimalStory, sounds })[3].value).toBe("2 · 1.5 MB");
+    expect(getExportSummary({ ...minimalStory, sounds })[3].value).toBe("2 (1.5 MB)");
+  });
+
+  it("lists the images that nodes use, before the sounds", () => {
+    const data = `data:image/png;base64,${"A".repeat(36_000)}`;
+    const story = {
+      ...minimalStory,
+      nodes: [blocksNode("a", [picture("hall"), picture("cave")]), blocksNode("b", [picture("hall")])],
+      images: [image("hall", { data }), image("cave"), image("unused", { data })],
+      sounds: [sound("rain")],
+    };
+    expect(getExportSummary(story).slice(3, 5)).toEqual([
+      { field: "images", label: "Images", value: "2 (27 kB)" },
+      { field: "sounds", label: "Sounds", value: "1 (1 kB)" },
+    ]);
+    expect(getExportSummary({ ...story, images: [image("unused")] }).map((row) => row.field)).not.toContain("images");
   });
 
   it("lists the language last, by name, only when the story sets one", () => {

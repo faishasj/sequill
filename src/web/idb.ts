@@ -69,33 +69,15 @@ export const idbUpdate = async <T>(
     read.onsuccess = () => {
       try {
         next = update(read.result as T | undefined);
+        if (next === undefined) objects.delete(key);
+        else objects.put(next, key);
       } catch (error) {
         failure = error;
         transaction.abort();
-        return;
       }
-      if (next === undefined) objects.delete(key);
-      else objects.put(next, key);
     };
     transaction.oncomplete = () => resolve(next);
     transaction.onabort = () => reject(failure ?? transaction.error ?? read.error);
-  });
-};
-
-/** Move a record atomically; return the moved value, or undefined if absent. */
-export const idbMove = async <T>(store: StoreName, from: string, to: string): Promise<T | undefined> => {
-  const db = await open();
-  return new Promise<T | undefined>((resolve, reject) => {
-    const transaction = db.transaction(store, "readwrite");
-    const objects = transaction.objectStore(store);
-    const read = objects.get(from);
-    read.onsuccess = () => {
-      if (read.result === undefined) return;
-      objects.put(read.result, to);
-      objects.delete(from);
-    };
-    transaction.oncomplete = () => resolve(read.result as T | undefined);
-    transaction.onabort = () => reject(transaction.error ?? read.error);
   });
 };
 

@@ -5,7 +5,7 @@ import React from "react";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ReactFlowProvider } from "@xyflow/react";
-import { Explorer } from "@features/story-editor/components";
+import { Assets } from "@features/story-editor/components";
 import { Sound } from "@models";
 import { useStore } from "@store";
 import { FakeAudio, installAudio, soundFile, uninstallAudio } from "../../fixtures/audio";
@@ -32,7 +32,7 @@ const open = (sounds: Sound[], story: Parameters<typeof openStory>[0] = {}) => {
   openStory({ sounds, ...story });
   renderWithTheme(
     <ReactFlowProvider>
-      <Explorer />
+      <Assets />
     </ReactFlowProvider>,
   );
 };
@@ -160,7 +160,7 @@ describe("editing a sound", () => {
   it("opens with the caret in the name, without selecting it", async () => {
     open([bell]);
     await click("Edit sound bell");
-    expect(editor("Edit sound bell")).toHaveTextContent("bell.mp31:05");
+    expect(editor("Edit sound bell")).toHaveTextContent("bell.mp31:05 (1 kB)");
     expect(nameField()).toHaveFocus();
     expect(nameField().selectionStart).toBe(nameField().selectionEnd);
   });
@@ -195,7 +195,7 @@ describe("editing a sound", () => {
     await rename("chime");
     pick("gong.wav");
     await click("Replace…");
-    await waitFor(() => expect(editor("Edit sound chime")).toHaveTextContent("gong.wav0:01"));
+    await waitFor(() => expect(editor("Edit sound chime")).toHaveTextContent("gong.wav0:01 (1 kB)"));
     await userEvent.type(nameField(), "{Enter}");
     expect(storySounds()).toEqual([
       expect.objectContaining({ id: "bell", name: "chime", file: "gong.wav", data: soundFile("gong.wav"), duration: 1 }),
@@ -260,8 +260,8 @@ describe("previewing a sound", () => {
     await click("Edit sound bell");
     await userEvent.click(within(editor("Edit sound bell")).getByRole("button", { name: "Play" }));
     await waitFor(() => expect(audio.playing()).toEqual(["bell"]));
-    fireEvent.change(screen.getByRole("slider", { name: "Volume" }), { target: { value: 25 } });
-    expect(audio.played[0].volume()).toBe(0.25);
+    fireEvent.change(screen.getByRole("slider", { name: "Volume" }), { target: { value: 150 } });
+    expect(audio.played[0].volume()).toBe(1.5);
     await userEvent.keyboard("{Escape}");
     expect(audio.playing()).toEqual([]);
   });
@@ -326,5 +326,57 @@ describe("the row menu", () => {
     await userEvent.keyboard("{Escape}");
     await choose("Delete sound");
     expect(storySounds()).toEqual([]);
+  });
+});
+
+it("filters by name, keeping the sound being edited", async () => {
+  open([bell, rain]);
+  const filter = screen.getByRole("textbox", { name: "Filter assets" });
+  await userEvent.type(filter, "RAI");
+  expect(screen.queryByText("bell")).not.toBeInTheDocument();
+  await click("Edit sound rain");
+  await userEvent.type(filter, "x");
+  expect(editor("Edit sound rain")).toBeInTheDocument();
+  await click("esc Cancel");
+  expect(within(screen.getByRole("region", { name: "Sounds" })).getByText("No matches")).toBeInTheDocument();
+});
+
+describe("the Sounds pane", () => {
+  const toggle = (name: string) => screen.getByRole("button", { name });
+  const load = (sounds: Sound[]) =>
+    act(() => useStore.getState().loadStory({ ...useStore.getState().story, sounds }));
+
+  it("starts collapsed in a story with no sounds", async () => {
+    open([]);
+    await userEvent.click(toggle("▸ Sounds 0"));
+    expect(screen.getByText("No sounds")).toBeInTheDocument();
+  });
+
+  it("opens for the story's first sound, wherever it was added", () => {
+    open([]);
+    act(() => useStore.getState().addSound(bell));
+    expect(toggle("▾ Sounds 1")).toBeInTheDocument();
+  });
+
+  it("opens when something links to it", async () => {
+    open([bell]);
+    await userEvent.click(toggle("▾ Sounds 1"));
+    expect(toggle("▸ Sounds 1")).toBeInTheDocument();
+    act(() => useStore.getState().setLayout({ assetsFocus: "sounds" }));
+    expect(toggle("▾ Sounds 1")).toBeInTheDocument();
+    await userEvent.click(toggle("▾ Sounds 1"));
+    expect(toggle("▸ Sounds 1")).toBeInTheDocument();
+  });
+
+  it("follows the story opened next, whatever was open before", () => {
+    open([bell]);
+    load([]);
+    expect(toggle("▸ Sounds 0")).toBeInTheDocument();
+  });
+
+  it("stays as it is when the last sound is deleted", () => {
+    open([bell]);
+    act(() => useStore.getState().deleteSound("bell"));
+    expect(toggle("▾ Sounds 0")).toBeInTheDocument();
   });
 });

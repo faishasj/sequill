@@ -9,6 +9,8 @@ The web version can't save to files, so it keeps stories in the browser. The cod
 
 A story has a key, `browser:<uuid>`, in place of a file path. Show people its title, never the key.
 
+Chromium limits the size of a value in IndexedDB, but not of a Blob, so very large stories are stored as Blobs. Write the text of a story or recovery copy with `toStoredText`, and read it with `readStoredText` ([`src/web/stored-text.ts`](../src/web/stored-text.ts)), which takes either form.
+
 ## Several tabs
 
 Sequill can be open in more than one tab, and the tabs share the same storage. Most of the code here stops one tab from overwriting another's work.
@@ -31,7 +33,7 @@ sequenceDiagram
     B->>S: Keep the changes in a recovery copy
 ```
 
-**Recovery copies** belong to one tab each. A tab holds a [Web Lock](https://developer.mozilla.org/en-US/docs/Web/API/Web_Locks_API) while it's open, so another tab can only take over a copy whose own tab has closed.
+**Recovery copies** belong to one tab each. A tab holds a [Web Lock](https://developer.mozilla.org/en-US/docs/Web/API/Web_Locks_API) on its copy, so another tab can only take over a copy that no open tab holds.
 
 **Settings** are merged. A tab saves only the values it changed, on top of what's stored at that moment.
 

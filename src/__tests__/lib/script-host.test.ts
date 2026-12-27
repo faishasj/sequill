@@ -153,7 +153,7 @@ describe("sounds", () => {
     const { sequill, music } = setup();
     for (const volume of ["40", NaN, undefined])
       expect(() => sequill.setMusicVolume("rain", volume as number)).toThrow(
-        'setMusicVolume("rain") needs a volume from 0 to 100',
+        'setMusicVolume("rain") needs a volume from 0 to 200',
       );
     expect(music).toEqual([]);
   });

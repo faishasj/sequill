@@ -2,6 +2,7 @@ export interface PlayedSound {
   file: string;
   loop: boolean;
   volume: () => number;
+  fades: () => number;
   playing: boolean;
   at: number;
   offset: number;
@@ -40,8 +41,10 @@ export const installAudio = ({ allowed = true } = {}): FakeAudio => {
     outputs: unknown[] = [];
     gain = {
       value: 1,
+      fades: 0,
       setTargetAtTime(to: number) {
         this.value = to;
+        this.fades++;
       },
     };
     connect(node: unknown) {
@@ -68,6 +71,7 @@ export const installAudio = ({ allowed = true } = {}): FakeAudio => {
         file: buffer.file,
         loop,
         volume: () => output.gain.value,
+        fades: () => output.gain.fades,
         playing: true,
         at,
         offset,

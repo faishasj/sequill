@@ -110,6 +110,30 @@ describe("music", () => {
     player.update([{ id: "rain", volume: 20 }], [], "script");
     await decoded();
     expect(volumeOf(audio, "rain")).toBe(0.2);
+    expect(audio.played[0].fades()).toBe(0);
+  });
+
+  it("starts at its volume, and fades to one set while it plays", async () => {
+    const { audio, player } = setup();
+    player.update([{ id: "rain" }], [], "start");
+    await decoded();
+    expect(volumeOf(audio, "rain")).toBe(0.8);
+    expect(audio.played[0].fades()).toBe(0);
+    player.update([{ id: "rain", volume: 20 }], [], "reply");
+    expect(volumeOf(audio, "rain")).toBe(0.2);
+    expect(audio.played[0].fades()).toBe(1);
+  });
+
+  it("starts at its latest volume when the browser held it", async () => {
+    const { audio, player } = setup(undefined, { allowed: false });
+    player.update([{ id: "rain" }], [], "start");
+    await decoded();
+    player.update([{ id: "rain", volume: 20 }], [], "script");
+    audio.allow();
+    document.body.click();
+    expect(audio.state()).toBe("running");
+    expect(volumeOf(audio, "rain")).toBe(0.2);
+    expect(audio.played[0].fades()).toBe(0);
   });
 
   it("begins again when the story starts over", async () => {

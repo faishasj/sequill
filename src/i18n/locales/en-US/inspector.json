@@ -48,6 +48,7 @@
     "pathType": "Path type",
     "addCondition": "+ Condition",
     "reorderPath": "Reorder path {number}",
+    "deletePath": "Delete path",
     "goTo": "Go to",
     "goToNode": "Go to {node}",
     "weight": "Weight",

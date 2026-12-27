@@ -145,11 +145,17 @@ const CanvasZoomVar: React.FC<{ target: RefObject<HTMLElement> }> = ({ target })
   return null;
 };
 
+const CanvasMinZoom: React.FC = () => {
+  const minZoom = useFlowStore(selectCanvasMinZoom);
+  const setMinZoom = useFlowStore((s) => s.setMinZoom);
+  useEffect(() => setMinZoom(minZoom), [setMinZoom, minZoom]);
+  return null;
+};
+
 export const GraphEditor = () => {
   const { t } = useTranslation();
   const theme = useTheme();
   const onCanvasKeyDown = useCanvasKeyboard();
-  const minZoom = useFlowStore(selectCanvasMinZoom);
   const addNodeAt = useAddNode();
   const pathDrop = useStore(selectPathDrop);
   const addCommentAt = useAddComment();
@@ -770,7 +776,6 @@ export const GraphEditor = () => {
             { zoom: 1, duration: prefersReducedMotion() ? 0 : 1000 },
           );
         }}
-        minZoom={minZoom}
         fitView={!opensOnStart}
         fitViewOptions={{
           minZoom: 1,
@@ -779,6 +784,7 @@ export const GraphEditor = () => {
         }}
       >
         <CanvasZoomVar target={canvasRef} />
+        <CanvasMinZoom />
         <CanvasControls />
         <Background
           variant={BackgroundVariant.Dots}

@@ -164,6 +164,7 @@ export const createStorySlice: StateCreator<
             ...state.story,
             nodes: state.story.nodes.filter((n) => n.id !== node.id),
           },
+          selectedNodeIds: state.selectedNodeIds.filter((id) => id !== node.id),
         }));
       },
     };
@@ -177,7 +178,10 @@ export const createStorySlice: StateCreator<
       execute: () =>
         set((state) => {
           previousNodes = state.story.nodes;
-          return { story: { ...state.story, nodes: previousNodes.filter((n) => n.id !== id) } };
+          return {
+            story: { ...state.story, nodes: previousNodes.filter((n) => n.id !== id) },
+            selectedNodeIds: state.selectedNodeIds.filter((n) => n !== id),
+          };
         }),
       undo: () => set((state) => ({ story: { ...state.story, nodes: previousNodes } })),
     });
@@ -370,7 +374,11 @@ export const createStorySlice: StateCreator<
           previous = state.story.comments;
           return { story: { ...state.story, comments: [...(previous ?? []), comment] } };
         }),
-      undo: () => set((state) => ({ story: { ...state.story, comments: previous } })),
+      undo: () =>
+        set((state) => ({
+          story: { ...state.story, comments: previous },
+          selectedCommentIds: state.selectedCommentIds.filter((id) => id !== comment.id),
+        })),
     });
   },
 
@@ -553,6 +561,7 @@ export const createStorySlice: StateCreator<
               (p) => p.id !== portal.id,
             ),
           },
+          activePortalId: state.activePortalId === portal.id ? null : state.activePortalId,
         }));
       },
     };

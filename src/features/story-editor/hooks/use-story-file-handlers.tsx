@@ -9,6 +9,7 @@ import { getStoryJson, openStoryFile } from "@utils";
 import type { StoryFileRead } from "../../../story-files";
 import { exampleStories } from "../../../examples";
 import { storyFileWrites, useAutosave } from "./use-autosave";
+import { commitDrafts } from "./use-draft-commit";
 import { addStoryToRecent, keepOpenedStory } from "./keep-opened-story";
 import { claimOpenRequest, newOpenRequest, OpenRequest } from "./open-request";
 import { onStoryHandedOver } from "./picked-story";
@@ -239,6 +240,7 @@ export const useStoryFileHandlers = () => {
   }, [queueSave, flush, applySave]);
 
   const handleDownload = useCallback(() => {
+    commitDrafts();
     const current = useStore.getState().story;
     window.menuAPI.downloadStory?.(JSON.stringify(current, null, 2), current.title);
   }, []);

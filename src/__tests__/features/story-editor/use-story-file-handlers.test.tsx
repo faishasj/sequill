@@ -5,6 +5,7 @@ import React from "react";
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
+import { Inspector } from "@features/story-editor/components/inspector/inspector.component";
 import { Story } from "@models";
 import { useStore } from "@store";
 import { useStoryFileHandlers } from "../../../features/story-editor/hooks/use-story-file-handlers";
@@ -67,9 +68,18 @@ const setup = async (filePath: string | null = null, story: Partial<Story> = {})
     renderWithTheme(
       <MemoryRouter>
         <Editor />
+        <Inspector width={320} />
       </MemoryRouter>,
     );
   });
+};
+
+const typeAnchor = async (anchor: string) => {
+  act(() => {
+    state().setSelection(["start"], []);
+    state().setLayout({ inspectorTab: "properties" });
+  });
+  await userEvent.type(screen.getByLabelText("Anchor"), anchor);
 };
 
 const file = (filePath: string, title: string, extra: Partial<Story> = {}) => ({
@@ -98,6 +108,18 @@ describe("saving", () => {
     api.saveStoryAs.mockResolvedValue({ filePath: "/stories/copy.json" });
     await choose("onSaveAs");
     expect(state().filePath).toBe("/stories/copy.json");
+  });
+
+  it.each([
+    ["onSave", api.saveStory],
+    ["onSaveAs", api.saveStoryAs],
+    ["onDownload", api.downloadStory],
+  ] as const)("includes an anchor that's still being typed, for %s", async (item, save) => {
+    await setup();
+    await typeAnchor("dawn");
+    await choose(item);
+    expect(JSON.parse(save.mock.calls[0][0]).nodes[0].data.anchor).toBe("dawn");
+    expect(screen.getByLabelText("Anchor")).toHaveFocus();
   });
 
   it("changes nothing when cancelled, and reports a failure", async () => {
@@ -420,5 +442,11 @@ describe("leaving the page", () => {
     expect(leave()).toBe(true);
     rename("Gale");
     expect(leave()).toBe(false);
+  });
+
+  it("is refused while an anchor is still being typed", async () => {
+    await setup();
+    await typeAnchor("dawn");
+    act(() => void expect(window.dispatchEvent(new Event("beforeunload", { cancelable: true }))).toBe(false));
   });
 });

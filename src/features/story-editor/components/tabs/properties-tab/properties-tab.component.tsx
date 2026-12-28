@@ -29,6 +29,7 @@ import { useStore } from "@store";
 import { AlertDialog, AlertDialogProps, Checkbox, FieldLabel, LabelledField, TagsInput } from "@ui";
 import { getAnchorError, getPathlessWarning, getStoryTags, getUnnamedLabel, isContentless } from "@utils";
 import { inputSx, sectionSx } from "../inspector-card/inspector-card.component";
+import { useDraftCommit } from "../../../hooks/use-draft-commit";
 
 export const PropertiesTab = () => {
   const { t } = useTranslation();
@@ -125,7 +126,6 @@ export const PropertiesTab = () => {
           <Divider />
 
           <AnchorField
-            key={`${id}:${data.anchor ?? ""}`}
             nodeId={id}
             anchor={data.anchor}
             onCommit={(anchor) => setAnchor(id, anchor)}
@@ -276,27 +276,31 @@ const helperTextSx: SxProps<Theme> = {
   wordBreak: "break-all",
 };
 
-/** Commits on blur or Enter when valid; Escape reverts. Key it on the stored anchor so undo resets the draft. */
+/** Commits a valid draft on blur, Enter, unmount or save; Escape reverts. */
 const AnchorField: React.FC<{
   nodeId: string;
   anchor?: string;
   onCommit: (anchor: string | undefined) => void;
 }> = ({ nodeId, anchor, onCommit }) => {
   const { t } = useTranslation();
-  const nodes = useStore(selectNodes);
-  const [draft, setDraft] = useState(anchor ?? "");
-  const [error, setError] = useState<string | null>(null);
+  const loadCount = useStore((state) => state.loadCount);
+  const [lastEdit, setLastEdit] = useState<{ draft: string; from?: string; error: string | null } | null>(null);
 
-  const commit = useCallback(() => {
-    const value = draft.trim();
-    if (value === (anchor ?? "")) {
-      setError(null);
-      return;
-    }
-    const message = value ? getAnchorError(value, nodes, nodeId) : null;
-    setError(message);
-    if (!message) onCommit(value || undefined);
-  }, [draft, anchor, nodes, nodeId, onCommit]);
+  // Undo or redo can change the anchor mid-edit, which leaves the draft stale.
+  const edit = lastEdit && lastEdit.from === anchor ? lastEdit : null;
+  if (lastEdit && !edit) setLastEdit(null);
+
+  const commit = () => {
+    const { story, loadCount: loaded } = useStore.getState();
+    const node = story.nodes.find((n) => n.id === nodeId);
+    if (!edit || loaded !== loadCount || !node || node.data.anchor !== anchor) return;
+    const value = edit.draft.trim();
+    const error = value && value !== anchor ? getAnchorError(value, story.nodes, nodeId) : null;
+    setLastEdit(error ? { ...edit, error } : null);
+    if (!error && value !== (anchor ?? "")) onCommit(value || undefined);
+  };
+
+  useDraftCommit(commit);
 
   return (
     <LabelledField label={t("inspector.properties.anchor")} htmlFor="node-anchor">
@@ -304,20 +308,20 @@ const AnchorField: React.FC<{
         id="node-anchor"
         size="small"
         fullWidth
-        value={draft}
+        value={edit?.draft ?? anchor ?? ""}
         placeholder={t("inspector.properties.none")}
-        error={!!error}
-        helperText={error ?? t("inspector.properties.id", { id: nodeId })}
+        error={!!edit?.error}
+        helperText={edit?.error ?? t("inspector.properties.id", { id: nodeId })}
         FormHelperTextProps={{ sx: helperTextSx }}
-        onChange={(e) => setDraft(e.target.value)}
+        onChange={(e) => setLastEdit({ draft: e.target.value, from: anchor, error: edit?.error ?? null })}
         onBlur={commit}
         onKeyDown={(e) => {
+          if (e.nativeEvent.isComposing) return;
           if (e.key === "Enter") {
             e.preventDefault();
             commit();
           } else if (e.key === "Escape") {
-            setDraft(anchor ?? "");
-            setError(null);
+            setLastEdit(null);
           }
         }}
         sx={inputSx}

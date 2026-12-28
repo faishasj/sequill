@@ -26,10 +26,11 @@ export const useStoryUndo = () => {
       const next = useStore.getState();
       if (next.story === story) return;
       const stack = step === "undo" ? next._redoStack : next._undoStack;
-      const { name: action, part } = stack[stack.length - 1];
+      const { name, part } = stack[stack.length - 1];
       const change = part ? { part } : getStoryChange(story, next.story);
       if (!change) return;
       const isShown = showChange(change);
+      const action = `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
       next.setLayout({
         undoMessage: isShown
           ? null

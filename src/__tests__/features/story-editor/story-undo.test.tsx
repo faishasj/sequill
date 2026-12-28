@@ -169,7 +169,7 @@ describe("undo and redo", () => {
     });
     press("Undo");
     expect(state().activePortalId).toBeNull();
-    expect(screen.getByRole("status")).toHaveTextContent("Undo: rename tag");
+    expect(screen.getByRole("status")).toHaveTextContent("Undo: Rename tag");
   });
 
   it("show hidden comments when one changed", () => {
@@ -189,10 +189,10 @@ describe("undo and redo", () => {
     open();
     edit(() => state().updateStory({ typewriter: true }, "set typewriter"));
     press("Undo");
-    expect(screen.getByRole("status")).toHaveTextContent("Undo: set typewriter");
+    expect(screen.getByRole("status")).toHaveTextContent("Undo: Set typewriter");
     expect(state().layout.sidebarView).toBe("explorer");
     press("Redo");
-    expect(screen.getByRole("status")).toHaveTextContent("Redo: set typewriter");
+    expect(screen.getByRole("status")).toHaveTextContent("Redo: Set typewriter");
 
     act(() => state().setLayout({ sidebarView: "settings" }));
     press("Undo");
@@ -217,7 +217,7 @@ describe("undo and redo", () => {
     act(() => state().setLayout({ runPoppedOut: true }));
     press("Undo");
     expect(state().activePortalId).toBeNull();
-    expect(screen.getByRole("status")).toHaveTextContent("Undo: rename node");
+    expect(screen.getByRole("status")).toHaveTextContent("Undo: Rename node");
   });
 
   it("keep a selected node selected when others changed with it", () => {
@@ -283,7 +283,7 @@ describe("undo and redo", () => {
     act(() => state().setLayout({ sidebarView: "explorer" }));
     press("Redo");
     expect(state().activePortalId).toBeNull();
-    expect(screen.getByRole("status")).toHaveTextContent("Redo: delete image");
+    expect(screen.getByRole("status")).toHaveTextContent("Redo: Delete image");
   });
 
   it("open the node when inserting its image is undone", () => {

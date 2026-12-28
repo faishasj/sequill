@@ -1,27 +1,40 @@
 import { useMemo } from "react";
+import { t } from "@i18n";
 import { useStore } from "@store";
-import { doRedo, doUndo } from "@features/story-editor/store/actions";
+import { getStoryChange } from "@utils";
 import { useRun } from "../components/preview";
+import { commitDrafts } from "./use-draft-commit";
+import { useShowChange } from "./use-show-change";
 
-/** Story undo and redo. A CSS or script draft still being typed becomes an undo step first. */
+const endCommentEdit = () => {
+  if (useStore.getState().layout.editingCommentId) (document.activeElement as HTMLElement | null)?.blur();
+};
+
+/** Story undo and redo, showing what changed. Drafts still being typed become undo steps first. */
 export const useStoryUndo = () => {
   const { commitCss, commitScript } = useRun();
-  const undo = useStore(doUndo);
-  const redo = useStore(doRedo);
+  const showChange = useShowChange();
 
-  return useMemo(
-    () => ({
-      undo: () => {
-        commitCss();
-        commitScript();
-        undo();
-      },
-      redo: () => {
-        commitCss();
-        commitScript();
-        redo();
-      },
-    }),
-    [commitCss, commitScript, undo, redo],
-  );
+  return useMemo(() => {
+    const run = (step: "undo" | "redo") => {
+      endCommentEdit();
+      commitCss();
+      commitScript();
+      commitDrafts();
+      const { story, [step]: apply } = useStore.getState();
+      apply();
+      const next = useStore.getState();
+      const change = getStoryChange(story, next.story);
+      if (!change) return;
+      const stack = step === "undo" ? next._redoStack : next._undoStack;
+      const action = stack[stack.length - 1].name;
+      const isShown = showChange(change);
+      next.setLayout({
+        undoMessage: isShown
+          ? null
+          : { text: step === "undo" ? t("ui.undoMessage", { action }) : t("ui.redoMessage", { action }) },
+      });
+    };
+    return { undo: () => run("undo"), redo: () => run("redo") };
+  }, [commitCss, commitScript, showChange]);
 };

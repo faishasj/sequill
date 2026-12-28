@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { Box, IconButton, Snackbar } from "@mui/material";
+import { Box, IconButton, Snackbar, SnackbarCloseReason } from "@mui/material";
 import {
   CircleAlertSolidIcon,
   CircleCheckSolidIcon,
@@ -18,10 +18,10 @@ const SEVERITY = {
 
 export const AlertSnackbar: React.FC<{
   open: boolean;
-  onClose: () => void;
+  onClose: (event?: unknown, reason?: SnackbarCloseReason) => void;
   message: string;
   severity: SnackbarSeverity;
-  autoHideDuration?: number;
+  autoHideDuration?: number | null;
 }> = ({ open, onClose, message, severity, autoHideDuration = 5000 }) => {
   const { t } = useTranslation();
   const { Icon, colour, role } = SEVERITY[severity];
@@ -62,7 +62,7 @@ export const AlertSnackbar: React.FC<{
         </Box>
         <IconButton
           aria-label={t("ui.dismiss")}
-          onClick={onClose}
+          onClick={() => onClose()}
           sx={{ width: "24px", height: "24px", p: 0, mt: "3px", flexShrink: 0, color: "text.secondary" }}
         >
           <CloseIcon sx={{ fontSize: "12px" }} />

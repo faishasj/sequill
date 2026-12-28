@@ -237,6 +237,7 @@ const AnchorField: React.FC<{
 
   // Undo or redo can change the anchor mid-edit, which leaves the draft stale.
   const edit = lastEdit && lastEdit.from === anchor ? lastEdit : null;
+  if (lastEdit && !edit) setLastEdit(null);
 
   const commit = () => {
     const { story, loadCount: loaded } = useStore.getState();

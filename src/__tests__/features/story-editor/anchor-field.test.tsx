@@ -92,6 +92,19 @@ describe("the Anchor field", () => {
     expect(anchorOf("cave")).toBe("cave");
   });
 
+  it("follows redo without bringing the draft back", async () => {
+    openCave('[data-anchor="cave"] p {}');
+    await retype("grotto{Enter}");
+    await userEvent.type(field(), "es");
+    undo();
+    act(() => state().redo());
+    expect(field()).toHaveValue("grotto");
+    select("start");
+    expect(anchorOf("cave")).toBe("grotto");
+    expect(state().story.customCss).toBe('[data-anchor="grotto"] p {}');
+    expect(state()._undoStack).toHaveLength(1);
+  });
+
   it("leaves another story alone when it replaces the open one", async () => {
     openCave();
     await retype("grotto");

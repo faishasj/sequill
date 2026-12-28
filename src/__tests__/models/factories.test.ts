@@ -2,6 +2,7 @@ import {
   newNode,
   newDefaultNode,
   DEFAULT_NEW_NODE,
+  newExitNode,
   newForkNode,
   newPath,
   newAction,
@@ -136,6 +137,14 @@ describe("newForkNode", () => {
     const node = newForkNode();
     expect(node.width).toBe(NEW_NODE_SIZE.width);
     expect(node.height).toBeUndefined();
+  });
+});
+
+describe("newExitNode", () => {
+  it("creates a portal exit with no content", () => {
+    const { data, height } = newExitNode();
+    expect(data).toEqual({ ...newForkNode().data, isPortalExit: true });
+    expect(height).toBeUndefined();
   });
 });
 

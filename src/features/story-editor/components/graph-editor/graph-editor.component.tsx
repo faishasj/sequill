@@ -491,7 +491,7 @@ export const GraphEditor = () => {
   );
 
   const addConnectedNode = useCallback(
-    (kind: "node" | "fork", position: XYPosition, source: string, sourceHandle: string | null) => {
+    (kind: "node" | "fork" | "exit", position: XYPosition, source: string, sourceHandle: string | null) => {
       const target = crypto.randomUUID();
       beginBatch(t("undo.addConnectedNode"));
       addNodeAt(kind, position, target);
@@ -526,10 +526,18 @@ export const GraphEditor = () => {
             label: t("canvas.addFork"),
             action: () => addConnectedNode("fork", position, source, sourceHandle),
           },
+          ...(activePortalId
+            ? [
+                {
+                  label: t("canvas.addExit"),
+                  action: () => addConnectedNode("exit", position, source, sourceHandle),
+                },
+              ]
+            : []),
         ],
       });
     },
-    [addConnectedNode, pathDrop, t],
+    [activePortalId, addConnectedNode, pathDrop, t],
   );
 
   const onNodeContextMenu = useCallback(
@@ -592,6 +600,14 @@ export const GraphEditor = () => {
             label: t("canvas.addFork"),
             action: (e) => onAddForkNode({ x: e.clientX, y: e.clientY }),
           },
+          ...(activePortalId
+            ? [
+                {
+                  label: t("canvas.addExit"),
+                  action: (e: React.MouseEvent) => addNodeAt("exit", { x: e.clientX, y: e.clientY }),
+                },
+              ]
+            : []),
           {
             label: t("canvas.addPortal"),
             action: (e: React.MouseEvent) =>
@@ -605,7 +621,7 @@ export const GraphEditor = () => {
         ],
       });
     },
-    [keepCanvasFocus, onAddNode, onAddForkNode, addCommentAt, t],
+    [activePortalId, keepCanvasFocus, addNodeAt, onAddNode, onAddForkNode, addCommentAt, t],
   );
 
   const onCloseContextMenu = () => {

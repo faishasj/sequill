@@ -1,5 +1,5 @@
 import { t } from "@i18n";
-import { newForkNode, newPath, newPortalRefNode, Node, Path } from "@models";
+import { newExitNode, newPath, newPortalRefNode, Node, Path } from "@models";
 import { getBoundingBox, getNodeBox } from "./arrangeNodes";
 
 const EXIT_GAP = 96;
@@ -77,15 +77,15 @@ export const getPortalExtraction = ({
     data: { ...refNode.data, portalMembership: selected[0].data.portalMembership },
   };
 
-  const forkNode = newForkNode();
+  const exitNode = newExitNode();
   const exit: Node | undefined = destinations.length
     ? {
-        ...forkNode,
+        ...exitNode,
         position: {
-          x: bounds.right + EXIT_GAP + forkNode.width / 2,
-          y: middle - getNodeBox(forkNode, []).height / 2,
+          x: bounds.right + EXIT_GAP + exitNode.width / 2,
+          y: middle - getNodeBox(exitNode, []).height / 2,
         },
-        data: { ...forkNode.data, isPortalExit: true, portalMembership: portalId },
+        data: { ...exitNode.data, portalMembership: portalId },
       }
     : undefined;
 

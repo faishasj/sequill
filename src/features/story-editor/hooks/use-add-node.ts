@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 import { useReactFlow, XYPosition } from "@xyflow/react";
-import { newDefaultNode, newForkNode, newPortalRefNode, NewNodeDefaults, Node } from "@models";
+import { newDefaultNode, newExitNode, newForkNode, newPortalRefNode, NewNodeDefaults, Node } from "@models";
 import { selectNewNodeDefaults, selectSetLayout, useStore } from "@store";
 import { selectActivePortalId } from "@features/story-editor/store/selectors";
 import { doAddNode } from "@features/story-editor/store/actions";
@@ -13,11 +13,12 @@ export const canvasCentre = (): XYPosition => {
     : { x: window.innerWidth / 2, y: window.innerHeight / 2 };
 };
 
-export type AddNodeKind = "node" | "fork" | { portalId: string };
+export type AddNodeKind = "node" | "fork" | "exit" | { portalId: string };
 
 const createNode = (kind: AddNodeKind, defaults: NewNodeDefaults): Node => {
   if (kind === "node") return newDefaultNode(defaults);
   if (kind === "fork") return newForkNode();
+  if (kind === "exit") return newExitNode();
   return newPortalRefNode(kind.portalId);
 };
 

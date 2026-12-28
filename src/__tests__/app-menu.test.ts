@@ -87,6 +87,17 @@ describe("getAppMenu", () => {
     expect(shortcutsOf("web")).not.toContain("Mod+N");
   });
 
+  it("lists the ten latest recent stories under Open recent", () => {
+    const recentStories = Array.from({ length: 12 }, (_, i) => ({ filePath: `/${i}.sequill`, title: `Story ${i}` }));
+    for (const platform of ["mac", "desktop", "web"] as const) {
+      const items = getAppMenuActions(getAppMenu(platform, { recentStories })).filter(
+        (item) => item.action === "openRecent",
+      );
+      expect(items).toHaveLength(10);
+      expect(items[0]).toMatchObject({ value: "/0.sequill", text: "Story 0" });
+    }
+  });
+
   it("lists every example story under Open example", () => {
     expect(APP_MENU_EXAMPLES.map((example) => example.theme).sort()).toEqual(
       exampleStories.map((story) => story.theme).sort(),

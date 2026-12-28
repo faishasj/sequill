@@ -17,7 +17,8 @@ export const addStoryToRecent = (filePath: string, title: unknown) => {
  */
 export const keepOpenedStory = (filePath: string, title: string | undefined, open: (filePath: string | null) => void) => {
   const keep = window.menuAPI.keepOpenedStory;
-  if (!keep) {
+  const { recentFiles } = useStore.getState().userData;
+  if (!keep || recentFiles.some((file) => file.filePath === filePath)) {
     open(filePath);
     return;
   }

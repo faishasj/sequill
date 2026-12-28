@@ -10,7 +10,8 @@ import type { StoryFileRead } from "../../../story-files";
 import { exampleStories } from "../../../examples";
 import { storyFileWrites, useAutosave } from "./use-autosave";
 import { addStoryToRecent, keepOpenedStory } from "./keep-opened-story";
-import { Opening, pickStory, readStory } from "./opening-story";
+import { claimOpenRequest, newOpenRequest, OpenRequest } from "./open-request";
+import { getRecentTitle, Opening, pickStory, readStory } from "./opening-story";
 
 /**
  * Render `dialogs`: the New story form, and the question before replacing unsaved changes. Flush
@@ -34,17 +35,22 @@ export const useStoryFileHandlers = () => {
   const { flush, settle, saveOnClose } = useAutosave();
 
   // Settle pending writes before asking to discard changes.
-  const unlessDiscarding = useCallback(async (replace: () => void, opening?: Opening) => {
+  const unlessDiscarding = useCallback(async (replace: () => void, stillWanted: () => boolean, opening?: Opening) => {
+    const replaceIfWanted = () => {
+      if (stillWanted()) replace();
+      else opening?.hide();
+    };
     if (await settle()) {
-      replace();
+      replaceIfWanted();
       return;
     }
     opening?.hide();
+    if (!stillWanted()) return;
     setDialog({
       title: t("files.discardTitle"),
       content: t("files.discardDetail"),
       confirmLabel: t("files.discardChanges"),
-      onConfirm: opening ? () => void opening.show().then(replace) : replace,
+      onConfirm: opening ? () => void opening.show().then(replaceIfWanted) : replaceIfWanted,
     });
   }, [settle]);
 
@@ -53,14 +59,11 @@ export const useStoryFileHandlers = () => {
   useEffect(() => setNewStoryOpen(false), [loadCount]);
 
   const handleCreate = useCallback(
-    (created: Story) => {
-      const asked = useStore.getState().loadCount;
-      return unlessDiscarding(() => {
-        if (useStore.getState().loadCount !== asked) return;
+    (created: Story) =>
+      unlessDiscarding(() => {
         loadStory(created, null);
         navigate("/edit/new", { replace: true });
-      });
-    },
+      }, claimOpenRequest().isLatest),
     [unlessDiscarding, loadStory, navigate],
   );
 
@@ -71,15 +74,19 @@ export const useStoryFileHandlers = () => {
       unlessDiscarding(() => {
         loadStory(story, null);
         navigate("/edit/new", { replace: true });
-      });
+      }, claimOpenRequest().isLatest);
     },
     [unlessDiscarding, loadStory, navigate],
   );
 
   // Recheck after autosave and discard confirmation. The final synchronous check cannot race the load.
   const openResult = useCallback(
-    (read: StoryFileRead, opening: Opening, stillWanted?: () => boolean) => {
-      const opened = openStoryFile(read);
+    (read: StoryFileRead, opening: Opening, stillWanted: () => boolean) => {
+      if (!stillWanted()) {
+        opening.hide();
+        return;
+      }
+      const opened = openStoryFile(read, getRecentTitle(read.filePath));
       if ("error" in opened) {
         opening.hide();
         setLayout({ errorMessage: opened.error });
@@ -87,10 +94,6 @@ export const useStoryFileHandlers = () => {
       }
       const { story } = opened;
       unlessDiscarding(() => {
-        if (stillWanted && !stillWanted()) {
-          opening.hide();
-          return;
-        }
         const asked = useStore.getState();
         const load = (filePath: string | null) => {
           if (filePath) {
@@ -102,7 +105,7 @@ export const useStoryFileHandlers = () => {
           navigate("/edit/opened", { replace: true });
         };
         // Persist web imports first. Drop superseded opens; recheck discard if the current story changed.
-        const stillCurrent = () => mounted.current && useStore.getState().loadCount === asked.loadCount;
+        const stillCurrent = () => mounted.current && stillWanted();
         keepOpenedStory(read.filePath, story.title, (filePath) => {
           if (!stillCurrent()) {
             opening.hide();
@@ -112,22 +115,21 @@ export const useStoryFileHandlers = () => {
             load(filePath);
             return;
           }
-          void unlessDiscarding(() => {
-            if (stillCurrent()) load(filePath);
-            else opening.hide();
-          }, opening);
+          void unlessDiscarding(() => load(filePath), stillCurrent, opening);
         });
-      }, opening);
+      }, stillWanted, opening);
     },
     [unlessDiscarding, loadStory, restoreStory, navigate, setLayout],
   );
 
   const handleOpen = useCallback(async () => {
-    const picked = await pickStory();
-    if (picked) openResult(picked.read, picked.opening);
+    let request: OpenRequest | null = null;
+    const picked = await pickStory(() => {
+      request = claimOpenRequest();
+    });
+    if (picked) openResult(picked.read, picked.opening, request.isLatest);
   }, [openResult]);
 
-  const openFileRequest = useRef(0);
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -136,15 +138,13 @@ export const useStoryFileHandlers = () => {
     };
   }, []);
 
-  // Don't reopen the file being edited or supersede a newer file request; recheck after reading and
+  // Don't reopen the file being edited or supersede a newer request; recheck after reading and
   // before load.
   const handleOpenFile = useCallback(async () => {
+    const request = newOpenRequest();
     const taken = await window.menuAPI.takeFileToOpen();
-    if (!taken) return;
+    if (!taken || !request.claim()) return;
     const { filePath } = taken;
-    // Count only requests with a file; an empty take or earlier load must not cancel this request.
-    const request = ++openFileRequest.current;
-    const { loadCount } = useStore.getState();
     // File identity checking is async; at commit time ensure the checked path still matches the current story.
     let checkedPath: string | null = null;
     const isOpenFile = async () => {
@@ -153,15 +153,13 @@ export const useStoryFileHandlers = () => {
       checkedPath = current;
       return same || useStore.getState().filePath !== current;
     };
-    const isLatest = () =>
-      request === openFileRequest.current && useStore.getState().loadCount === loadCount;
     if (await isOpenFile()) return;
     const { read, opening } = await readStory(filePath);
-    if ((await isOpenFile()) || !isLatest()) {
+    if (await isOpenFile()) {
       opening.hide();
       return;
     }
-    openResult(read, opening, () => isLatest() && useStore.getState().filePath === checkedPath);
+    openResult(read, opening, () => request.isLatest() && useStore.getState().filePath === checkedPath);
   }, [openResult]);
 
   // Record the save in Recent but keep the editor's path/state if it loaded another story or changed

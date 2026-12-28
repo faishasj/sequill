@@ -2,6 +2,7 @@
 export type MenuAction =
   | "new"
   | "open"
+  | "openRecent"
   | "save"
   | "saveAs"
   | "download"

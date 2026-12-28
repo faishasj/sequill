@@ -14,7 +14,8 @@ import { openStoryFile, parseRecovery, Recovery } from "@utils";
 import type { StoryFileRead } from "../../../../story-files";
 import { exampleStories } from "../../../../examples";
 import { addStoryToRecent, keepOpenedStory } from "@features/story-editor/hooks/keep-opened-story";
-import { Opening, pickStory, readStory } from "@features/story-editor/hooks/opening-story";
+import { getRecentTitle, Opening, pickStory, readStory } from "@features/story-editor/hooks/opening-story";
+import { claimOpenRequest, newOpenRequest, OpenRequest } from "@features/story-editor/hooks/open-request";
 import {
   autosaveSettled,
   forgetUnkeptStory,
@@ -91,18 +92,17 @@ export const MainMenu = () => {
   );
 
   const openResult = useCallback(
-    (read: StoryFileRead, opening: Opening) => {
-      const opened = openStoryFile(read);
+    (read: StoryFileRead, opening: Opening, request: OpenRequest) => {
+      const opened = openStoryFile(read, getRecentTitle(read.filePath));
       if ("error" in opened) {
         opening.hide();
         setError(opened.error);
         return;
       }
       const { story } = opened;
-      const { loadCount } = useStore.getState();
       keepOpenedStory(read.filePath, story.title, (filePath) => {
         // A completed import remains in Recent but must not replace a story opened meanwhile.
-        if (!showing.current || useStore.getState().loadCount !== loadCount) {
+        if (!showing.current || !request.isLatest()) {
           opening.hide();
           return;
         }
@@ -120,37 +120,31 @@ export const MainMenu = () => {
 
   const handleOpen = useCallback(async () => {
     if (!readyRef.current) return;
-    const picked = await pickStory();
+    let request: OpenRequest | null = null;
+    const picked = await pickStory(() => {
+      request = claimOpenRequest();
+    });
     if (!picked) return;
     // A recovery prompt can appear while the picker is open; defer opening until ready.
-    if (readyRef.current) openResult(picked.read, picked.opening);
+    if (readyRef.current && request.isLatest()) openResult(picked.read, picked.opening, request);
     else picked.opening.hide();
   }, [openResult]);
 
-  const openFileRequest = useRef(0);
-
-  // The latest OS file-open request wins; let the editor confirm replacement of unsaved stories.
   const handleOpenFile = useCallback(async () => {
+    const request = newOpenRequest();
     const taken = await window.menuAPI.takeFileToOpen();
-    if (!taken) return;
+    if (!taken || !request.claim()) return;
     const { filePath } = taken;
     if (!showing.current) {
       window.menuAPI.giveBackFileToOpen(filePath, taken.request);
       return;
     }
-    // An empty take must not cancel a request already in flight.
-    const request = ++openFileRequest.current;
     const { read, opening } = await readStory(filePath);
-    if (request !== openFileRequest.current) {
+    if (!showing.current || !request.isLatest()) {
       opening.hide();
       return;
     }
-    if (!showing.current) {
-      opening.hide();
-      window.menuAPI.giveBackFileToOpen(filePath, taken.request);
-      return;
-    }
-    openResult(read, opening);
+    openResult(read, opening, request);
   }, [openResult]);
 
   useEffect(() => {

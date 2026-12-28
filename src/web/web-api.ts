@@ -243,6 +243,8 @@ export const createWebMenuAPI = (): MenuAPI => {
   const revisions = new Map<string, number>();
   /** Pending imported files, kept only when the editor accepts them; bound the queue. */
   const opened = new Map<string, string>();
+  let fileToOpen: { filePath: string; request: number } | null = null;
+  let latestOpenRequest = 0;
   /**
    * Baseline user data as last returned or requested by this tab; capture per save before async reads
    * or other saves can change it.
@@ -457,8 +459,16 @@ export const createWebMenuAPI = (): MenuAPI => {
     onOpenExample: (callback) =>
       onMenuAction("openExample", (themeId) => callback(themeId)),
 
-    onOpenFile: () => () => undefined,
-    takeFileToOpen: async () => null,
+    onOpenFile: (callback) =>
+      onMenuAction("openRecent", (filePath) => {
+        fileToOpen = { filePath, request: ++latestOpenRequest };
+        callback();
+      }),
+    takeFileToOpen: async () => {
+      const taken = fileToOpen;
+      fileToOpen = null;
+      return taken;
+    },
     giveBackFileToOpen: () => undefined,
     isSameFile: async (a, b) => a === b,
 

@@ -5,6 +5,7 @@ import React from "react";
 import { act, fireEvent, screen } from "@testing-library/react";
 import { AppMenu } from "../../ui/app-menu";
 import { APP_MENU_EXAMPLES } from "../../app-menu";
+import { useStore } from "@store";
 import { onMenuAction } from "../../web/menu-events";
 import { renderWithTheme } from "../helpers/renderWithTheme";
 
@@ -25,6 +26,35 @@ const hoverTrigger = () => {
   fireEvent.mouseOver(getTrigger());
   wait();
 };
+
+describe("Open recent", () => {
+  const getRecentRow = () => getRow(/^open recent/i);
+
+  afterEach(() => useStore.getState().setUserData({ recentFiles: [] }));
+
+  it("is disabled with no recent stories", () => {
+    openMenu();
+    expect(getRecentRow()).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("lists recent stories and opens the one clicked", () => {
+    const at = "2026-01-01T00:00:00.000Z";
+    useStore.getState().setUserData({
+      recentFiles: [
+        { filePath: "browser:storm", title: "Storm", modifiedAt: at, createdAt: at },
+        { filePath: "browser:gale", modifiedAt: at, createdAt: at },
+      ],
+    });
+    const openRecent = jest.fn();
+    const remove = onMenuAction("openRecent", openRecent);
+    openMenu();
+    fireEvent.click(getRecentRow());
+    expect(getRow(/^untitled story$/i)).toBeInTheDocument();
+    fireEvent.click(getRow(/^storm$/i));
+    expect(openRecent).toHaveBeenCalledWith("browser:storm");
+    remove();
+  });
+});
 
 describe("AppMenu submenus", () => {
   const removeListeners: (() => void)[] = [];
@@ -55,6 +85,14 @@ describe("AppMenu submenus", () => {
     fireEvent.mouseOver(getRow(/^save as/i));
     wait();
     expect(isSubmenuOpen()).toBe(false);
+  });
+
+  it("stays closed when a row is hovered as the menu closes", () => {
+    const { rerender } = renderWithTheme(<AppMenu anchorEl={document.body} onClose={jest.fn()} />);
+    rerender(<AppMenu anchorEl={null} onClose={jest.fn()} />);
+    fireEvent.mouseOver(getTrigger());
+    wait();
+    expect(screen.queryByText(EXAMPLE.title)).not.toBeInTheDocument();
   });
 
   it("closes when another row is hovered", () => {

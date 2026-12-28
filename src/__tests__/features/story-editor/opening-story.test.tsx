@@ -88,10 +88,25 @@ describe("picking a story", () => {
     expect(notice()).toBeNull();
   });
 
-  it("shows nothing when cancelled", async () => {
+  it("shows nothing and reports no pick when cancelled", async () => {
     openStoryDialog.mockResolvedValue(null);
-    expect(await pickStory()).toBeNull();
+    const onPicked = jest.fn();
+    expect(await pickStory(onPicked)).toBeNull();
+    expect(onPicked).not.toHaveBeenCalled();
     expect(notice()).toBeNull();
+  });
+
+  it("reports a pick once, whether or not the dialog names the file first", async () => {
+    const onPicked = jest.fn();
+    openStoryDialog.mockResolvedValueOnce(file(10));
+    (await pickStory(onPicked)).opening.hide();
+    expect(onPicked).toHaveBeenCalledTimes(1);
+    openStoryDialog.mockImplementationOnce(async (onNamed: (name: string, size: number) => void) => {
+      onNamed("storm.sequill", 10);
+      return file(10);
+    });
+    (await pickStory(onPicked)).opening.hide();
+    expect(onPicked).toHaveBeenCalledTimes(2);
   });
 });
 

@@ -2,7 +2,7 @@
  * @jest-environment jsdom
  */
 import React from "react";
-import { act, fireEvent } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { Descendant } from "slate";
 import { TextEditor } from "../../../features/story-editor/components/text-editor/text-editor.component";
 import { renderWithTheme } from "../../helpers/renderWithTheme";
@@ -64,6 +64,17 @@ describe("TextEditor", () => {
     expect(onUndo).toHaveBeenCalledTimes(1);
     expect(onRedo).toHaveBeenCalledTimes(1);
     expect(text.textContent).toContain("\n");
+  });
+
+  it("goes back to the text once its tags are closed", async () => {
+    const { text } = setup();
+    text.focus();
+    await placeCaret(text);
+    fireEvent.click(screen.getByRole("button", { name: "Tag" }));
+    expect(screen.getByRole("combobox")).toHaveFocus();
+    fireEvent.keyDown(screen.getByRole("combobox"), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("combobox")).not.toBeInTheDocument());
+    expect(text).toHaveFocus();
   });
 
   it("gives edits the same key while its own history would undo them together", async () => {

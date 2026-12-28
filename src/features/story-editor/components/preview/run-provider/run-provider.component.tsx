@@ -133,12 +133,6 @@ const useRunStory = (story: Story, history: RunHistory): RunStory => {
   }, [story]);
 };
 
-/** Whether the frame may focus its reply field: not while the author is typing elsewhere. */
-const focusAllowed = () => {
-  const active = document.activeElement;
-  return active?.tagName === "IFRAME" || !isEditableTarget(active);
-};
-
 /** Ignore reported shortcuts unless the Run frame has focus. */
 const hasFocus = (frame: Window) => {
   const active = document.activeElement;
@@ -153,6 +147,7 @@ export const RunProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const { t } = useTranslation();
   const story = useStore(selectStory);
   const runRequest = useStore((s) => s.layout.runRequest);
+  const runPoppedOut = useStore((s) => s.layout.runPoppedOut);
 
   const [history, dispatch] = useReducer(reduceRunHistory, EMPTY_RUN_HISTORY);
   const { state, past } = history;
@@ -166,6 +161,7 @@ export const RunProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const sentMeaningRef = useRef<{ frame: Window; model: Uint8Array } | null>(null);
   /** What the next frame to load starts with: `null` resumes the current state. */
   const startRef = useRef<{ nodeId?: string } | null>(null);
+  const playRequested = useRef(false);
 
   const runStory = useRunStory(story, history);
   const srcdoc = useMemo(() => compileRunFrame(story.script), [story.script]);
@@ -218,6 +214,17 @@ export const RunProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     },
     [send],
   );
+  const sendFocus = useCallback(
+    () => send({ type: "focus", allowed: playRequested.current && !isEditableTarget(document.activeElement) }),
+    [send],
+  );
+  const setPlayRequested = useCallback(
+    (requested: boolean) => {
+      playRequested.current = requested;
+      sendFocus();
+    },
+    [sendFocus],
+  );
   const attachFrame = useCallback((win: Window | null) => {
     frameRef.current = win;
   }, []);
@@ -225,21 +232,28 @@ export const RunProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const reload = useCallback(() => {
     setScriptErrors([]);
+    if (frameRef.current && hasFocus(frameRef.current)) playRequested.current = true;
     send({ type: "stop" });
     setFrame(({ key }) => ({ key: key + 1, srcdoc: latest.current.srcdoc }));
   }, [send]);
 
-  const restart = useCallback(() => {
+  const startAgain = useCallback(() => {
     startRef.current = {};
     reload();
   }, [reload]);
 
+  const restart = useCallback(() => {
+    setPlayRequested(true);
+    startAgain();
+  }, [setPlayRequested, startAgain]);
+
   const jumpTo = useCallback(
     (nodeId: string) => {
+      setPlayRequested(true);
       startRef.current = { nodeId };
       reload();
     },
-    [reload],
+    [setPlayRequested, reload],
   );
 
   const setMuted = useCallback((runMuted: boolean) => {
@@ -252,8 +266,9 @@ export const RunProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const target = past[past.length - 1];
     if (!target) return;
     dispatch({ type: "stepBack" });
+    setPlayRequested(true);
     send({ type: "resume", story: runStory, state: target });
-  }, [past, runStory, send]);
+  }, [past, runStory, send, setPlayRequested]);
 
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
@@ -268,7 +283,7 @@ export const RunProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         case "ready": {
           const frame = frameRef.current;
           send({ type: "style", ...latest.current.style });
-          send({ type: "focus", allowed: focusAllowed() });
+          sendFocus();
           sentMeaningRef.current = null;
           if (latest.current.meaningModel) sendMeaning(latest.current.meaningModel);
           if (latest.current.meaningLoading) send({ type: "meaningLoading", loading: true });
@@ -306,7 +321,7 @@ export const RunProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           setScriptErrors((errors) => [...errors, report.message].slice(-MAX_SCRIPT_ERRORS));
           break;
         case "restart":
-          restart();
+          startAgain();
           break;
         case "muted":
           setMuted(report.muted);
@@ -321,19 +336,22 @@ export const RunProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [send, sendMeaning, restart, setMuted]);
+  }, [send, sendFocus, sendMeaning, startAgain, setMuted]);
 
   useEffect(() => {
-    const onFocus = () => send({ type: "focus", allowed: focusAllowed() });
-    document.addEventListener("focusin", onFocus);
-    document.addEventListener("focusout", onFocus);
+    const onLeave = () => setPlayRequested(false);
+    document.addEventListener("focusin", onLeave);
+    document.addEventListener("pointerdown", onLeave, true);
     return () => {
-      document.removeEventListener("focusin", onFocus);
-      document.removeEventListener("focusout", onFocus);
+      document.removeEventListener("focusin", onLeave);
+      document.removeEventListener("pointerdown", onLeave, true);
     };
-  }, [send]);
+  }, [setPlayRequested]);
 
-  useEffect(() => send({ type: "story", story: runStory }), [runStory, send]);
+  useEffect(() => {
+    setPlayRequested(false);
+    send({ type: "story", story: runStory });
+  }, [runStory, send, setPlayRequested]);
 
   // The meaning model loads once a condition matches by meaning; a frame already playing gets it then.
   useEffect(() => {
@@ -364,6 +382,13 @@ export const RunProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     restart();
   }, [runRequest, restart]);
 
+  const shownPoppedOut = useRef(runPoppedOut);
+  useEffect(() => {
+    if (runPoppedOut === shownPoppedOut.current) return;
+    shownPoppedOut.current = runPoppedOut;
+    setPlayRequested(true);
+  }, [runPoppedOut, setPlayRequested]);
+
   const loadedScript = useRef(story.script);
   useEffect(() => {
     if (story.script === loadedScript.current) return;
@@ -372,8 +397,8 @@ export const RunProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [story.script, reload]);
 
   useEffect(() => {
-    if (state && !runStory.nodes[state.currentNodeId]) restart();
-  }, [state, runStory, restart]);
+    if (state && !runStory.nodes[state.currentNodeId]) startAgain();
+  }, [state, runStory, startAgain]);
 
   const session = useMemo<RunSession>(
     () => ({

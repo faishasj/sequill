@@ -370,6 +370,7 @@ export const createStoryView = (doc: Document, actions: StoryViewActions, events
       }
     }
 
+    const mayFocus = focus || doc.hasFocus();
     const hasButtons = mode === "button" && state.buttons.length > 0;
     input.style.display = mode === "text" || hasButtons ? "" : "none";
     textrow.style.display = mode === "text" ? "" : "none";
@@ -378,14 +379,14 @@ export const createStoryView = (doc: Document, actions: StoryViewActions, events
     buttons.innerHTML = state.buttons
       .map((b) => `<button type="button" id="${b.id}" value="${b.id}">${b.label}</button>`)
       .join("");
-    if (mode === "text" && focus) text.focus({ preventScroll: true });
+    if (mode === "text" && mayFocus) text.focus({ preventScroll: true });
     if (hasButtons) {
       let kept: HTMLElement = null;
       for (let i = 0; i < buttons.children.length; i++) {
         if ((buttons.children[i] as HTMLButtonElement).value === held) kept = buttons.children[i] as HTMLElement;
       }
       if (kept) kept.focus({ preventScroll: true });
-      else if (pickedByKey && focus) (buttons.firstElementChild as HTMLElement).focus({ preventScroll: true });
+      else if (pickedByKey && mayFocus) (buttons.firstElementChild as HTMLElement).focus({ preventScroll: true });
     }
     if (mode === "text" || hasButtons) pickedByKey = false;
     follow(topOf(stepStart), adds);

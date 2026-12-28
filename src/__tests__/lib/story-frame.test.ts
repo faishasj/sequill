@@ -338,6 +338,23 @@ describe("runStoryFrame", () => {
     expect(document.activeElement).toBe(document.getElementById("text"));
   });
 
+  it("takes focus for an edit or a delayed step only while the reader is on the page", () => {
+    const { send } = setup();
+    const text = document.getElementById("text");
+    const delayed = buildRunStory(story([node("a", "Start", { delay: 1000 })], []));
+    send({ type: "focus", allowed: false });
+    send({ type: "start", story: delayed });
+    send({ type: "story", story: delayed });
+    jest.advanceTimersByTime(1000);
+    send({ type: "story", story: delayed });
+    expect(document.activeElement).not.toBe(text);
+
+    document.getElementById("restart").focus();
+    send({ type: "start", story: delayed });
+    jest.advanceTimersByTime(1000);
+    expect(document.activeElement).toBe(text);
+  });
+
   it("reports keydowns as chords, saying whether they were typed into a field", () => {
     const { reports } = setup();
     document.body.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyK", metaKey: true, bubbles: true }));

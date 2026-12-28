@@ -300,7 +300,7 @@ const AnchorField: React.FC<{
     if (!error && value !== (anchor ?? "")) onCommit(value || undefined);
   };
 
-  useDraftCommit(commit);
+  useDraftCommit(commit, () => setLastEdit(null));
 
   return (
     <LabelledField label={t("inspector.properties.anchor")} htmlFor="node-anchor">

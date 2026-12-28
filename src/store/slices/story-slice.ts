@@ -635,7 +635,7 @@ export const createStorySlice: StateCreator<
     set((state) =>
       state.activePortalId === id
         ? {}
-        : { activePortalId: id, selectedNodeIds: [] },
+        : { activePortalId: id, selectedNodeIds: [], selectedCommentIds: [] },
     );
   },
 
@@ -760,6 +760,7 @@ export const createStorySlice: StateCreator<
     let previous: Story;
     get().executeCommand({
       name: t("undo.deleteImage"),
+      part: "images",
       execute: () =>
         set((state) => {
           previous = state.story;

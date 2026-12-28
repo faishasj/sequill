@@ -11,7 +11,7 @@ import { Inspector } from "@features/story-editor/components/inspector/inspector
 import { UndoSnackbar } from "@features/story-editor/components/undo-snackbar/undo-snackbar.component";
 import { useStoryUndo } from "@features/story-editor/hooks/use-story-undo";
 import { useStore } from "@store";
-import { node, numberVariable, path, portalRef, prose } from "../../fixtures/storyBuilder";
+import { image, node, numberVariable, path, picture, portalRef, prose } from "../../fixtures/storyBuilder";
 import { installEditorDom, openStory } from "../../helpers/editor";
 import { renderWithTheme } from "../../helpers/renderWithTheme";
 
@@ -244,6 +244,71 @@ describe("undo and redo", () => {
     expect(state().layout.editingCommentId).toBeNull();
     press("Redo");
     expect(textOf()).toBe("Bye");
+  });
+
+  it("discard an anchor that isn't valid, even if undo frees it", async () => {
+    const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+    const field = () => screen.getByRole("textbox", { name: "Anchor" });
+    open();
+    edit(() => state().setAnchor("far", "door"));
+    act(() => {
+      state().selectNode("start");
+      state().setLayout({ inspectorTab: "properties" });
+    });
+    await user.type(field(), "door");
+    press("Undo");
+    expect(state().selectedNodeIds).toEqual(["far"]);
+    act(() => state().selectNode("start"));
+    expect(field()).toHaveValue("");
+    expect(dataOf("start").anchor).toBeUndefined();
+    press("Redo");
+    expect(dataOf("far").anchor).toBe("door");
+  });
+
+  it.each([
+    ["steps", ["steps"]],
+    ["nodes in several portals", ["steps", "loft"]],
+  ])("treat an image deleted from %s as a change in Assets", (_, ids) => {
+    open();
+    edit(() => {
+      state().addImage(image("hall"));
+      ids.forEach((id) => state().updateNode(id, { data: { ...dataOf(id), content: { children: [picture("hall")] } } }));
+      state().deleteImage("hall");
+      state().setLayout({ sidebarView: "assets" });
+    });
+    press("Undo");
+    expect(state().activePortalId).toBeNull();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+
+    act(() => state().setLayout({ sidebarView: "explorer" }));
+    press("Redo");
+    expect(state().activePortalId).toBeNull();
+    expect(screen.getByRole("status")).toHaveTextContent("Redo: delete image");
+  });
+
+  it("open the node when inserting its image is undone", () => {
+    open();
+    edit(() => {
+      state().beginBatch("insert image");
+      state().addImage(image("hall"));
+      state().updateNode("steps", { data: { ...dataOf("steps"), content: { children: [picture("hall")] } } });
+      state().commitBatch();
+      state().setLayout({ sidebarView: "assets" });
+    });
+    press("Undo");
+    expect(state().activePortalId).toBe("cellar");
+  });
+
+  it("deselect a comment on the graph they leave", () => {
+    open();
+    edit(() => {
+      state().addComment({ id: "note", text: "Hi", position: { x: 0, y: 0 }, width: 100, height: 50 });
+      state().addNode(at(0, node("shelf", "Shelf", { portalMembership: "cellar" })));
+    });
+    act(() => state().selectComment("note"));
+    press("Undo");
+    expect(state().activePortalId).toBe("cellar");
+    expect(state().selectedCommentIds).toEqual([]);
   });
 
   it("undo an anchor that's still being typed, and can redo it", async () => {

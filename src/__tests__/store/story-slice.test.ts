@@ -991,6 +991,13 @@ describe("portals", () => {
     expect(store.getState().selectedNodeIds).toEqual([]);
   });
 
+  it("setActivePortalId clears selected comments", () => {
+    const store = makeStore();
+    store.getState().selectComment("comment-1");
+    store.getState().setActivePortalId("portal-abc");
+    expect(store.getState().selectedCommentIds).toEqual([]);
+  });
+
   it("setActivePortalId clears the selected node when returning to the main graph", () => {
     const store = makeStore();
     store.getState().setActivePortalId("portal-abc");

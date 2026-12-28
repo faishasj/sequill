@@ -1,7 +1,7 @@
 /**
  * @jest-environment jsdom
  */
-import { act, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { useStore } from "@store";
 import { readMeaningModel } from "../../fixtures/meaning";
 import { blocksNode, fork, image, node, paragraph, path, picture, playMusic, responseMeans, sound, textMeans, textVariable } from "../../fixtures/storyBuilder";
@@ -132,6 +132,89 @@ describe("a run in progress", () => {
     load();
     expect(sent("start")).toHaveLength(4);
     expect(screen.getByTitle("Run output")).toBeInTheDocument();
+  });
+});
+
+describe("the Run page's focus", () => {
+  const setup = () => {
+    open();
+    const run = renderRun(
+      <>
+        <button>Elsewhere</button>
+        <input aria-label="Field" />
+      </>,
+    );
+    run.load();
+    const allowed = () => run.sent("focus").pop().allowed;
+    return { ...run, allowed };
+  };
+  const requestRun = () =>
+    act(() => useStore.getState().setLayout({ runRequest: useStore.getState().layout.runRequest + 1 }));
+  const elsewhere = () => screen.getByRole("button", { name: "Elsewhere" });
+
+  it("is allowed once the author runs the story, until they turn to something else", () => {
+    const { allowed, load } = setup();
+    expect(allowed()).toBe(false);
+    requestRun();
+    load();
+    expect(allowed()).toBe(true);
+    act(() => elsewhere().focus());
+    expect(allowed()).toBe(false);
+    requestRun();
+    load();
+    expect(allowed()).toBe(true);
+    fireEvent.pointerDown(document.body);
+    expect(allowed()).toBe(false);
+  });
+
+  it("is refused before an edit reaches the page", () => {
+    const { allowed, commands, load } = setup();
+    requestRun();
+    load();
+    act(() => useStore.getState().updateNode("hall", { data: node("hall", "Great hall").data }, "edit"));
+    expect(allowed()).toBe(false);
+    expect(commands.slice(-2).map(({ type }) => type)).toEqual(["focus", "story"]);
+  });
+
+  it("is refused while the author types, even when they run the story", () => {
+    const { allowed, load } = setup();
+    act(() => screen.getByLabelText("Field").focus());
+    requestRun();
+    load();
+    expect(allowed()).toBe(false);
+  });
+
+  it("isn't taken when an edit reloads the page", () => {
+    const { allowed, load, reply } = setup();
+    act(() => elsewhere().focus());
+    update({ script: "sequill.stopMusic();" });
+    load();
+    expect(allowed()).toBe(false);
+    reply("go");
+    act(() => useStore.getState().deleteNode("hall"));
+    load();
+    expect(allowed()).toBe(false);
+  });
+
+  it("stays on the page through its own Restart, but isn't taken by a script's", () => {
+    const { allowed, frame, load, report } = setup();
+    act(() => elsewhere().focus());
+    report({ type: "restart" });
+    load();
+    expect(allowed()).toBe(false);
+    act(() => frame().focus());
+    report({ type: "restart" });
+    load();
+    expect(allowed()).toBe(true);
+  });
+
+  it("is allowed when the page fills the window or docks again", () => {
+    const { allowed } = setup();
+    act(() => useStore.getState().setLayout({ runPoppedOut: true }));
+    expect(allowed()).toBe(true);
+    act(() => elsewhere().focus());
+    act(() => useStore.getState().setLayout({ runPoppedOut: false }));
+    expect(allowed()).toBe(true);
   });
 });
 

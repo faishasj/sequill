@@ -1022,6 +1022,7 @@ const TagButton = () => {
         anchorEl={anchor}
         onClose={close}
         disableRestoreFocus
+        disableEnforceFocus
         anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
         slotProps={{ paper: { sx: { width: "280px", maxWidth: "calc(100vw - 32px)" } } }}
       >

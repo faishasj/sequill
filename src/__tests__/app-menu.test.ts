@@ -1,6 +1,7 @@
 import { APP_MENU_EXAMPLES, getAppMenu, getAppMenuActions } from "../app-menu";
 import { COMMAND_SPECS, CommandSpec } from "../features/commands/command-specs";
 import { exampleStories } from "../examples";
+import { t } from "../i18n";
 
 /** Chords a browser keeps for itself: a page can't take them over. */
 const BROWSER_RESERVED = ["Mod+N", "Mod+T", "Mod+W", "Mod+Shift+N", "Mod+Shift+T", "Mod+Shift+W"];
@@ -95,6 +96,16 @@ describe("getAppMenu", () => {
       );
       expect(items).toHaveLength(10);
       expect(items[0]).toMatchObject({ value: "/0.sequill", text: "Story 0" });
+    }
+  });
+
+  it("gives no submenu label an ellipsis", () => {
+    for (const platform of ["mac", "desktop", "web"] as const) {
+      const labels = getAppMenu(platform)
+        .flatMap((group) => group.items)
+        .flatMap((item) => (item.type === "submenu" ? [t(item.label)] : []));
+      expect(labels).toHaveLength(2);
+      expect(labels.filter((label) => label.endsWith("…"))).toEqual([]);
     }
   });
 

@@ -13,6 +13,8 @@ export interface HistorySlice {
   _batchBuffer: Command[] | null;
   _batchName: string | null;
   executeCommand: (command: Command) => void;
+  /** Drops the last undo step if it has this key, once its edits cancel out. */
+  dropMerged: (mergeKey: unknown) => void;
   beginBatch: (name: string) => void;
   commitBatch: () => void;
   undo: () => void;
@@ -46,6 +48,13 @@ export const createHistorySlice: StateCreator<HistorySlice> = (
     }));
     window.menuAPI.updateUndoLabel(command.name);
     window.menuAPI.updateRedoLabel("");
+  },
+
+  dropMerged: (mergeKey) => {
+    const { _undoStack } = get();
+    if (_undoStack[_undoStack.length - 1]?.mergeKey !== mergeKey) return;
+    set(() => ({ _undoStack: _undoStack.slice(0, -1) }));
+    window.menuAPI.updateUndoLabel(_undoStack[_undoStack.length - 2]?.name ?? "");
   },
 
   beginBatch: (name) => {

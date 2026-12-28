@@ -55,6 +55,7 @@ export const doSetActivePortalId = (state: RootState) => state.setActivePortalId
 
 export const doUndo = (state: RootState) => state.undo;
 export const doRedo = (state: RootState) => state.redo;
+export const doDropMerged = (state: RootState) => state.dropMerged;
 
 export const doBeginBatch = (state: RootState) => state.beginBatch;
 export const doCommitBatch = (state: RootState) => state.commitBatch;

@@ -901,6 +901,18 @@ describe("portals", () => {
     expect(restored?.name).toBe("Original");
   });
 
+  it("updatePortal merges edits that share a key into one undo step", () => {
+    const store = makeStore();
+    const portal = { ...makePortal(), name: "Original" };
+    store.getState().addPortal(portal);
+    store.getState().updatePortal(portal.id, { name: "C" }, "rename portal", "k");
+    store.getState().updatePortal(portal.id, { name: "Changed" }, "rename portal", "k");
+    store.getState().undo();
+    expect(store.getState().story.portals?.[0].name).toBe("Original");
+    store.getState().redo();
+    expect(store.getState().story.portals?.[0].name).toBe("Changed");
+  });
+
   describe("reorderPortals", () => {
     const makeStoreWithPortals = () => {
       const store = makeStore();

@@ -11,6 +11,7 @@ import {
 } from "@mui/material";
 import {
   selectNodes,
+  selectPortals,
   selectStartNodeId,
   selectSelectedNode,
   selectSelectedNodePaths,
@@ -20,16 +21,19 @@ import {
   doSetAnchor,
   doSetPortalExit,
   doUpdateNode,
+  doUpdatePortal,
+  doDropMerged,
 } from "@features/story-editor/store";
-import { NodeData } from "@models";
+import { NodeData, Portal } from "@models";
 import { useStore } from "@store";
 import { AlertDialog, AlertDialogProps, Checkbox, FieldLabel, LabelledField, TagsInput } from "@ui";
-import { getAnchorError, getPathlessWarning, getStoryTags, getUnnamedLabel } from "@utils";
+import { getAnchorError, getPathlessWarning, getStoryTags, getUnnamedLabel, isContentless } from "@utils";
 import { inputSx, sectionSx } from "../inspector-card/inspector-card.component";
 
 export const PropertiesTab = () => {
   const { t } = useTranslation();
   const selectedNode = useStore(selectSelectedNode);
+  const portals = useStore(selectPortals);
   const updateNode = useStore(doUpdateNode);
   const setAnchor = useStore(doSetAnchor);
 
@@ -41,6 +45,9 @@ export const PropertiesTab = () => {
     [id, data, updateNode],
   );
 
+  const contentless = isContentless(data);
+  const portal = data.isPortalRef ? portals.find((p) => p.id === data.portalId) : undefined;
+
   return (
     <Box
       sx={{
@@ -51,24 +58,28 @@ export const PropertiesTab = () => {
         padding: "14px 12px",
       }}
     >
-      <LabelledField label={t("inspector.properties.name")} htmlFor="node-name">
-        <TextField
-          id="node-name"
-          size="small"
-          fullWidth
-          value={data.name ?? ""}
-          placeholder={getUnnamedLabel(selectedNode)}
-          onChange={(e) =>
-            updateData(
-              { name: e.target.value.trim() ? e.target.value : undefined },
-              t("undo.renameNode"),
-            )
-          }
-          sx={inputSx}
-        />
-      </LabelledField>
+      {data.isPortalRef ? (
+        portal && <PortalNameField key={portal.id} portal={portal} />
+      ) : (
+        <LabelledField label={t("inspector.properties.name")} htmlFor="node-name">
+          <TextField
+            id="node-name"
+            size="small"
+            fullWidth
+            value={data.name ?? ""}
+            placeholder={getUnnamedLabel(selectedNode)}
+            onChange={(e) =>
+              updateData(
+                { name: e.target.value.trim() ? e.target.value : undefined },
+                t("undo.renameNode"),
+              )
+            }
+            sx={inputSx}
+          />
+        </LabelledField>
+      )}
 
-      {!data.isForkNode && (
+      {!contentless && (
         <LabelledField label={t("inspector.properties.delay")} htmlFor="node-delay">
           <Box sx={{ display: "flex", alignItems: "center", gap: "10px" }}>
             <TextField
@@ -107,9 +118,9 @@ export const PropertiesTab = () => {
         </LabelledField>
       )}
 
-      {(!data.isForkNode || data.portalMembership) && <RoleField />}
+      {!data.isPortalRef && (!data.isForkNode || data.portalMembership) && <RoleField />}
 
-      {!data.isForkNode && (
+      {!contentless && (
         <>
           <Divider />
 
@@ -127,6 +138,46 @@ export const PropertiesTab = () => {
         </>
       )}
     </Box>
+  );
+};
+
+const PortalNameField: React.FC<{ portal: Portal }> = ({ portal }) => {
+  const { t } = useTranslation();
+  const updatePortal = useStore(doUpdatePortal);
+  const dropMerged = useStore(doDropMerged);
+  const [lastEdit, setLastEdit] = useState<{ draft: string; original: string; mergeKey: symbol } | null>(null);
+
+  // Undo or redo can change the name mid-edit, which leaves the draft stale.
+  const edit = lastEdit && (lastEdit.draft.trim() || lastEdit.original) === portal.name ? lastEdit : null;
+
+  const rename = (name: string, original: string, mergeKey: symbol) => {
+    if (name !== portal.name) updatePortal(portal.id, { name }, t("undo.renamePortal"), mergeKey);
+    if (name === original) dropMerged(mergeKey);
+  };
+
+  const handleChange = (draft: string) => {
+    const { original, mergeKey } = edit ?? { original: portal.name, mergeKey: Symbol() };
+    setLastEdit({ draft, original, mergeKey });
+    rename(draft.trim() || original, original, mergeKey);
+  };
+
+  return (
+    <LabelledField label={t("inspector.properties.name")} htmlFor="portal-name">
+      <TextField
+        id="portal-name"
+        size="small"
+        fullWidth
+        value={edit?.draft ?? portal.name}
+        onChange={(e) => handleChange(e.target.value)}
+        onBlur={() => setLastEdit(null)}
+        onKeyDown={(e) => {
+          if (e.nativeEvent.isComposing || (e.key !== "Enter" && e.key !== "Escape")) return;
+          if (e.key === "Escape" && edit) rename(edit.original, edit.original, edit.mergeKey);
+          setLastEdit(null);
+        }}
+        sx={inputSx}
+      />
+    </LabelledField>
   );
 };
 

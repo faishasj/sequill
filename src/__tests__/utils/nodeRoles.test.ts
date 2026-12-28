@@ -19,10 +19,11 @@ describe("hasProperties", () => {
     ["a fork in a portal", true, { ...newForkNode().data, portalMembership: "p" }],
     ["a silent exit", true, { ...newForkNode().data, portalMembership: "p", isPortalExit: true }],
     ["a fork on the main graph", true, newForkNode().data],
-    ["a portal ref", false, newPortalRefNode("p").data],
-    ["a portal ref in a portal", false, { ...newPortalRefNode("p").data, portalMembership: "q" }],
+    ["a portal ref", true, newPortalRefNode("p").data],
+    ["a portal ref in a portal", true, { ...newPortalRefNode("p").data, portalMembership: "q" }],
+    ["a portal ref whose portal is missing", false, newPortalRefNode("gone").data],
   ])("for %s is %s", (_label, expected, data) => {
-    expect(hasProperties(data)).toBe(expected);
+    expect(hasProperties(data, [{ id: "p", name: "The Inn" }])).toBe(expected);
   });
 });
 

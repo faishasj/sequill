@@ -9,6 +9,8 @@
     "info": "Info",
     "warning": "Warning"
   },
+  "undoMessage": "Undo: {action}",
+  "redoMessage": "Redo: {action}",
   "home": "Sequill home",
   "unsupportedBrowser": "Sequill needs a newer browser to keep your stories safe. Update this browser, or open this page in another one.",
   "appMenu": "Menu",

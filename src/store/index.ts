@@ -28,6 +28,7 @@ export type {
 export { IMAGE_POSITIONS, normalizeUserData, PATH_DROPS } from "./slices/user-data-slice";
 export type {
   InspectorTab,
+  LayoutState,
   PanelTab,
   RunPane,
   SaveStatus,

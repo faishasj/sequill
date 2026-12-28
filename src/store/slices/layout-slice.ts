@@ -67,6 +67,8 @@ export interface LayoutState {
   moveToPortalOpen: boolean;
   /** Shown in the editor's error snackbar until dismissed or timed out. */
   errorMessage: string | null;
+  /** What the last undo or redo changed, when it's out of sight. */
+  undoMessage: { text: string } | null;
   /** The title in the notice covering the app while a large story opens; null hides it. */
   openingTitle: string | null;
   /** Autosave's progress, shown in the status bar; null while autosave isn't writing to a file. */
@@ -116,6 +118,7 @@ export const initialLayoutState: LayoutState = {
   paletteOpen: false,
   moveToPortalOpen: false,
   errorMessage: null,
+  undoMessage: null,
   openingTitle: null,
   saveStatus: null,
   savingFile: false,

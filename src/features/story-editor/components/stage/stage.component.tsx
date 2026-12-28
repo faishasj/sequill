@@ -14,6 +14,7 @@ import { GraphEditor } from "../graph-editor/graph-editor.component";
 import { BottomPanel } from "../bottom-panel/bottom-panel.component";
 import { Inspector } from "../inspector/inspector.component";
 import { PreviewDialog, RunProvider } from "../preview";
+import { UndoSnackbar } from "../undo-snackbar/undo-snackbar.component";
 import { TITLE_BAR_HEIGHT } from "../../../../window-chrome";
 import { EditorCommands } from "@features/commands/editor-commands";
 
@@ -122,6 +123,7 @@ export const Stage = () => {
         </Box>
         <PreviewDialog />
         <MenuUndoRedo />
+        <UndoSnackbar />
         <EditorCommands files={files} />
         {dialogs}
       </RunProvider>

@@ -309,10 +309,42 @@ describe("node selection", () => {
     store.getState().addNode(node);
     store.getState().selectNode(node.id);
     expect(store.getState()._undoStack).toHaveLength(1);
-    // undo reverses addNode, not the selection — selected node ID is unchanged
     store.getState().undo();
-    expect(store.getState().selectedNodeIds).toEqual([node.id]);
     expect(store.getState().story.nodes).toHaveLength(nodeCountBefore);
+  });
+
+  it("undo and redo deselect a node they remove", () => {
+    const store = makeStore();
+    const node = newNode();
+    store.getState().addNode(node);
+    store.getState().setSelectedNodes([node.id, "other"]);
+    store.getState().undo();
+    expect(store.getState().selectedNodeIds).toEqual(["other"]);
+
+    store.getState().redo();
+    store.getState().deleteNode(node.id);
+    store.getState().undo();
+    store.getState().selectNode(node.id);
+    store.getState().redo();
+    expect(store.getState().selectedNodeIds).toEqual([]);
+  });
+
+  it("undo deselects a comment it removes", () => {
+    const store = makeStore();
+    const comment = newComment({ x: 0, y: 0 });
+    store.getState().addComment(comment);
+    store.getState().selectComment(comment.id);
+    store.getState().undo();
+    expect(store.getState().selectedCommentIds).toEqual([]);
+  });
+
+  it("undoing a new portal leaves it", () => {
+    const store = makeStore();
+    const portal = makePortal();
+    store.getState().addPortal(portal);
+    store.getState().setActivePortalId(portal.id);
+    store.getState().undo();
+    expect(store.getState().activePortalId).toBeNull();
   });
 
   it("clearSelectedNode empties the selection", () => {
@@ -957,6 +989,13 @@ describe("portals", () => {
     store.getState().selectNode("node-1");
     store.getState().setActivePortalId("portal-abc");
     expect(store.getState().selectedNodeIds).toEqual([]);
+  });
+
+  it("setActivePortalId clears selected comments", () => {
+    const store = makeStore();
+    store.getState().selectComment("comment-1");
+    store.getState().setActivePortalId("portal-abc");
+    expect(store.getState().selectedCommentIds).toEqual([]);
   });
 
   it("setActivePortalId clears the selected node when returning to the main graph", () => {

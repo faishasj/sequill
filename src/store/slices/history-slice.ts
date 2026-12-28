@@ -1,10 +1,13 @@
 import { StateCreator } from "zustand";
+import type { StoryPart } from "@utils";
 
 export interface Command {
   name: string;
   execute: () => void;
   undo: () => void;
   mergeKey?: unknown;
+  /** The part of the story it belongs to, when the nodes it changes suggest otherwise. */
+  part?: StoryPart;
 }
 
 export interface HistorySlice {

@@ -4,6 +4,7 @@
 import React from "react";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { ReactFlowProvider } from "@xyflow/react";
 import { ContentTab, RunProvider } from "@features/story-editor/components";
 import { Story } from "@models";
 import { useStore } from "@store";
@@ -39,9 +40,11 @@ const setup = (story: Partial<Story> = {}) => {
   openStory({ nodes: [node("start", "Start", { content: { children: [paragraph] } })], ...story });
   act(() => useStore.getState().selectNode("start"));
   renderWithTheme(
-    <RunProvider>
-      <ContentTab />
-    </RunProvider>,
+    <ReactFlowProvider>
+      <RunProvider>
+        <ContentTab />
+      </RunProvider>
+    </ReactFlowProvider>,
   );
 };
 

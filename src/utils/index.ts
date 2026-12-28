@@ -74,3 +74,4 @@ export * from "./storyPreview";
 export * from "./storyLanguage";
 export * from "./keepUnchanged";
 export * from "./isSameVariableType";
+export * from "./getStoryChange";

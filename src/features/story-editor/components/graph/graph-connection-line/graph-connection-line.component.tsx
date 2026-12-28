@@ -3,6 +3,7 @@ import { ConnectionLineComponentProps } from "@xyflow/react";
 import { useTheme } from "@mui/material";
 import { NEW_NODE_SIZE, Node } from "@models";
 import { selectNewNodeDefaults, selectPathDrop, useStore } from "@store";
+import { selectActivePortalId } from "@features/story-editor/store/selectors";
 import { getNodeMinHeight, NEW_PATH_HANDLE, routePath } from "@utils";
 
 /** Route the provisional path to a hovered node or a ghost drop target. */
@@ -22,14 +23,21 @@ export const GraphConnectionLine: React.FC<ConnectionLineComponentProps<Node>> =
     fromHandle?.id === NEW_PATH_HANDLE ? fromX + (fromHandle.width ?? 0) / 2 : fromX;
   const connects = connectionStatus === "valid" && !!toNode;
   const pathDrop = useStore(selectPathDrop);
+  const inPortal = !!useStore(selectActivePortalId);
   const newNodeDefaults = useStore(selectNewNodeDefaults);
-  // A fork is as tall as its title strip; Ask may add either, so it shows a node.
+  // A fork is as tall as its title strip; Ask may add any kind, so it shows a node.
   const { width, height } =
     pathDrop === "fork"
       ? { width: NEW_NODE_SIZE.width, height: getNodeMinHeight(0) }
       : newNodeDefaults;
   const label = translate(
-    pathDrop === "fork" ? "canvas.newFork" : pathDrop === "ask" ? "canvas.newNodeOrFork" : "canvas.newNode",
+    pathDrop === "fork"
+      ? "canvas.newFork"
+      : pathDrop === "node"
+        ? "canvas.newNode"
+        : inPortal
+          ? "canvas.newNodeForkOrExit"
+          : "canvas.newNodeOrFork",
   );
   const target = connects
     ? {

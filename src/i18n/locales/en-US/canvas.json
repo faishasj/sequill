@@ -29,6 +29,7 @@
   "deletePath": "Delete path",
   "addNode": "Add node",
   "addFork": "Add fork",
+  "addExit": "Add exit",
   "addPortal": "Add portal…",
   "addComment": "Add comment",
   "moveToNewPortal": "Move to new portal",
@@ -52,6 +53,7 @@
   "newNode": "NEW NODE",
   "newFork": "NEW FORK",
   "newNodeOrFork": "NODE OR FORK",
+  "newNodeForkOrExit": "NODE, FORK OR EXIT",
   "fit": "Fit",
   "calls": "calls <icon/> <portal/>"
 }

@@ -75,6 +75,11 @@ export const newForkNode = (): Node => ({
   width: NEW_NODE_SIZE.width,
 });
 
+export const newExitNode = (): Node => {
+  const fork = newForkNode();
+  return { ...fork, data: { ...fork.data, isPortalExit: true } };
+};
+
 export const newNode = (pathType: PATH_TYPE = PATH_TYPE.TEXT): Node => ({
   id: crypto.randomUUID(),
   data: {

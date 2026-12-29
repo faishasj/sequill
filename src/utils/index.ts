@@ -28,6 +28,7 @@ export * from "./storyJson";
 export * from "./moveItem";
 export * from "./getPortalOptions";
 export * from "./arrangeNodes";
+export * from "./layoutNodes";
 export * from "./cloneNodes";
 export * from "./inspectorClipboard";
 export * from "./getPortalExtraction";

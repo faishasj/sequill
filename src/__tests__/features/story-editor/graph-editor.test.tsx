@@ -2,13 +2,13 @@
  * @jest-environment jsdom
  */
 import React from "react";
-import { act, fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { ReactFlowProvider } from "@xyflow/react";
 import { GraphEditor } from "@features/story-editor/components/graph-editor/graph-editor.component";
-import { Node } from "@models";
+import { newComment, Node } from "@models";
 import { PathDrop, useStore } from "@store";
 import { NEW_PATH_HANDLE } from "@utils";
-import { node } from "../../fixtures/storyBuilder";
+import { node, path } from "../../fixtures/storyBuilder";
 import { installEditorDom, openStory, undo } from "../../helpers/editor";
 import { renderWithTheme } from "../../helpers/renderWithTheme";
 
@@ -103,9 +103,67 @@ describe("adding a portal exit", () => {
   it("isn't offered on the main graph", () => {
     renderGraph(null, "ask");
     fireEvent.contextMenu(document.querySelector(".react-flow__pane"));
-    expect(getMenuItems()).toEqual(["Add node", "Add fork", "Add portal…", "Add comment"]);
+    expect(getMenuItems()).toEqual(["Add node", "Add fork", "Add portal…", "Add comment", "Auto-layout"]);
     fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
     dropPath("start");
     expect(getMenuItems()).toEqual(["Add node", "Add fork"]);
+  });
+});
+
+describe("auto-layout", () => {
+  const at = (id: string, x: number, y: number, portalMembership?: string): Node => ({
+    ...node(id, id, { portalMembership }),
+    position: { x, y },
+    width: 200,
+    height: 100,
+  });
+  const note = { ...newComment({ x: 0, y: 250 }), id: "note" };
+
+  const renderGraph = () => {
+    openStory({
+      nodes: [at("start", 0, 0), at("a", 0, 400), at("b", 0, 800), at("inside", 0, 0, "p"), at("deeper", 0, 400, "p")],
+      paths: [path("start", "a"), path("a", "b"), path("inside", "deeper")],
+      portals: [{ id: "p", name: "Portal" }],
+      comments: [note],
+    });
+    renderEditor();
+  };
+
+  const story = () => useStore.getState().story;
+  const positionOf = (id: string) => story().nodes.find((n) => n.id === id).position;
+  const autoLayout = () => fireEvent.click(screen.getByRole("menuitem", { name: "Auto-layout" }));
+
+  it("lays out the open graph and its comments from the canvas menu, as one undo step", async () => {
+    renderGraph();
+    const before = story();
+    fireEvent.contextMenu(document.querySelector(".react-flow__pane"));
+    autoLayout();
+    await waitFor(() => expect(positionOf("a").x).toBeGreaterThan(200));
+    expect(positionOf("b").x).toBeGreaterThan(positionOf("a").x);
+    expect(positionOf("deeper")).toEqual({ x: 0, y: 400 });
+    expect(story().comments[0].position).not.toEqual(note.position);
+    undo();
+    expect(story().nodes).toEqual(before.nodes);
+    expect(story().comments).toEqual(before.comments);
+  });
+
+  it("lays out only the selected nodes from the selection menu", async () => {
+    renderGraph();
+    act(() => useStore.getState().setSelection(["a", "b"], []));
+    fireEvent.contextMenu(document.querySelector('.react-flow__node[data-id="a"]'));
+    autoLayout();
+    await waitFor(() => expect(positionOf("b").x).toBeGreaterThan(200));
+    expect(positionOf("start")).toEqual({ x: 0, y: 0 });
+    expect(positionOf("a")).toEqual({ x: 0, y: 400 });
+  });
+
+  it("drops the layout if the story changes first", async () => {
+    renderGraph();
+    fireEvent.contextMenu(document.querySelector(".react-flow__pane"));
+    autoLayout();
+    act(() => useStore.getState().updateNode("b", { position: { x: 5, y: 805 } }));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 300)));
+    expect(positionOf("a")).toEqual({ x: 0, y: 400 });
+    expect(positionOf("b")).toEqual({ x: 5, y: 805 });
   });
 });

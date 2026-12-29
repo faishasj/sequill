@@ -103,6 +103,7 @@
     "acorn": "^8.19.2",
     "dompurify": "^3.5.1",
     "electron-squirrel-startup": "^1.0.1",
+    "elkjs": "^0.12.2",
     "escape-html": "^1.0.3",
     "i18next": "^27.2.10",
     "image-extensions": "^1.1.0",

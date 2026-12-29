@@ -89,6 +89,7 @@ import {
   ContextMenuState,
 } from "@ui";
 import { useStore, selectPathDrop, selectSetLayout } from "@store";
+import { commandSpec } from "@features/commands/command-specs";
 
 import "@xyflow/react/dist/style.css";
 import "./graph-editor.component.css";
@@ -618,10 +619,11 @@ export const GraphEditor = () => {
             action: (e) => addCommentAt({ x: e.clientX, y: e.clientY }),
             divider: true,
           },
+          { label: commandSpec("arrange.autoLayout").label, action: selection.autoLayout, divider: true },
         ],
       });
     },
-    [activePortalId, keepCanvasFocus, addNodeAt, onAddNode, onAddForkNode, addCommentAt, t],
+    [activePortalId, keepCanvasFocus, addNodeAt, onAddNode, onAddForkNode, addCommentAt, selection, t],
   );
 
   const onCloseContextMenu = () => {

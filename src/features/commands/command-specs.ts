@@ -95,6 +95,7 @@ const RAW_SPECS = {
   "arrange.alignBottom": { group: "Arrange" },
   "arrange.distributeHorizontal": { group: "Arrange" },
   "arrange.distributeVertical": { group: "Arrange" },
+  "arrange.autoLayout": { group: "Arrange", shortcuts: ["Mod+Shift+L"] },
   "graph.zoomIn": { group: "Node", shortcuts: ["Mod+="], allowInInput: true, fromRunFrame: true },
   "graph.zoomOut": { group: "Node", shortcuts: ["Mod+-"], allowInInput: true, fromRunFrame: true },
   "graph.fit": { group: "Node", shortcuts: ["Mod+0"], allowInInput: true, fromRunFrame: true },

@@ -83,6 +83,9 @@ export const useNodeMenu = () => {
             },
           ]
         : []),
+      ...(selection.nodeCount > 1
+        ? [{ label: commandSpec("arrange.autoLayout").label, action: selection.autoLayout, divider: true }]
+        : []),
       {
         label:
           selection.nodeCount === selection.count

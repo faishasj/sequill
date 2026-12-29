@@ -354,11 +354,14 @@ const titleBarOverlay = (colorMode: ColorMode) => ({
 const appIcon = (colorMode: ColorMode) =>
   path.join(__dirname, `public/icon-${colorMode}.png`);
 
+const dockIcon = (colorMode: ColorMode) =>
+  path.join(__dirname, `public/dock-${colorMode}.png`);
+
 const createWindow = (): void => {
   const { colorMode, uiScale, locale } = readSavedAppearance();
   setLocale(locale);
   if (process.platform === "darwin") {
-    app.dock.setIcon(appIcon(colorMode));
+    app.dock.setIcon(dockIcon(colorMode));
   }
 
   const mainWindow = new BrowserWindow({
@@ -994,9 +997,9 @@ onIpc("set-color-mode", (event, colorMode: unknown) => {
   if (!isColorMode(colorMode)) return;
   const win = BrowserWindow.fromWebContents(event.sender);
   win?.setBackgroundColor(COLOR_TOKENS[colorMode].canvas);
-  // The bundled .icns/.ico stays dark; this only swaps the running app's icon.
+  // The bundled icon stays dark; this only swaps the running app's icon.
   if (process.platform === "darwin") {
-    app.dock.setIcon(appIcon(colorMode));
+    app.dock.setIcon(dockIcon(colorMode));
   } else {
     win?.setIcon(appIcon(colorMode));
   }

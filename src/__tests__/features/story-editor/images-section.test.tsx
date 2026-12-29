@@ -50,6 +50,14 @@ describe("the list", () => {
     expect(button("▾ Images 2")).toBeInTheDocument();
   });
 
+  it("counts the story's icon as used, and goes to it in Story settings", async () => {
+    open([hall, cave], { icon: "cave" });
+    expect(button("Hall unused")).toBeInTheDocument();
+    await click("Cave");
+    await userEvent.click(within(screen.getByRole("group", { name: "Used in" })).getByRole("button", { name: "Story icon" }));
+    expect(useStore.getState().layout).toMatchObject({ sidebarView: "settings", settingsFocus: "icon" });
+  });
+
   it("filters by name, keeping the image being edited", async () => {
     open([hall, cave]);
     const filter = screen.getByRole("textbox", { name: "Filter assets" });

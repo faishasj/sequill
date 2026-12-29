@@ -25,6 +25,7 @@ import { getMeaningModelInfo, MEANING_MODELS } from "../../../../../meaning-mode
 import { DEFAULT_THEME_ID, themes } from "../../../../../themes";
 import { inputSx } from "../inspector-card/inspector-card.component";
 import { AdvancedSettings } from "./advanced-settings.component";
+import { IconField } from "./icon-field.component";
 import { PageTextSettings } from "./page-text-settings.component";
 
 type SettingsSection = "story" | "look" | "reader" | "pageText" | "replies" | "script" | "advanced";
@@ -33,6 +34,7 @@ const SECTIONS: SettingsSection[] = ["story", "look", "reader", "pageText", "rep
 
 /** Each field the Export view's summary can go to: its section, and the id of what takes focus. */
 const FIELDS: Record<SettingsField, { section: SettingsSection; id: string }> = {
+  icon: { section: "story", id: "story-icon" },
   theme: { section: "look", id: "story-theme" },
   customCss: { section: "look", id: "story-custom-css" },
   script: { section: "script", id: "story-script" },
@@ -152,6 +154,7 @@ export const SettingsTab: React.FC = () => {
           />
           <Hint id="story-blurb-hint">{t("storySettings.descriptionHint")}</Hint>
         </LabelledField>
+        <IconField id={FIELDS.icon.id} />
       </>
     ),
     look: (

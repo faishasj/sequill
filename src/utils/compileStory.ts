@@ -1,4 +1,5 @@
-import { Story } from "@models";
+import escapeHtml from "escape-html";
+import { Story, StoryImage } from "@models";
 import { createRuntimeScope } from "../lib/runtime";
 import { buildRunStory, createEngine, RunStory } from "../lib/engine";
 import { assemblePlayer, createPlayer, createStoryView, getStoryBodyHtml, playStory } from "../lib/story-view";
@@ -8,7 +9,7 @@ import { createSoundPlayer, getSoundIconHtml } from "../lib/sound";
 import { isSoundData } from "../sound-files";
 import { getMeaningModelInfo } from "../meaning-models";
 import { parseImageData } from "../image-files";
-import { getImageReference, getUsedImages } from "./images";
+import { getImageReference, getStoryIcon, getUsedImages } from "./images";
 import { getUniqueName } from "./uniqueName";
 import { usesMeaning } from "./meaningConditions";
 import { createWindowPort, runStoryFrame } from "../lib/story-frame";
@@ -30,7 +31,7 @@ const inlineScript = (js: string) => js.replace(/<\/(script)/gi, "<\\/$1");
 
 type PageData = { path: string; js: string | undefined }[];
 
-const getHtml = (story: Story, options: ExportOptions, js: string, data: PageData, themeCss: string) => {
+const getHtml = (story: Story, options: ExportOptions, js: string, data: PageData, themeCss: string, icon: string) => {
   const script = getScript(story);
   const dataBlock = data
     .filter(({ js }) => js !== undefined)
@@ -66,6 +67,7 @@ const getHtml = (story: Story, options: ExportOptions, js: string, data: PageDat
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="X-UA-Compatible" content="ie=edge">
     <title>${story.title}</title>
+    <link rel="icon" href="${escapeHtml(icon)}">
     ${themeCssBlock}
     ${cssLinkBlock}
     ${cssInlineBlock}
@@ -123,10 +125,10 @@ const getSoundsJs = (story: Story) => {
   return Object.keys(sounds).length ? `window.sequillSounds = ${toScriptJson(sounds)};` : undefined;
 };
 
-const getImageFiles = (story: Story) => {
+const getImageFiles = (story: Story, icon: StoryImage) => {
   const names: string[] = [];
   const references = new Set<string>();
-  return getUsedImages(story.nodes, story.images).flatMap((image) => {
+  return [...getUsedImages(story.nodes, story.images), icon].flatMap((image) => {
     const reference = getImageReference(image);
     const data = parseImageData(image.data);
     if (!data || references.has(reference)) return [];
@@ -145,9 +147,10 @@ export const compileStory = (
   meaningModel = "",
 ): ExportFiles => {
   const runStory = buildRunStory(story);
-  const images = options.embedJs ? [] : getImageFiles(story);
+  const icon = getStoryIcon(story);
+  const images = options.embedJs ? [] : getImageFiles(story, icon);
   images.forEach(({ reference, path }) => {
-    runStory.images[reference] = path;
+    if (reference in runStory.images) runStory.images[reference] = path;
   });
   const js = getJs(story, runStory);
   const meaning = usesMeaning(story) ? getMeaningJs(story, meaningModel) : undefined;
@@ -157,7 +160,8 @@ export const compileStory = (
     { path: "js/meaning.js", js: meaning },
     { path: "js/sounds.js", js: sounds },
   ];
-  const html = getHtml(story, options, js, data, themeCss);
+  const iconFile = images.find(({ reference }) => reference === getImageReference(icon));
+  const html = getHtml(story, options, js, data, themeCss, iconFile?.path ?? icon.data);
   return {
     html,
     meaning: options.embedJs ? undefined : meaning,

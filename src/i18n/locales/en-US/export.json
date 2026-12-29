@@ -1,5 +1,6 @@
 {
   "theme": "Theme",
+  "icon": "Icon",
   "customCss": "Custom CSS",
   "script": "Script",
   "meaningModel": "Meaning model",

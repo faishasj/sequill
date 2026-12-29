@@ -118,6 +118,16 @@ describe("getVariableDeletionWarning", () => {
   });
 });
 
+it("getImageDeletionWarning says when the image is the story's icon", () => {
+  const icon = "It's the story's icon. Sequill's icon will be used instead.";
+  const using = node("a", "A", { content: { children: [picture("hall")] } });
+  const s = story([using], [], { images: [image("hall"), image("cave")], icon: "cave" });
+  expect(getImageDeletionWarning(s, "cave")).toBe(icon);
+  expect(getImageDeletionWarning({ ...s, icon: "hall" }, "hall")).toBe(
+    `1 node still uses it. It will be removed from it too. ${icon}`,
+  );
+});
+
 it("getImageDeletionWarning counts the nodes using the image, and is null for an unused one", () => {
   const using = (id: string) => node(id, id, { content: { children: [picture("hall"), picture("hall")] } });
   const s = story([using("a"), using("b"), node("c", "End")], [], { images: [image("hall"), image("cave")] });

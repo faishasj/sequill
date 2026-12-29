@@ -51,6 +51,7 @@ export const selectComments = (state: RootState) =>
   state.story.comments ?? NO_COMMENTS;
 const NO_IMAGES: StoryImage[] = [];
 export const selectImages = (state: RootState) => state.story.images ?? NO_IMAGES;
+export const selectIcon = (state: RootState) => state.story.icon;
 export const selectImageUses = createSelector([selectNodes], getImageUses);
 export const selectImageData = createSelector([selectImages], (images) => new Map(images.map(({ id, data }) => [id, data])));
 

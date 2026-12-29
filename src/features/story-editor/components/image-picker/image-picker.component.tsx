@@ -46,10 +46,11 @@ const ImageOption = memo<{
 
 export const ImagePicker: React.FC<{
   anchorEl: HTMLElement;
+  label: string;
   onClose: () => void;
   onPick: (imageId: string) => void;
   onAdd: () => void;
-}> = ({ anchorEl, onClose, onPick, onAdd }) => {
+}> = ({ anchorEl, label, onClose, onPick, onAdd }) => {
   const { t } = useTranslation();
   const listId = useId();
   const images = useStore(selectImages);
@@ -88,7 +89,7 @@ export const ImagePicker: React.FC<{
       slotProps={{
         paper: {
           role: "dialog",
-          "aria-label": t("images.insert"),
+          "aria-label": label,
           sx: { width: "330px", maxWidth: "calc(100vw - 32px)", display: "flex", flexDirection: "column" },
         },
       }}

@@ -1,7 +1,8 @@
 import { t } from "@i18n";
 import escapeHtml from "escape-html";
 import { CustomElement, CustomText, Node, Story, StoryImage } from "@models";
-import type { ImageFile } from "../image-files";
+import { parseImageData, type ImageFile } from "../image-files";
+import { SEQUILL_ICON } from "../sequill-icon";
 import { getNodeLabel } from "./getNodeLabel";
 import type { NodeClipboard } from "./cloneNodes";
 import { getBaseName, getUniqueName } from "./uniqueName";
@@ -55,6 +56,13 @@ export const getImageUses = (nodes: Node[]): Map<string, string[]> => {
 export const getUsedImages = (nodes: Node[], images: StoryImage[] = []): StoryImage[] => {
   const uses = getImageUses(nodes);
   return images.filter(({ id }) => uses.has(id));
+};
+
+export const DEFAULT_ICON: StoryImage = { id: "sequill", name: "Sequill", data: SEQUILL_ICON };
+
+export const getStoryIcon = ({ icon, images }: Pick<Story, "icon" | "images">): StoryImage => {
+  const image = icon ? images?.find(({ id }) => id === icon) : undefined;
+  return image && parseImageData(image.data) ? image : DEFAULT_ICON;
 };
 
 const getNewImageName = (base: string, images: StoryImage[]): string =>

@@ -13,6 +13,7 @@
   "deleteTitle": "Delete image {name}?",
   "stillUsed_one": "{count} node still uses it. It will be removed from it too.",
   "stillUsed_other": "{count} nodes still use it. It will be removed from them too.",
+  "usedAsIcon": "It's the story's icon. Sequill's icon will be used instead.",
   "name": "Image name",
   "reorderHelp": "Press Space to pick up an image, the arrow keys to move it, Space again to drop it, or Escape to cancel.",
   "pickedUp": "Picked up {name}.",
@@ -21,6 +22,7 @@
   "putBack": "{name} put back where it was.",
   "replace": "Replace…",
   "usedIn": "Used in",
+  "storyIcon": "Story icon",
   "unused": "unused",
   "nameEmpty": "Image name cannot be empty.",
   "nameTaken": "Another image already uses this name."

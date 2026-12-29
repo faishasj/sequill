@@ -1146,6 +1146,7 @@ const ImageButton: React.FC<{ onAdd: () => void }> = ({ onAdd }) => {
       {anchor && (
         <ImagePicker
           anchorEl={anchor}
+          label={t("images.insert")}
           onClose={close}
           onPick={(image) => {
             insertImage(editor, { image });

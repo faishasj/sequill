@@ -18,6 +18,7 @@ export type RunPane = "variables" | "style" | "script";
 export type SaveStatus = "saving" | "saved" | "failed";
 
 export type SettingsField =
+  | "icon"
   | "theme"
   | "customCss"
   | "script"

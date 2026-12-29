@@ -15,7 +15,7 @@ import {
   useRowMenu,
 } from "@ui";
 import { addImageFiles, filterByName, fromImageDraft, getImageDeletionWarning } from "@utils";
-import { selectImages, selectImageUses, selectStory } from "@features/story-editor/store/selectors";
+import { selectIcon, selectImages, selectImageUses, selectStory } from "@features/story-editor/store/selectors";
 import { doAddImage, doDeleteImage, doReorderImages, doUpdateImage } from "@features/story-editor/store/actions";
 import { useImagePicker } from "../../hooks/use-image-picker";
 import { EmptyRow, RowAction, SectionHeader } from "../explorer/explorer-rows.component";
@@ -133,6 +133,7 @@ export const ImagesSection: React.FC<{
   const { t } = useTranslation();
   const images = useStore(selectImages);
   const uses = useStore(selectImageUses);
+  const icon = useStore(selectIcon);
   const addImage = useStore(doAddImage);
   const updateImage = useStore(doUpdateImage);
   const deleteImage = useStore(doDeleteImage);
@@ -240,7 +241,7 @@ export const ImagesSection: React.FC<{
               <React.Fragment key={image.id}>
                 <ImageTile
                   image={image}
-                  unused={!uses.has(image.id)}
+                  unused={!uses.has(image.id) && image.id !== icon}
                   open={draft?.id === image.id}
                   onToggle={toggleImage}
                   onEdit={edit}
@@ -252,6 +253,7 @@ export const ImagesSection: React.FC<{
                     draft={draft}
                     error={error}
                     usedIn={uses.get(image.id)}
+                    isIcon={image.id === icon}
                     onChange={(next) => {
                       setDraft(next);
                       setError(null);

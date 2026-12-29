@@ -89,6 +89,8 @@
   "updateStoryScript": "update story script",
   "updateStoryTitle": "update story title",
   "updateStoryDescription": "update story description",
+  "setStoryIcon": "set story icon",
+  "removeStoryIcon": "remove story icon",
   "setTypewriter": "set typewriter",
   "setTypewriterSpeed": "set typewriter speed",
   "setRememberProgress": "set remember progress",

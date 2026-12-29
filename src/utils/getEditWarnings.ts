@@ -57,5 +57,9 @@ export const getSoundDeletionWarning = (story: Story, soundId: string): string |
 
 export const getImageDeletionWarning = (story: Story, imageId: string): string | null => {
   const nodes = getImageUses(story.nodes).get(imageId)?.length ?? 0;
-  return nodes ? t("images.stillUsed", { count: nodes }) : null;
+  const uses = [
+    nodes > 0 && t("images.stillUsed", { count: nodes }),
+    story.icon === imageId && t("images.usedAsIcon"),
+  ].filter((use): use is string => !!use);
+  return uses.length ? uses.join(" ") : null;
 };

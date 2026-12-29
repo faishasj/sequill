@@ -31,10 +31,10 @@ export const getScriptProblems = (script: string | undefined, soundNames: string
   const problems: ScriptProblem[] = [];
   const syntaxError = checkScriptSyntax(script);
   if (syntaxError) {
-    const at = Math.min(syntaxError.at, Math.max(script.length - 1, 0));
+    const at = Math.min(syntaxError.at, script.trimEnd().length - 1);
     problems.push({
       from: at,
-      to: Math.min(at + 1, script.length),
+      to: at + 1,
       line: lineAt(script, at),
       message: getSyntaxMessage(script, syntaxError),
       severity: "error",

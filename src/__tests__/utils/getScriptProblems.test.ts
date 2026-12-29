@@ -41,6 +41,12 @@ describe("getScriptProblems", () => {
     expect(getScriptProblems(script, []).map((p) => p.message)).toEqual([`Syntax error: ${message}`]);
   });
 
+  it("marks the last character of a script that ends too soon", () => {
+    const script = "const a = {\n  b: 1,\n\n";
+    const from = script.indexOf(",");
+    expect(getScriptProblems(script, [])).toEqual([expect.objectContaining({ from, to: from + 1, line: 2 })]);
+  });
+
   it("warns about functions defined under a built-in's name, covering their line", () => {
     const script = 'let x;\nsequill.define("random", () => 4);';
     expect(getScriptProblems(script, [])).toEqual([

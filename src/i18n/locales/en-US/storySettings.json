@@ -12,7 +12,7 @@
   "description": "Description",
   "descriptionHint": "Shown under the title on the story page.",
   "icon": "Icon",
-  "iconHint": "Shown in the browser tab of exported stories. Square images work best.",
+  "iconHint": "Shown in the browser tab of exported stories.",
   "chooseIcon": "Choose icon",
   "removeIcon": "Remove icon",
   "theme": "Theme",

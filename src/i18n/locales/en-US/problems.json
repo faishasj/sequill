@@ -50,6 +50,8 @@
   "portalNeverUsed": "Never used: not placed on a graph",
   "noStartNode": "No start node",
   "atLine": "Line {line}: {message}",
+  "didYouMean": "{message} Did you mean “{name}”?",
+  "useInstead": "{message} Use {hook} instead.",
   "variableNeverUsed": "Never used",
   "soundNeverUsed": "Never used",
   "soundLarge": "Large file ({size}): slows down saving",

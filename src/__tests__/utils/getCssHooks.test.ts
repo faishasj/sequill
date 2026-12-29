@@ -121,11 +121,30 @@ describe("getCssHookProblems", () => {
   });
 
   it("reports a class no node or text has", () => {
-    expect(messages(".nigth {}")).toEqual(["no node or text has tag “nigth”"]);
+    expect(messages(".nigth {}")).toEqual(["No node or text has the tag “nigth”. Did you mean “night”?"]);
+    expect(messages(".forest {}")).toEqual(["No node or text has the tag “forest”."]);
+  });
+
+  it("suggests the hook for a class that names an anchor or a page ID", () => {
+    expect(messages(".cave, .title {}")).toEqual([
+      'No node or text has the tag “cave”. Use [data-anchor="cave"] instead.',
+      "No node or text has the tag “title”. Use #title instead.",
+    ]);
+  });
+
+  it("reports a data-tags value nothing carries", () => {
+    expect(messages('[data-tags~="nigth"], [data-tags~="cave"] {}')).toEqual([
+      "No node has the tag “nigth”. Did you mean “night”?",
+      'No node has the tag “cave”. Use [data-anchor="cave"] instead.',
+    ]);
   });
 
   it("reports an unknown anchor", () => {
-    expect(messages('[data-anchor="cliff"] {}')).toEqual(["no node has anchor “cliff”"]);
+    expect(messages('[data-anchor="cliff"], [data-anchor="cavee"], [data-anchor="night"] {}')).toEqual([
+      "No node has the anchor “cliff”.",
+      "No node has the anchor “cavee”. Did you mean “cave”?",
+      "No node has the anchor “night”. Use .night instead.",
+    ]);
   });
 
   it("reports a data-tags value only prose carries", () => {
@@ -140,33 +159,54 @@ describe("getCssHookProblems", () => {
       ],
     };
     expect(getCssHookProblems('body[data-tags~="shout"] {}', withProse).map((p) => p.message)).toEqual([
-      "only text has tag “shout”: data-tags only matches node tags",
+      "“shout” is a text tag, but data-tags only matches node tags. Use .shout instead.",
     ]);
   });
 
   it("reports a state the page never has", () => {
     expect(messages('body[data-state="button"] {}')).toEqual([
-      "“button” isn't a valid page state: use text, choice, auto, delay or ended",
+      "“button” isn't a page state. Use text, choice, auto, delay or ended.",
     ]);
   });
 
   it("reports unknown variables and maps", () => {
-    expect(messages("body[data-var-mana], body[data-var-trust] {}")).toEqual([
-      "no CSS hook for variable “mana”",
-      "“trust” is a Map: CSS hooks don't support Maps",
+    expect(messages("body[data-var-mana], body[data-var-wether], body[data-var-trust] {}")).toEqual([
+      "No variable is named “mana”.",
+      "No variable is named “wether”. Did you mean “weather”?",
+      "“trust” is a Map, which CSS can't read. Copy the entry you need into another variable.",
+    ]);
+  });
+
+  it("reports built-in variables and names CSS can't read", () => {
+    const withCafe = { ...story, variables: [...story.variables, numberVariable("café")] };
+    expect(getCssHookProblems("[data-var-turns], [data-var-café] {}", withCafe).map((p) => p.message)).toEqual([
+      "“turns” is a built-in variable, which CSS can't read.",
+      "CSS can't read the variable name “café”. Use A–Z, a–z, 0–9 and _, and start with a letter or _.",
+    ]);
+  });
+
+  it("matches a variable's attribute in any case, and its property exactly", () => {
+    const camel = { nodes: story.nodes, variables: [numberVariable("hpMax")] };
+    expect(getCssHookProblems("[data-var-hpmax] { width: var(--var-hpmax) }", camel).map((p) => p.message)).toEqual([
+      "No variable is named “hpmax”. Did you mean “hpMax”?",
     ]);
   });
 
   it("reports --var- on a variable that isn't a Number", () => {
     expect(messages("p { opacity: var(--var-weather) }")).toEqual([
-      "“weather” isn't a Number: only Numbers set --var-weather",
+      '“weather” isn\'t a Number: --var-weather is never set. Use [data-var-weather="…"] instead.',
     ]);
   });
 
   it("gives each problem its line and range", () => {
     const css = "p {}\n\n.nigth {}";
     expect(getCssHookProblems(css, story)).toEqual([
-      { from: css.indexOf("nigth"), to: css.indexOf("nigth") + 5, line: 3, message: "no node or text has tag “nigth”" },
+      {
+        from: css.indexOf("nigth"),
+        to: css.indexOf("nigth") + 5,
+        line: 3,
+        message: "No node or text has the tag “nigth”. Did you mean “night”?",
+      },
     ]);
   });
 });

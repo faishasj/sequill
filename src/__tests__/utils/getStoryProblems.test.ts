@@ -733,7 +733,7 @@ describe("getStoryProblems", () => {
         {
           key: "css",
           subject: { kind: "css" },
-          problems: [{ severity: "warning", message: "Line 2: no node or text has tag “nigth”" }],
+          problems: [{ severity: "warning", message: "Line 2: No node or text has the tag “nigth”." }],
         },
       ]);
     });
@@ -754,8 +754,8 @@ describe("getStoryProblems", () => {
           key: "script",
           subject: { kind: "script" },
           problems: [
-            { severity: "error", message: expect.stringMatching(/^Line 2: syntax error: /) },
-            { severity: "warning", message: "Line 1: “max” is a built-in function: expressions use the built-in instead" },
+            { severity: "error", message: "Line 2: Syntax error: the script ends too soon. Check for a missing bracket." },
+            { severity: "warning", message: "Line 1: “max” is a built-in function: expressions ignore this one. Give it another name." },
           ],
         },
       ]);
@@ -903,7 +903,7 @@ describe("getStoryProblems", () => {
         sounds: [sound("rain")],
         script: "sequill.playMusic('rain');\nsequill.play('door');",
       });
-      expect(problemsOf(s, "script")).toEqual(["Line 2: no sound is named “door”"]);
+      expect(problemsOf(s, "script")).toEqual(["Line 2: No sound is named “door”."]);
     });
 
     it("warns about large files and a large total", () => {

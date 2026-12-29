@@ -49,6 +49,7 @@ export * from "./explorerFilter";
 export * from "./filterByName";
 export * from "./proseTags";
 export * from "./pageHooks";
+export * from "./getCloseName";
 export * from "./getCssHooks";
 export * from "./codeSummary";
 export * from "./getExportSummary";

@@ -1,6 +1,7 @@
 import { t } from "@i18n";
 import { BUILT_IN_FUNCTIONS } from "../lib/runtime";
-import { checkScriptSyntax } from "./checkScriptSyntax";
+import { checkScriptSyntax, ScriptSyntaxError } from "./checkScriptSyntax";
+import { getCloseName } from "./getCloseName";
 import { getScriptFunctions } from "./getScriptFunctions";
 import { getScriptStrings } from "./getScriptStrings";
 
@@ -15,6 +16,15 @@ export interface ScriptProblem {
 
 const lineAt = (script: string, offset: number) => script.slice(0, offset).split("\n").length;
 
+const TOKEN = /"[^"\n]*"|'[^'\n]*'|[\w$\u0080-\uffff]+|=>|\S/y;
+
+const getSyntaxMessage = (script: string, { message, at }: ScriptSyntaxError): string => {
+  if (message !== "Unexpected token") return t("scriptProblems.syntaxError", { message });
+  TOKEN.lastIndex = at;
+  const code = TOKEN.exec(script)?.[0];
+  return code ? t("scriptProblems.unexpected", { code }) : t("scriptProblems.endsEarly");
+};
+
 /** Syntax errors, then definitions shadowing built-ins, then calls naming unknown sounds; never execute scripts. */
 export const getScriptProblems = (script: string | undefined, soundNames: string[]): ScriptProblem[] => {
   if (!script?.trim()) return [];
@@ -26,7 +36,7 @@ export const getScriptProblems = (script: string | undefined, soundNames: string
       from: at,
       to: Math.min(at + 1, script.length),
       line: lineAt(script, at),
-      message: t("scriptProblems.syntaxError", { message: syntaxError.message }),
+      message: getSyntaxMessage(script, syntaxError),
       severity: "error",
     });
   }
@@ -44,14 +54,16 @@ export const getScriptProblems = (script: string | undefined, soundNames: string
     });
   getScriptStrings(script)
     ?.filter((s) => s.isSoundName && !soundNames.includes(s.value))
-    .forEach(({ value, from, to }) =>
+    .forEach(({ value, from, to }) => {
+      const message = t("scriptProblems.unknownSound", { name: value });
+      const name = getCloseName(value, soundNames);
       problems.push({
         from,
         to,
         line: lineAt(script, from),
-        message: t("scriptProblems.unknownSound", { name: value }),
+        message: name ? t("problems.didYouMean", { message, name }) : message,
         severity: "warning",
-      }),
-    );
+      });
+    });
   return problems;
 };

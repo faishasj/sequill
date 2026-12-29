@@ -52,6 +52,7 @@ Sequill is built with Electron, TypeScript and React.
 - [Git](https://git-scm.com/downloads)
 - [Node.js](https://nodejs.org/en/download) 22.13 or later
 - [npm](https://docs.npmjs.com/try-the-latest-stable-version-of-npm) 11.9.0 (the version recorded in `package.json`)
+- To package the app on a Mac: macOS 26 and [Xcode](https://developer.apple.com/xcode/) 26, or later
 
 ### Clone and run
 

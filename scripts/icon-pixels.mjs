@@ -3,7 +3,7 @@
  * resting across its neck, forming a Q.
  *
  * Each character is one pixel; a space is transparent (the tile's stepped
- * corners). Keys:
+ * corners, which the macOS icons replace with Apple's shape). Keys:
  *   .  background        W  bottle wall       B  shoulder bevel
  *   L  neck lip          k  ink               c  ink glint
  *   n  nib               Y  vane / shaft      r  rachis
@@ -15,11 +15,11 @@
  */
 
 export const GRID_32 = [
-  "    ........................    ",
+  "     ......................     ",
   "   ..........................   ",
   "  ............................  ",
   " .............................. ",
-  "......WWWWWWWWWWWWWWWW..........",
+  " .....WWWWWWWWWWWWWWWW......... ",
   ".....W................W.........",
   "....W.B..............B.W........",
   "....W..B............B..W........",
@@ -42,16 +42,16 @@ export const GRID_32 = [
   "....................pYYYrYYYp...",
   ".....................pYYYrYYYp..",
   "......................ppYYrYYp..",
-  "........................pYYrYp..",
+  " .......................pYYrYp. ",
   " ........................ppYrp. ",
   "  .........................pp.  ",
   "   ..........................   ",
-  "    ........................    ",
+  "     ......................     ",
 ];
 
 export const GRID_16 = [
+  "  ............  ",
   " .............. ",
-  "................",
   "...WWWWWWWW.....",
   "..W........W....",
   "..W..LLLL..W....",
@@ -64,8 +64,8 @@ export const GRID_16 = [
   "...WWWWWWoYrYYp.",
   "..........pYrYp.",
   "...........pYrp.",
-  "............pp..",
-  " .............. ",
+  " ...........pp. ",
+  "  ............  ",
 ];
 
 export const PALETTES = {

@@ -5,6 +5,7 @@
   "noVariable": "No variable is named “{name}”.",
   "noTag": "No node or text has the tag “{name}”.",
   "onlyTextTag": "“{name}” is a text tag, but data-tags only matches node tags.",
+  "selectText": "{message} Use {hook} to select the tagged text.",
   "noNodeTag": "No node has the tag “{name}”.",
   "noAnchor": "No node has the anchor “{name}”.",
   "notState": "“{name}” isn't a page state. Use {states} or {last}.",

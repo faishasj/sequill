@@ -143,11 +143,11 @@ describe("getCssHookProblems", () => {
     expect(messages('[data-anchor="cliff"], [data-anchor="cavee"], [data-anchor="night"] {}')).toEqual([
       "No node has the anchor “cliff”.",
       "No node has the anchor “cavee”. Did you mean “cave”?",
-      "No node has the anchor “night”. Use .night instead.",
+      'No node has the anchor “night”. Use [data-tags~="night"] instead.',
     ]);
   });
 
-  it("reports a data-tags value only prose carries", () => {
+  it("points a data-tags or data-anchor value only prose carries to the text", () => {
     const withProse = {
       ...story,
       nodes: [
@@ -158,8 +158,9 @@ describe("getCssHookProblems", () => {
         },
       ],
     };
-    expect(getCssHookProblems('body[data-tags~="shout"] {}', withProse).map((p) => p.message)).toEqual([
-      "“shout” is a text tag, but data-tags only matches node tags. Use .shout instead.",
+    expect(getCssHookProblems('body[data-tags~="shout"], [data-anchor="shout"] {}', withProse).map((p) => p.message)).toEqual([
+      "“shout” is a text tag, but data-tags only matches node tags. Use .shout to select the tagged text.",
+      "No node has the anchor “shout”. Use .shout to select the tagged text.",
     ]);
   });
 

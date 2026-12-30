@@ -291,13 +291,17 @@ export const getCssHookProblems = (
         if (find(hooks.nodeTags, ref)) return null;
         const textTag = find(hooks.tags, ref);
         return textTag
-          ? t("problems.useInstead", { message: t("cssProblems.onlyTextTag", { name }), hook: `.${textTag}` })
+          ? t("cssProblems.selectText", { message: t("cssProblems.onlyTextTag", { name }), hook: `.${textTag}` })
           : suggest(t("cssProblems.noNodeTag", { name }), ref, hooks.nodeTags, anchorHook(ref));
       }
       case "anchor": {
         if (find(hooks.anchors, ref)) return null;
-        const tag = find(hooks.tags, ref);
-        return suggest(t("cssProblems.noAnchor", { name }), ref, hooks.anchors, tag && `.${tag}`);
+        const message = t("cssProblems.noAnchor", { name });
+        const nodeTag = find(hooks.nodeTags, ref);
+        if (nodeTag) return t("problems.useInstead", { message, hook: `[data-tags~="${nodeTag}"]` });
+        const textTag = find(hooks.tags, ref);
+        if (textTag) return t("cssProblems.selectText", { message, hook: `.${textTag}` });
+        return suggest(message, ref, hooks.anchors);
       }
       case "state":
         return find(PAGE_STATES, ref)

@@ -37,6 +37,7 @@ Use a fresh test account or virtual machine so you can check the first launch. I
 - [ ] Assets › Sounds: add an mp3 and an ogg, set **Play music** to the mp3 and **Play sound** to the ogg in a node's On enter, and run the story: both play, the music loops, and mute silences them. **Set volume** and **Stop music** in later nodes fade the music
 - [ ] Every other example opens and runs to its first choice or reply, with its fonts and pictures
 - [ ] Settings › Images: in all four positions, a canvas node with a photo and one with an SVG that has only a `viewBox` show their image, and double-clicking the node's bottom edge fits its height without cutting off the text
+- [ ] Right-click empty canvas and choose **Auto-layout**: the nodes line up from left to right, and one Undo puts them back
 - [ ] Save the example as a file, quit, reopen Sequill: it's under Recent on the Welcome screen and opens from there
 - [ ] macOS and Windows: a `.sequill` file shows Sequill's document icon in Finder or Explorer, and double-clicking it opens it in Sequill, both when Sequill is closed and when it's already running (one window, not two)
 - [ ] Linux: `sequill path/to/story.sequill` opens the file, in the running Sequill if there is one (the packages don't register the file type yet)

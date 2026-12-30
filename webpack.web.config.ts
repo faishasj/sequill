@@ -5,6 +5,7 @@ import CopyPlugin from "copy-webpack-plugin";
 import HtmlWebpackPlugin from "html-webpack-plugin";
 
 import { rendererAliases, themeFonts } from "./webpack.renderer.config";
+import { tsRules } from "./webpack.rules";
 import { ThirdPartyLicensesPlugin } from "./webpack.licenses";
 import { version } from "./package.json";
 import { getSplashMarkup } from "./src/web/splash";
@@ -92,11 +93,7 @@ export const getWebConfig = (mode: WebMode, origins = WEB_ORIGINS[mode]): Config
   devtool: "source-map",
   module: {
     rules: [
-      {
-        test: /\.tsx?$/,
-        exclude: /node_modules/,
-        use: { loader: "ts-loader", options: { transpileOnly: true } },
-      },
+      ...tsRules,
       { test: /\.css$/, use: ["style-loader", "css-loader"] },
     ],
   },

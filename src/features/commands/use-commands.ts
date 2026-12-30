@@ -129,6 +129,7 @@ export const useCommands = (files: FileHandlers): Command[] => {
         run: () => selection.distribute("vertical"),
         enabled: selection.count > 2,
       },
+      "arrange.autoLayout": { run: selection.autoLayout },
       "graph.zoomIn": { run: zoom.zoomIn },
       "graph.zoomOut": { run: zoom.zoomOut },
       "graph.fit": { run: zoom.fit },

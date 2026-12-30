@@ -52,7 +52,8 @@
       "alignMiddle": "Align vertical centers",
       "alignBottom": "Align bottom",
       "distributeHorizontal": "Distribute horizontally",
-      "distributeVertical": "Distribute vertically"
+      "distributeVertical": "Distribute vertically",
+      "autoLayout": "Auto-layout"
     },
     "graph": {
       "zoomIn": "Zoom in",

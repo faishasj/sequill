@@ -26,6 +26,7 @@
   "editComment": "Edit comment",
   "deleteComment": "Delete comment",
   "startNodeDeleteError": "The start node can't be deleted. Mark another node as start first.",
+  "autoLayoutError": "Couldn't lay out the nodes.",
   "deletePath": "Delete path",
   "addNode": "Add node",
   "addFork": "Add fork",

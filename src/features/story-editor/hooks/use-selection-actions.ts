@@ -17,11 +17,14 @@ import {
   getNodeClipboard,
   getPortalExtraction,
   getUsedImages,
+  groupCommentsByNode,
+  layoutNodes,
   NodeClipboard,
   Positions,
 } from "@utils";
 import { selectClipboardSource, selectImages } from "@features/story-editor/store";
 import { canvasCentre } from "./use-add-node";
+import { useCanvasZoom } from "./use-canvas-zoom";
 
 const DUPLICATE_OFFSET: XYPosition = { x: 32, y: 32 };
 
@@ -37,6 +40,7 @@ const ALIGN_UNDO_NAME: Record<AlignEdge, string> = messageRecord({
 /** Read the store at call time; memoize only against selection makeup/size. */
 export const useSelectionActions = () => {
   const reactFlow = useReactFlow<Node>();
+  const { fit } = useCanvasZoom();
   const nodeCount = useStore((s) => s.selectedNodeIds.length);
   const commentCount = useStore((s) => s.selectedCommentIds.length);
   const count = nodeCount + commentCount;
@@ -194,6 +198,31 @@ export const useSelectionActions = () => {
       distribute: (axis: DistributeAxis) =>
         move(distributeNodes(selectedBoxes(), axis), axis === "horizontal" ? t("undo.distributeHorizontally") : t("undo.distributeVertically")),
 
+      /** Lays out the selected nodes, or the whole graph when fewer than two are selected. */
+      autoLayout: async () => {
+        const { story, activePortalId } = state();
+        const membership = graphMembership();
+        const graph = story.nodes.filter((n) => n.data.portalMembership === membership);
+        const selected = selectedNodes();
+        const isWholeGraph = selected.length < 2;
+        const firstId = activePortalId ? graph.find((n) => n.data.isPortalEntry)?.id : story.startNodeId;
+        const comments = groupCommentsByNode(
+          (story.comments ?? []).filter((c) => c.portalMembership === membership).map(getCommentBox),
+          graph.map((n) => getNodeBox(n, story.paths)),
+        );
+        let positions: Positions;
+        try {
+          positions = await layoutNodes(isWholeGraph ? graph : selected, story.paths, { firstId, comments });
+        } catch {
+          state().setLayout({ errorMessage: t("canvas.autoLayoutError") });
+          return;
+        }
+        if (state().story !== story) return;
+        move(positions, t("undo.autoLayout"));
+        if (isWholeGraph && state().activePortalId === activePortalId)
+          requestAnimationFrame(() => requestAnimationFrame(() => fit()));
+      },
+
       openMoveToPortal: () => {
         const extraction = extract("");
         state().setLayout(
@@ -222,7 +251,7 @@ export const useSelectionActions = () => {
         s.selectNode(extraction.ref.id);
       },
     };
-  }, [reactFlow, count, nodeCount]);
+  }, [reactFlow, fit, count, nodeCount]);
 };
 
 export type SelectionActions = ReturnType<typeof useSelectionActions>;

@@ -17,8 +17,8 @@ import {
   getNodeClipboard,
   getPortalExtraction,
   getUsedImages,
+  groupCommentsByNode,
   layoutNodes,
-  moveCommentsWithNodes,
   NodeClipboard,
   Positions,
 } from "@utils";
@@ -206,21 +206,19 @@ export const useSelectionActions = () => {
         const selected = selectedNodes();
         const isWholeGraph = selected.length < 2;
         const firstId = activePortalId ? graph.find((n) => n.data.isPortalEntry)?.id : story.startNodeId;
+        const comments = groupCommentsByNode(
+          (story.comments ?? []).filter((c) => c.portalMembership === membership).map(getCommentBox),
+          graph.map((n) => getNodeBox(n, story.paths)),
+        );
         let positions: Positions;
         try {
-          positions = await layoutNodes(isWholeGraph ? graph : selected, story.paths, firstId);
+          positions = await layoutNodes(isWholeGraph ? graph : selected, story.paths, { firstId, comments });
         } catch {
           state().setLayout({ errorMessage: t("canvas.autoLayoutError") });
           return;
         }
         if (state().story !== story) return;
-        const comments = (story.comments ?? []).filter((c) => c.portalMembership === membership);
-        const commentPositions = moveCommentsWithNodes(
-          comments.map(getCommentBox),
-          graph.map((n) => getNodeBox(n, story.paths)),
-          positions,
-        );
-        move(new Map([...positions, ...commentPositions]), t("undo.autoLayout"));
+        move(positions, t("undo.autoLayout"));
         if (isWholeGraph && state().activePortalId === activePortalId)
           requestAnimationFrame(() => requestAnimationFrame(() => fit()));
       },

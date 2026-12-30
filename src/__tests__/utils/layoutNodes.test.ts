@@ -2,13 +2,13 @@
  * @jest-environment jsdom
  */
 import { Node, Path } from "@models";
-import { getNodeBox, layoutNodes, moveCommentsWithNodes, NodeBox } from "@utils";
+import { getNodeBox, groupCommentsByNode, layoutNodes, NodeBox } from "@utils";
 import { node, path } from "../fixtures/storyBuilder";
 
 const at = (id: string, x = 0, y = 0): Node => ({ ...node(id, id), position: { x, y }, width: 200, height: 100 });
 
 const layOut = async (nodes: Node[], paths: Path[], firstId?: string) => {
-  const positions = await layoutNodes(nodes, paths, firstId);
+  const positions = await layoutNodes(nodes, paths, { firstId });
   const boxes = nodes.map((n) => getNodeBox({ ...n, position: positions.get(n.id) ?? n.position }, paths));
   return Object.fromEntries(boxes.map((b) => [b.id, b]));
 };
@@ -72,22 +72,52 @@ describe("layoutNodes", () => {
   });
 });
 
-describe("moveCommentsWithNodes", () => {
-  const box = (id: string, x: number, y: number): NodeBox => ({ id, x, y, width: 100, height: 100 });
-  const nodes = [box("a", 0, 0), box("b", 1000, 0)];
+const box = (id: string, x: number, y: number, width = 100, height = 100): NodeBox => ({ id, x, y, width, height });
 
-  it("moves a comment as far as its nearest node", () => {
-    const positions = new Map([
-      ["a", { x: 10, y: 20 }],
-      ["b", { x: 0, y: 500 }],
-    ]);
-    const moved = moveCommentsWithNodes([box("nearA", 0, 150), box("nearB", 850, 0)], nodes, positions);
-    expect(Object.fromEntries(moved)).toEqual({ nearA: { x: 10, y: 170 }, nearB: { x: -150, y: 500 } });
+describe("comments in a layout", () => {
+  const nodes = [at("a", 0, 0), at("b", 0, 400), at("c", 0, 800)];
+  const paths = [path("a", "b"), path("a", "c")];
+  const comments = [box("left", -400, 400, 350, 160), box("right", 400, 400, 120, 48), box("far", 3000, 820, 200, 80)];
+
+  const layOutAll = async (startNodes: Node[], startComments: NodeBox[]) => {
+    const nodeBoxes = startNodes.map((n) => getNodeBox(n, paths));
+    const positions = await layoutNodes(startNodes, paths, { comments: groupCommentsByNode(startComments, nodeBoxes) });
+    const place = <T extends { id: string }>(item: T) => ({ ...item, ...positions.get(item.id) });
+    return { positions, nodes: nodeBoxes.map(place), comments: startComments.map(place) };
+  };
+
+  it("sit above their node, clear of everything else", async () => {
+    const laidOut = await layOutAll(nodes, comments);
+    const boxes = [...laidOut.nodes, ...laidOut.comments];
+    boxes.forEach((a, i) => boxes.slice(i + 1).forEach((b) => expect([a.id, b.id, overlaps(a, b)]).toEqual([a.id, b.id, false])));
+    const [, b, c] = laidOut.nodes;
+    const [left, right, far] = laidOut.comments;
+    expect(left.y + left.height).toBeLessThan(b.y);
+    expect(right.y + right.height).toBeLessThan(b.y);
+    expect(far.y + far.height).toBeLessThan(c.y);
+    expect(far.x + far.width / 2).toBe(c.x + c.width / 2);
   });
 
-  it("leaves a comment whose nearest node stays, or with no nodes", () => {
-    const positions = new Map([["b", { x: 0, y: 500 }]]);
-    expect(moveCommentsWithNodes([box("nearA", 0, 150)], nodes, positions).size).toBe(0);
-    expect(moveCommentsWithNodes([box("alone", 0, 150)], [], positions).size).toBe(0);
+  it("stay put the second time", async () => {
+    const laidOut = await layOutAll(nodes, comments);
+    const moved = nodes.map((n) => ({ ...n, position: laidOut.positions.get(n.id) ?? n.position }));
+    expect((await layOutAll(moved, laidOut.comments)).positions.size).toBe(0);
+  });
+});
+
+describe("groupCommentsByNode", () => {
+  it("gives each comment to the node nearest its edges", () => {
+    const nodes = [box("a", 0, 0), box("wide", 1000, 0, 1200)];
+    const comments = [box("nearA", 0, 150), box("nearWide", 280, 0)];
+    expect(groupCommentsByNode(comments, nodes)).toEqual(
+      new Map([
+        ["a", [comments[0]]],
+        ["wide", [comments[1]]],
+      ]),
+    );
+  });
+
+  it("returns nothing for a graph with no nodes", () => {
+    expect(groupCommentsByNode([box("alone", 0, 0)], []).size).toBe(0);
   });
 });

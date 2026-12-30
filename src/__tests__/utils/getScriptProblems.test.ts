@@ -25,11 +25,26 @@ describe("getScriptProblems", () => {
     expect(getScriptProblems('sequill.define("roll", () => 4);', [])).toEqual([]);
   });
 
-  it("reports a syntax error where the parser stops, with the engine's message", () => {
+  it("reports a syntax error where the parser stops", () => {
     const [problem] = getScriptProblems("const a = 1;\nconst b = (2;\n", []);
     expect(problem).toMatchObject({ line: 2, severity: "error" });
-    expect(problem.message).toMatch(/^syntax error: /);
+    expect(problem.message).toBe("Syntax error: unexpected “;”.");
     expect(problem.from).toBeGreaterThanOrEqual("const a = 1;\n".length);
+  });
+
+  it.each([
+    ['say("a" "b c");', "unexpected “\"b c\"”."],
+    ["let été = 1 été;", "unexpected “été”."],
+    ["let a; let a;", "Identifier 'a' has already been declared."],
+    ['sequill.on("render", () => {\n', "the script ends too soon. Check for a missing bracket."],
+  ])("says what is wrong with %j", (script, message) => {
+    expect(getScriptProblems(script, []).map((p) => p.message)).toEqual([`Syntax error: ${message}`]);
+  });
+
+  it("marks the last character of a script that ends too soon", () => {
+    const script = "const a = {\n  b: 1,\n\n";
+    const from = script.indexOf(",");
+    expect(getScriptProblems(script, [])).toEqual([expect.objectContaining({ from, to: from + 1, line: 2 })]);
   });
 
   it("warns about functions defined under a built-in's name, covering their line", () => {
@@ -39,7 +54,7 @@ describe("getScriptProblems", () => {
         from: 7,
         to: script.length,
         line: 2,
-        message: "“random” is a built-in function: expressions use the built-in instead",
+        message: "“random” is a built-in function: expressions ignore this one. Give it another name.",
         severity: "warning",
       },
     ]);
@@ -49,14 +64,14 @@ describe("getScriptProblems", () => {
     const script = 'sequill.play("rain");\nsequill.playMusic("rian");';
     const from = script.indexOf('"rian"');
     expect(getScriptProblems(script, ["rain"])).toEqual([
-      { from, to: from + 6, line: 2, message: "no sound is named “rian”", severity: "warning" },
+      { from, to: from + 6, line: 2, message: "No sound is named “rian”. Did you mean “rain”?", severity: "warning" },
     ]);
   });
 
   it("warns about a sound name in every call that takes one", () => {
     const script = 'sequill.play("a"); sequill.playMusic("b"); sequill.stopMusic("c"); sequill.setMusicVolume("d", 5);';
     expect(getScriptProblems(script, []).map((p) => p.message)).toEqual(
-      ["a", "b", "c", "d"].map((name) => `no sound is named “${name}”`),
+      ["a", "b", "c", "d"].map((name) => `No sound is named “${name}”.`),
     );
   });
 

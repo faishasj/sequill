@@ -1,10 +1,13 @@
 {
-  "mapNotOnPage": "“{name}” is a Map: CSS hooks don't support Maps",
-  "noVariable": "no CSS hook for variable “{name}”",
-  "noTag": "no node or text has tag “{name}”",
-  "onlyTextTag": "only text has tag “{name}”: data-tags only matches node tags",
-  "noNodeTag": "no node has tag “{name}”",
-  "noAnchor": "no node has anchor “{name}”",
-  "notState": "“{name}” isn't a valid page state: use {states} or {last}",
-  "notNumber": "“{name}” isn't a Number: only Numbers set --var-{name}"
+  "mapNotOnPage": "“{name}” is a Map, which CSS can't read. Copy the entry you need into another variable.",
+  "builtInVariable": "“{name}” is a built-in variable, which CSS can't read.",
+  "unreadableName": "CSS can't read the variable name “{name}”. Use A–Z, a–z, 0–9 and _, and start with a letter or _.",
+  "noVariable": "No variable is named “{name}”.",
+  "noTag": "No node or text has the tag “{name}”.",
+  "onlyTextTag": "“{name}” is a text tag, but data-tags only matches node tags.",
+  "selectText": "{message} Use {hook} to select the tagged text.",
+  "noNodeTag": "No node has the tag “{name}”.",
+  "noAnchor": "No node has the anchor “{name}”.",
+  "notState": "“{name}” isn't a page state. Use {states} or {last}.",
+  "notNumber": "“{name}” isn't a Number: --var-{name} is never set."
 }

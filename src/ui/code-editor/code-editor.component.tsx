@@ -151,7 +151,7 @@ const editorTheme = EditorView.theme({
     textDecoration: "underline wavy var(--sq-red)",
     textUnderlineOffset: "3px",
   },
-  ".cm-diagnostic": { padding: "4px 8px", borderLeft: "none" },
+  ".cm-diagnostic": { padding: "4px 8px", borderLeft: "none", maxWidth: "320px", overflowWrap: "anywhere" },
   ".cm-diagnostic-warning": { borderLeft: "3px solid var(--sq-amber)" },
   ".cm-diagnostic-error": { borderLeft: "3px solid var(--sq-red)" },
 });

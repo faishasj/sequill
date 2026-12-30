@@ -1,5 +1,7 @@
 {
-  "syntaxError": "syntax error: {message}",
-  "builtIn": "“{name}” is a built-in function: expressions use the built-in instead",
-  "unknownSound": "no sound is named “{name}”"
+  "syntaxError": "Syntax error: {message}.",
+  "unexpected": "Syntax error: unexpected “{code}”.",
+  "endsEarly": "Syntax error: the script ends too soon. Check for a missing bracket.",
+  "builtIn": "“{name}” is a built-in function: expressions ignore this one. Give it another name.",
+  "unknownSound": "No sound is named “{name}”."
 }

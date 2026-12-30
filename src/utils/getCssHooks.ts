@@ -1,6 +1,7 @@
 import { t } from "@i18n";
-import { Node, Variable, VARIABLE_TYPE } from "@models";
-import { PAGE_STATES, getStoryHooks } from "./pageHooks";
+import { Node, PROSE_MAGIC_VARIABLES, Variable, VARIABLE_TYPE } from "@models";
+import { getCloseName } from "./getCloseName";
+import { PAGE_IDS, PAGE_STATES, getStoryHooks } from "./pageHooks";
 import { RESERVED_TAGS } from "./nodeAttributes";
 
 export type CssHookKind = "class" | "anchor" | "tag" | "state" | "variable" | "property";
@@ -252,45 +253,72 @@ export const getCssHookProblems = (
 ): CssHookProblem[] => {
   if (!css?.trim()) return [];
   const hooks = getStoryHooks(story);
-  const classes = new Set([...hooks.tags, ...RESERVED_TAGS]);
-  const pageVariables = new Map(hooks.variables.map((v) => [v.name, v.type]));
+  const classes = [...hooks.tags, ...RESERVED_TAGS];
 
-  const variableMessage = (name: string): string | null => {
-    if (pageVariables.has(name)) return null;
-    const variable = story.variables.find((v) => v.name === name);
-    if (variable?.type === VARIABLE_TYPE.MAP) return t("cssProblems.mapNotOnPage", { name });
-    return t("cssProblems.noVariable", { name });
+  const find = (list: string[], ref: CssHookRef) => list.find((name) => names(ref, name, ["variable"]));
+
+  const suggest = (message: string, ref: CssHookRef, list: string[], hook?: string) => {
+    if (hook) return t("problems.useInstead", { message, hook });
+    const name = getCloseName(ref.name, list);
+    return name ? t("problems.didYouMean", { message, name }) : message;
   };
 
-  const holds = (list: Iterable<string>, ref: CssHookRef) => Array.from(list).some((name) => names(ref, name));
+  const anchorHook = (ref: CssHookRef) => {
+    const anchor = find(hooks.anchors, ref);
+    return anchor && `[data-anchor="${anchor}"]`;
+  };
+
+  const variableMessage = (ref: CssHookRef): string | null => {
+    const pageNames = hooks.variables.map((v) => v.name);
+    if (find(pageNames, ref)) return null;
+    const { name } = ref;
+    const variable = story.variables.find((v) => !v.isMagic && v.name === name);
+    if (variable?.type === VARIABLE_TYPE.MAP) return t("cssProblems.mapNotOnPage", { name });
+    if (variable) return t("cssProblems.unreadableName", { name });
+    if (PROSE_MAGIC_VARIABLES.some((v) => v.name === name)) return t("cssProblems.builtInVariable", { name });
+    return suggest(t("cssProblems.noVariable", { name }), ref, pageNames);
+  };
 
   const messageFor = (ref: CssHookRef): string | null => {
+    const { name } = ref;
     switch (ref.kind) {
-      case "class":
-        return holds(classes, ref) ? null : t("cssProblems.noTag", { name: ref.name });
-      case "tag":
-        if (holds(hooks.nodeTags, ref)) return null;
-        return holds(hooks.tags, ref)
-          ? t("cssProblems.onlyTextTag", { name: ref.name })
-          : t("cssProblems.noNodeTag", { name: ref.name });
-      case "anchor":
-        return holds(hooks.anchors, ref) ? null : t("cssProblems.noAnchor", { name: ref.name });
+      case "class": {
+        if (find(classes, ref)) return null;
+        const id = find(PAGE_IDS, ref);
+        return suggest(t("cssProblems.noTag", { name }), ref, classes, anchorHook(ref) ?? (id && `#${id}`));
+      }
+      case "tag": {
+        if (find(hooks.nodeTags, ref)) return null;
+        const textTag = find(hooks.tags, ref);
+        return textTag
+          ? t("cssProblems.selectText", { message: t("cssProblems.onlyTextTag", { name }), hook: `.${textTag}` })
+          : suggest(t("cssProblems.noNodeTag", { name }), ref, hooks.nodeTags, anchorHook(ref));
+      }
+      case "anchor": {
+        if (find(hooks.anchors, ref)) return null;
+        const message = t("cssProblems.noAnchor", { name });
+        const nodeTag = find(hooks.nodeTags, ref);
+        if (nodeTag) return t("problems.useInstead", { message, hook: `[data-tags~="${nodeTag}"]` });
+        const textTag = find(hooks.tags, ref);
+        if (textTag) return t("cssProblems.selectText", { message, hook: `.${textTag}` });
+        return suggest(message, ref, hooks.anchors);
+      }
       case "state":
-        return holds(PAGE_STATES, ref)
+        return find(PAGE_STATES, ref)
           ? null
           : t("cssProblems.notState", {
-              name: ref.name,
+              name,
               states: PAGE_STATES.slice(0, -1).join(", "),
               last: PAGE_STATES[PAGE_STATES.length - 1],
             });
       case "variable":
-        return variableMessage(ref.name);
+        return variableMessage(ref);
       case "property": {
-        const missing = variableMessage(ref.name);
+        const missing = variableMessage(ref);
         if (missing) return missing;
-        return pageVariables.get(ref.name) === VARIABLE_TYPE.NUMBER
+        return hooks.variables.find((v) => v.name === name)?.type === VARIABLE_TYPE.NUMBER
           ? null
-          : t("cssProblems.notNumber", { name: ref.name });
+          : t("problems.useInstead", { message: t("cssProblems.notNumber", { name }), hook: `[data-var-${name}="…"]` });
       }
     }
   };

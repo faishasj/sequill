@@ -1,7 +1,8 @@
 import { t } from "@i18n";
 import escapeHtml from "escape-html";
 import { CustomElement, CustomText, Node, Story, StoryImage } from "@models";
-import type { ImageFile } from "../image-files";
+import { parseImageData, type ImageFile } from "../image-files";
+import { SEQUILL_ICON } from "../sequill-icon";
 import { getNodeLabel } from "./getNodeLabel";
 import type { NodeClipboard } from "./cloneNodes";
 import { getBaseName, getUniqueName } from "./uniqueName";
@@ -55,6 +56,28 @@ export const getImageUses = (nodes: Node[]): Map<string, string[]> => {
 export const getUsedImages = (nodes: Node[], images: StoryImage[] = []): StoryImage[] => {
   const uses = getImageUses(nodes);
   return images.filter(({ id }) => uses.has(id));
+};
+
+export const DEFAULT_ICON: StoryImage = { id: "sequill", name: "Sequill", data: SEQUILL_ICON };
+
+export const getStoryIcon = ({ icon, images }: Pick<Story, "icon" | "images">): StoryImage => {
+  const image = icon ? images?.find(({ id }) => id === icon) : undefined;
+  return image && parseImageData(image.data) ? image : DEFAULT_ICON;
+};
+
+/** Chromium ignores an icon whose URL is longer than this. */
+const MAX_ICON_URL_LENGTH = 2 * 1024 * 1024;
+
+export const isIconTooLarge = (data: string): boolean => data.length > MAX_ICON_URL_LENGTH;
+
+const MAX_ICON_STRETCH = 1.05;
+
+/** Whether Chromium, which draws icons as squares, visibly distorts it. An SVG's `viewBox` keeps its proportions. */
+export const isIconStretched = (data: string, width: number, height: number): boolean => {
+  if (!width || !height || Math.max(width / height, height / width) <= MAX_ICON_STRETCH) return false;
+  const image = parseImageData(data);
+  if (image?.extension !== "svg") return true;
+  return !/<svg\s[^>]*\bviewBox\s*=/.test(image.base64 ? atob(image.content) : image.content);
 };
 
 const getNewImageName = (base: string, images: StoryImage[]): string =>

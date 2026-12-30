@@ -6,7 +6,7 @@ import { getSoundBytes } from "../sound-files";
 import type { AssetsPane, SettingsField } from "../store/slices/layout-slice";
 import { DEFAULT_THEME_ID, themes } from "../themes";
 import { getCssSummary, getScriptSummary } from "./codeSummary";
-import { getUsedImages } from "./images";
+import { DEFAULT_ICON, getStoryIcon, getUsedImages } from "./images";
 import { usesMeaning } from "./meaningConditions";
 import { formatFileSize } from "./sounds";
 import { getLanguageName } from "./storyLanguage";
@@ -28,12 +28,15 @@ export const getExportSummary = (story: Story): ExportSummaryRow[] => {
   const meaning: ExportSummaryRow[] = usesMeaning(story)
     ? [{ field: "meaningModel", label: t("export.meaningModel"), value: MEANING_MODEL_LABEL[getMeaningModelInfo(story.meaningModel).id] }]
     : [];
+  const icon = getStoryIcon(story);
+  const images = new Set([...getUsedImages(story.nodes, story.images), ...(icon === DEFAULT_ICON ? [] : [icon])]);
   return [
+    { field: "icon", label: t("export.icon"), value: icon.name },
     { field: "theme", label: t("export.theme"), value: themes.find((theme) => theme.id === themeId)?.name ?? themeId },
     { field: "customCss", label: t("export.customCss"), value: getCssSummary(story.customCss) },
     { field: "script", label: t("export.script"), value: getScriptSummary(story.script) },
     ...meaning,
-    ...getAssetsRow("images", t("images.images"), getUsedImages(story.nodes, story.images).map(({ data }) => getImageBytes(data))),
+    ...getAssetsRow("images", t("images.images"), [...images].map(({ data }) => getImageBytes(data))),
     ...getAssetsRow("sounds", t("sounds.sounds"), (story.sounds ?? []).map(({ data }) => getSoundBytes(data))),
     { field: "typewriter", label: t("export.typewriter"), value: story.typewriter ? t("export.on") : t("export.off") },
     {

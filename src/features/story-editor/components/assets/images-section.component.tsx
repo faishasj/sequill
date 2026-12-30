@@ -3,7 +3,7 @@ import React, { memo, useCallback, useMemo, useState } from "react";
 import { Box, ButtonBase, Typography } from "@mui/material";
 import { useSortable } from "@dnd-kit/sortable";
 import { StoryImage } from "@models";
-import { useStore } from "@store";
+import { selectSetLayout, useStore } from "@store";
 import {
   AlertDialog,
   AlertDialogProps,
@@ -15,7 +15,7 @@ import {
   useRowMenu,
 } from "@ui";
 import { addImageFiles, filterByName, fromImageDraft, getImageDeletionWarning } from "@utils";
-import { selectImages, selectImageUses, selectStory } from "@features/story-editor/store/selectors";
+import { selectIcon, selectImages, selectImageUses, selectStory } from "@features/story-editor/store/selectors";
 import { doAddImage, doDeleteImage, doReorderImages, doUpdateImage } from "@features/story-editor/store/actions";
 import { useImagePicker } from "../../hooks/use-image-picker";
 import { EmptyRow, RowAction, SectionHeader } from "../explorer/explorer-rows.component";
@@ -133,6 +133,8 @@ export const ImagesSection: React.FC<{
   const { t } = useTranslation();
   const images = useStore(selectImages);
   const uses = useStore(selectImageUses);
+  const icon = useStore(selectIcon);
+  const setLayout = useStore(selectSetLayout);
   const addImage = useStore(doAddImage);
   const updateImage = useStore(doUpdateImage);
   const deleteImage = useStore(doDeleteImage);
@@ -202,6 +204,20 @@ export const ImagesSection: React.FC<{
     [deleteImage, t],
   );
 
+  const goToIcon = useCallback(() => {
+    const go = () => setLayout({ sidebarView: "settings", settingsFocus: "icon" });
+    const saved = images.find(({ id }) => id === draft?.id);
+    if (!saved || (saved.name === draft.name && saved.data === draft.data)) {
+      go();
+      return;
+    }
+    setDialog({
+      title: t("images.discardTitle", { name: saved.name }),
+      confirmLabel: t("images.discard"),
+      onConfirm: go,
+    });
+  }, [draft, images, setLayout, t]);
+
   const openTileMenu = useCallback(
     (image: StoryImage, position: ContextMenuPosition) =>
       openMenu(
@@ -240,7 +256,7 @@ export const ImagesSection: React.FC<{
               <React.Fragment key={image.id}>
                 <ImageTile
                   image={image}
-                  unused={!uses.has(image.id)}
+                  unused={!uses.has(image.id) && image.id !== icon}
                   open={draft?.id === image.id}
                   onToggle={toggleImage}
                   onEdit={edit}
@@ -252,11 +268,13 @@ export const ImagesSection: React.FC<{
                     draft={draft}
                     error={error}
                     usedIn={uses.get(image.id)}
+                    isIcon={image.id === icon}
                     onChange={(next) => {
                       setDraft(next);
                       setError(null);
                     }}
                     onReplace={replace}
+                    onGoToIcon={goToIcon}
                     onSave={save}
                     onCancel={() => edit(null)}
                   />

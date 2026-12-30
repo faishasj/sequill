@@ -31,6 +31,7 @@ import {
   loadMeaningModel,
   usesMeaning,
 } from "@utils";
+import { IconWarnings } from "../../icon-warnings";
 import { MeaningModelProgress } from "../../meaning-model-progress";
 import { IS_WEB } from "../../../../../platform";
 import {
@@ -238,6 +239,7 @@ export const ExportTab: React.FC = () => {
             </ListItemButton>
           ))}
         </List>
+        <IconWarnings format={format} />
       </LabelledField>
 
       {errors > 0 && (

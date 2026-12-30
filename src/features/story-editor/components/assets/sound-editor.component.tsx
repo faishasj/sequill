@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 import React, { useCallback, useEffect, useRef } from "react";
 import { Box, Button, IconButton, Slider, TextField, Tooltip, Typography } from "@mui/material";
 import { LARGE_SOUND_BYTES, MAX_SOUND_VOLUME } from "@models";
-import { Hint, Keycap, LoadingBar, PlayIcon, SeverityIcon, StopIcon } from "@ui";
+import { Keycap, LoadingBar, PlayIcon, StopIcon, WarningHint } from "@ui";
 import { formatDuration, formatFileSize, getMp3Bytes, SoundDraft } from "@utils";
 import { getSoundBytes } from "../../../../sound-files";
 
@@ -160,14 +160,11 @@ export const SoundEditor: React.FC<{
         )}
       </Box>
       {bytes > LARGE_SOUND_BYTES && (
-        <Box sx={{ display: "flex", gap: "6px" }}>
-          <SeverityIcon severity="warning" sx={{ mt: "2px" }} />
-          <Hint>
-            {mp3Bytes < bytes / 2
-              ? t("sounds.largeWithMp3", { size: formatFileSize(mp3Bytes) })
-              : t("sounds.large")}
-          </Hint>
-        </Box>
+        <WarningHint>
+          {mp3Bytes < bytes / 2
+            ? t("sounds.largeWithMp3", { size: formatFileSize(mp3Bytes) })
+            : t("sounds.large")}
+        </WarningHint>
       )}
       <Box sx={{ display: "flex", justifyContent: "flex-end", gap: "4px", mt: "2px" }}>
         <Button variant="text" color="inherit" onClick={onCancel} aria-keyshortcuts="Escape">

@@ -12,6 +12,8 @@ export interface Story {
   paths: Path[];
   variables: Variable[];
   images?: StoryImage[];
+  /** The id of the image shown as the exported page's tab icon; absent for Sequill's. */
+  icon?: string;
   sounds?: Sound[];
   startNodeId: string;
   portals?: Portal[];

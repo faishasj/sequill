@@ -812,6 +812,17 @@ describe("images", () => {
     expect(store.getState().story.images).toEqual([image("hall"), image("attic")]);
   });
 
+  it("deletes the story's icon with its image, undoably", () => {
+    const store = illustrated();
+    store.getState().updateStory({ icon: "attic" });
+    store.getState().deleteImage("hall");
+    expect(store.getState().story.icon).toBe("attic");
+    store.getState().deleteImage("attic");
+    expect(store.getState().story).not.toHaveProperty("icon");
+    store.getState().undo();
+    expect(store.getState().story.icon).toBe("attic");
+  });
+
   it("deletes an image from the story and its nodes in one undo step", () => {
     const store = illustrated();
     const before = store.getState().story;

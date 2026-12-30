@@ -5,6 +5,7 @@ import { buildRunStory } from "../../lib/engine";
 import { demoStory, minimalStory } from "../fixtures/stories";
 import { add, blocksNode, image, node, path, picture, playMusic, responseMeans, sound, story, textMeans } from "../fixtures/storyBuilder";
 import { newComment, Story } from "@models";
+import { SEQUILL_ICON } from "../../sequill-icon";
 
 const compile = (
   story: Story,
@@ -358,6 +359,52 @@ describe("sounds", () => {
   });
 });
 
+describe("icon", () => {
+  const zip = { embedJs: false, embedCss: false };
+  const page = { embedJs: true, embedCss: true };
+  const hall = image("hall");
+  const iconOf = (html: string) =>
+    new RegExp('<link rel="icon" href="([^"]*)">').exec(html)[1];
+
+  it("is Sequill's until the story has its own", () => {
+    expect(iconOf(compileStory(minimalStory, page).html)).toBe(SEQUILL_ICON);
+    const { html, images } = compileStory(minimalStory, zip);
+    expect(iconOf(html)).toBe("images/sequill.png");
+    expect(images).toEqual([{ path: "images/sequill.png", content: SEQUILL_ICON.split(",")[1], base64: true }]);
+  });
+
+  it("is the story's image, in the page or images/, and not part of the story it plays", () => {
+    const s: Story = { ...minimalStory, images: [hall], icon: "hall" };
+    const embedded = compileStory(s, page).html;
+    expect(iconOf(embedded)).toBe(hall.data);
+    expect(embedded.split(hall.data)).toHaveLength(2);
+    const { html, js, images } = compileStory(s, zip);
+    expect(iconOf(html)).toBe("images/hall.png");
+    expect(images.map(({ path }) => path)).toEqual(["images/hall.png"]);
+    expect(js).not.toContain("images/hall.png");
+  });
+
+  it("shares its file with a node that shows the same image", () => {
+    const s = story([blocksNode("a", [picture("hall")])], [], { images: [hall], icon: "hall" });
+    const { html, js, images } = compileStory(s, zip);
+    expect(images).toHaveLength(1);
+    expect(iconOf(html)).toBe("images/hall.png");
+    expect(js).toContain('"images/hall.png"');
+  });
+
+  it("falls back to Sequill's when the image is missing or isn't embedded data", () => {
+    const remote = image("hall", { data: "https://example.com/hall.png" });
+    expect(iconOf(compileStory({ ...minimalStory, icon: "gone" }, page).html)).toBe(SEQUILL_ICON);
+    expect(iconOf(compileStory({ ...minimalStory, images: [remote], icon: "hall" }, page).html)).toBe(SEQUILL_ICON);
+  });
+
+  it("escapes the image's data", () => {
+    const quoted = image("hall", { data: 'data:image/svg+xml,<svg id="a"/>' });
+    const { html } = compileStory({ ...minimalStory, images: [quoted], icon: "hall" }, page);
+    expect(iconOf(html)).toBe("data:image/svg+xml,&lt;svg id=&quot;a&quot;/&gt;");
+  });
+});
+
 describe("images", () => {
   const illustrated = story([blocksNode("a", [picture("hall")]), blocksNode("b", [picture("hall"), picture("map")])], [], {
     images: [
@@ -377,23 +424,20 @@ describe("images", () => {
 
   it("embedJs=false: go in images/ as files named after them, linked from js/index.js", () => {
     const files = compileStory(illustrated, { embedJs: false, embedCss: false });
-    expect(files.images).toEqual([
+    const pictures = files.images.filter(({ path }) => path !== "images/sequill.png");
+    expect(pictures).toEqual([
       { path: "images/the-hall.png", content: "aGFsbA==", base64: true },
       { path: "images/image.svg", content: "<svg/>", base64: false },
     ]);
     expect(files.js).not.toContain("data:image");
-    files.images.forEach(({ path }) => expect(count(files.js, `"${path}"`)).toBe(1));
+    pictures.forEach(({ path }) => expect(count(files.js, `"${path}"`)).toBe(1));
   });
 
   it("names files apart when image names come to the same", () => {
     const names = ["Hall!", "hall", "Hall 2"];
     const s = story([blocksNode("a", names.map(picture))], [], { images: names.map((name) => image(name)) });
     const paths = compileStory(s, { embedJs: false, embedCss: false }).images.map(({ path }) => path);
-    expect(paths).toEqual(["images/hall.png", "images/hall-2.png", "images/hall-2-2.png"]);
-  });
-
-  it("are left out of a story without any", () => {
-    expect(compileStory(minimalStory, { embedJs: false, embedCss: false }).images).toBeUndefined();
+    expect(paths.slice(0, 3)).toEqual(["images/hall.png", "images/hall-2.png", "images/hall-2-2.png"]);
   });
 });
 

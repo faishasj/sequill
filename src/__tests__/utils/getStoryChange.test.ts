@@ -134,6 +134,7 @@ describe("getStoryChange", () => {
     ["variables", (s: RootState) => s.updateVariable("coins", { name: "gold" })],
     ["portals", (s: RootState) => s.updatePortal("cellar", { name: "Vault" })],
     ["settings", (s: RootState) => s.updateStory({ typewriter: true })],
+    ["settings", (s: RootState) => s.updateStory({ icon: "i" })],
     ["settings", (s: RootState) => s.setMeaningModel("mdbr-leaf-mt")],
     ["theme", (s: RootState) => s.updateStory({ theme: "gloam" })],
     ["customCss", (s: RootState) => s.updateStory({ customCss: "p {}" })],

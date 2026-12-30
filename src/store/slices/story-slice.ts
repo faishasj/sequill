@@ -74,7 +74,7 @@ export interface StorySlice {
   reorderVariables: (from: number, to: number) => void;
 
   addImage: (image: StoryImage) => void;
-  /** Removes it from nodes too, in the same undo step. */
+  /** Removes it from nodes and as the story's icon too, in the same undo step. */
   deleteImage: (id: string) => void;
   updateImage: (id: string, data: Partial<StoryImage>) => void;
   reorderImages: (from: number, to: number) => void;
@@ -765,7 +765,9 @@ export const createStorySlice: StateCreator<
         set((state) => {
           previous = state.story;
           const nodes = mapNodeImages(previous.nodes, (element) => (element.image === id ? null : element));
-          return { story: withImages({ ...previous, nodes }, previous.images?.filter((image) => image.id !== id)) };
+          const story = withImages({ ...previous, nodes }, previous.images?.filter((image) => image.id !== id));
+          if (story.icon === id) delete story.icon;
+          return { story };
         }),
       undo: () => set({ story: previous }),
     });

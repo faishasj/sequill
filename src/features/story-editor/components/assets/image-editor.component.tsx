@@ -15,11 +15,13 @@ export const ImageEditor: React.FC<{
   draft: StoryImage;
   error: string | null;
   usedIn: string[] | undefined;
+  isIcon: boolean;
   onChange: (draft: StoryImage) => void;
   onReplace: () => void;
+  onGoToIcon: () => void;
   onSave: () => void;
   onCancel: () => void;
-}> = ({ draft, error, usedIn, onChange, onReplace, onSave, onCancel }) => {
+}> = ({ draft, error, usedIn, isIcon, onChange, onReplace, onGoToIcon, onSave, onCancel }) => {
   const { t } = useTranslation();
   const nodes = useStore(selectNodes);
   const portals = useStore(selectPortals);
@@ -105,12 +107,25 @@ export const ImageEditor: React.FC<{
           {t("images.replace")}
         </Button>
       </Box>
-      {usingNodes.length > 0 && (
+      {(isIcon || usingNodes.length > 0) && (
         <Box role="group" aria-label={t("images.usedIn")}>
           <Typography variant="body2" sx={{ fontSize: "12px", lineHeight: "20px" }}>
             {t("images.usedIn")}
           </Typography>
           <Box sx={{ maxHeight: "132px", overflowY: "auto", mx: "-12px" }}>
+            {isIcon && (
+              <ListItemButton
+                onClick={onGoToIcon}
+                sx={{ height: ROW_HEIGHT, px: "20px", gap: "8px" }}
+              >
+                <Typography noWrap variant="body2" sx={{ flex: 1, minWidth: 0, fontSize: "12px" }}>
+                  {t("images.storyIcon")}
+                </Typography>
+                <Box component="span" aria-hidden sx={{ color: "text.secondary" }}>
+                  ›
+                </Box>
+              </ListItemButton>
+            )}
             {usingNodes.map((node) => {
               const kind = getNodeKind(node);
               return (

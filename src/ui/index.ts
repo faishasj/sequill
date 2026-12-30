@@ -31,7 +31,7 @@ export * from "./key-hint";
 export * from "./node-kind-icon";
 export * from "./count-badge/count-badge.component";
 export * from "./filter-field";
-export * from "./hint/hint.component";
+export * from "./hint";
 export * from "./field-label/field-label.component";
 export * from "./section/section.component";
 export * from "./number-field";

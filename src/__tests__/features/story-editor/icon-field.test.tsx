@@ -7,6 +7,7 @@ import userEvent from "@testing-library/user-event";
 import { SettingsTab } from "@features/story-editor/components";
 import { useStore } from "@store";
 import { image } from "../../fixtures/storyBuilder";
+import { stubImageSizes } from "../../fixtures/imageSizes";
 import { installEditorDom, openStory, undo } from "../../helpers/editor";
 import { renderWithTheme } from "../../helpers/renderWithTheme";
 
@@ -68,6 +69,34 @@ describe("IconField", () => {
     await userEvent.click(within(picker()).getByRole("button", { name: "Add image…" }));
     expect(await screen.findByRole("button", { name: "Icon Cave" })).toBeInTheDocument();
     expect(story().images).toEqual([hall, cave]);
+  });
+
+  describe("warnings", () => {
+    const STRETCHED = "The icon's width and height differ, so some browsers will stretch it.";
+    const LARGE = "Some browsers won't show an icon this large in an HTML export. Keep it under 1.5 MB.";
+    const large = image("large", { data: `data:image/png;base64,${"A".repeat(2_200_000)}` });
+    let restore: () => void;
+
+    beforeEach(() => {
+      restore = stubImageSizes({ [hall.data]: [320, 180], [cave.data]: [64, 64], [large.data]: [900, 900] });
+    });
+
+    afterEach(() => restore());
+
+    it("says when the icon isn't as wide as it is high, until another is picked", async () => {
+      setup({ images: [hall, cave], icon: "hall" });
+      expect(screen.getByText(STRETCHED)).toBeInTheDocument();
+      await userEvent.click(field("Hall"));
+      await userEvent.click(within(picker()).getByRole("option", { name: "Cave" }));
+      expect(screen.queryByText(STRETCHED)).not.toBeInTheDocument();
+      expect(screen.queryByText(LARGE)).not.toBeInTheDocument();
+    });
+
+    it("says when the icon is too large for an HTML export, leaving it as it is", () => {
+      setup({ images: [large], icon: "large" });
+      expect(screen.getByText(LARGE)).toBeInTheDocument();
+      expect(story().images).toEqual([large]);
+    });
   });
 
   it("takes focus when Export goes to it", () => {

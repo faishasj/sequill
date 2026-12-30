@@ -65,6 +65,21 @@ export const getStoryIcon = ({ icon, images }: Pick<Story, "icon" | "images">): 
   return image && parseImageData(image.data) ? image : DEFAULT_ICON;
 };
 
+/** Chromium ignores an icon whose URL is longer than this. */
+const MAX_ICON_URL_LENGTH = 2 * 1024 * 1024;
+
+export const isIconTooLarge = (data: string): boolean => data.length > MAX_ICON_URL_LENGTH;
+
+const MAX_ICON_STRETCH = 1.05;
+
+/** Whether Chromium, which draws icons as squares, visibly distorts it. An SVG's `viewBox` keeps its proportions. */
+export const isIconStretched = (data: string, width: number, height: number): boolean => {
+  if (!width || !height || Math.max(width / height, height / width) <= MAX_ICON_STRETCH) return false;
+  const image = parseImageData(data);
+  if (image?.extension !== "svg") return true;
+  return !/<svg\s[^>]*\bviewBox\s*=/.test(image.base64 ? atob(image.content) : image.content);
+};
+
 const getNewImageName = (base: string, images: StoryImage[]): string =>
   getUniqueName(base || t("images.image"), images.map(({ name }) => name));
 

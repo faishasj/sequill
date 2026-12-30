@@ -6,6 +6,8 @@ import {
   fromImageDraft,
   getImageUses,
   getUsedImages,
+  isIconStretched,
+  isIconTooLarge,
   mapNodeImages,
   normalizeStory,
   shareEmbeddedImages,
@@ -182,5 +184,36 @@ describe("fitClipboardImages", () => {
     const fitted = fitClipboardImages({ nodes: [blocksNode("a", [embeddedPicture(HALL)])], paths: [] }, [], "here");
     expect(fitted.images).toHaveLength(1);
     expect(shown(fitted)).toEqual([picture(fitted.images[0].id)]);
+  });
+});
+
+describe("isIconTooLarge", () => {
+  it("allows the longest URL Chromium shows as an icon", () => {
+    const limit = 2 * 1024 * 1024;
+    const start = "data:image/png;base64,";
+    expect(isIconTooLarge(start + "A".repeat(limit - start.length))).toBe(false);
+    expect(isIconTooLarge(start + "A".repeat(limit - start.length + 1))).toBe(true);
+  });
+});
+
+describe("isIconStretched", () => {
+  const svg = (attributes: string) => `<svg xmlns="http://www.w3.org/2000/svg" ${attributes}><path d="M0 0"/></svg>`;
+  const toBase64 = (text: string) => `data:image/svg+xml;base64,${Buffer.from(text).toString("base64")}`;
+
+  it.each([
+    [320, 180, true],
+    [180, 320, true],
+    [128, 128, false],
+    [128, 126, false],
+    [0, 0, false],
+  ])("a picture of %d × %d: %p", (width, height, stretched) => {
+    expect(isIconStretched(HALL, width, height)).toBe(stretched);
+  });
+
+  it("leaves out an SVG whose viewBox keeps its proportions", () => {
+    const fitted = svg('width="160" height="90" viewBox="0 0 160 90"');
+    expect(isIconStretched(toBase64(fitted), 160, 90)).toBe(false);
+    expect(isIconStretched(`data:image/svg+xml,${encodeURIComponent(fitted)}`, 160, 90)).toBe(false);
+    expect(isIconStretched(toBase64(svg('width="160" height="90"')), 160, 90)).toBe(true);
   });
 });

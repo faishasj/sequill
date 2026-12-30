@@ -7,6 +7,7 @@ import userEvent from "@testing-library/user-event";
 import { ExportTab } from "@features/story-editor/components";
 import { useStore } from "@store";
 import { image, node, path, picture, playSound, responseMeans, sound } from "../../fixtures/storyBuilder";
+import { stubImageSizes } from "../../fixtures/imageSizes";
 import { installEditorDom, openStory } from "../../helpers/editor";
 import { renderWithTheme } from "../../helpers/renderWithTheme";
 
@@ -76,6 +77,21 @@ describe("ExportTab", () => {
     await userEvent.click(button("ZIP"));
     const rows = within(screen.getByRole("list", { name: "Storm.zip" })).getAllByRole("listitem");
     expect(rows.filter((row) => row.textContent.includes("images/"))).toHaveLength(1);
+  });
+
+  it("warns that an HTML export's icon is too large, and that either format's is stretched", async () => {
+    const large = image("large", { data: `data:image/png;base64,${"A".repeat(2_200_000)}` });
+    const restore = stubImageSizes({ [large.data]: [1600, 900] });
+    try {
+      setup({ images: [large], icon: "large" });
+      expect(screen.getByText("Some browsers won't show an icon this large in an HTML export. Keep it under 1.5 MB.")).toBeInTheDocument();
+      expect(screen.getByText("The icon's width and height differ, so some browsers will stretch it.")).toBeInTheDocument();
+      await userEvent.click(button("ZIP"));
+      expect(screen.queryByText(/an icon this large/)).not.toBeInTheDocument();
+      expect(screen.getByText("The icon's width and height differ, so some browsers will stretch it.")).toBeInTheDocument();
+    } finally {
+      restore();
+    }
   });
 
   it("exports the story and remembers where", async () => {

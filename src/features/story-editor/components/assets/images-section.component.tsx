@@ -3,7 +3,7 @@ import React, { memo, useCallback, useMemo, useState } from "react";
 import { Box, ButtonBase, Typography } from "@mui/material";
 import { useSortable } from "@dnd-kit/sortable";
 import { StoryImage } from "@models";
-import { useStore } from "@store";
+import { selectSetLayout, useStore } from "@store";
 import {
   AlertDialog,
   AlertDialogProps,
@@ -134,6 +134,7 @@ export const ImagesSection: React.FC<{
   const images = useStore(selectImages);
   const uses = useStore(selectImageUses);
   const icon = useStore(selectIcon);
+  const setLayout = useStore(selectSetLayout);
   const addImage = useStore(doAddImage);
   const updateImage = useStore(doUpdateImage);
   const deleteImage = useStore(doDeleteImage);
@@ -203,6 +204,20 @@ export const ImagesSection: React.FC<{
     [deleteImage, t],
   );
 
+  const goToIcon = useCallback(() => {
+    const go = () => setLayout({ sidebarView: "settings", settingsFocus: "icon" });
+    const saved = images.find(({ id }) => id === draft?.id);
+    if (!saved || (saved.name === draft.name && saved.data === draft.data)) {
+      go();
+      return;
+    }
+    setDialog({
+      title: t("images.discardTitle", { name: saved.name }),
+      confirmLabel: t("images.discard"),
+      onConfirm: go,
+    });
+  }, [draft, images, setLayout, t]);
+
   const openTileMenu = useCallback(
     (image: StoryImage, position: ContextMenuPosition) =>
       openMenu(
@@ -259,6 +274,7 @@ export const ImagesSection: React.FC<{
                       setError(null);
                     }}
                     onReplace={replace}
+                    onGoToIcon={goToIcon}
                     onSave={save}
                     onCancel={() => edit(null)}
                   />

@@ -58,6 +58,25 @@ describe("the list", () => {
     expect(useStore.getState().layout).toMatchObject({ sidebarView: "settings", settingsFocus: "icon" });
   });
 
+  it("asks before going to the icon's setting would drop a changed image", async () => {
+    open([hall], { icon: "hall" });
+    const { sidebarView } = useStore.getState().layout;
+    await click("Hall");
+    pick("corridor.png");
+    await click("Replace…");
+    await waitFor(() => expect(editor("Edit image Hall")).toHaveTextContent("corridor.png"));
+    await click("Story icon");
+    const dialog = () => screen.getByRole("dialog", { name: "Discard changes to image Hall?" });
+    await userEvent.click(within(dialog()).getByRole("button", { name: "Cancel" }));
+    expect(useStore.getState().layout.sidebarView).toBe(sidebarView);
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(editor("Edit image Hall")).toHaveTextContent("corridor.png");
+    await click("Story icon");
+    await userEvent.click(within(dialog()).getByRole("button", { name: "Discard changes" }));
+    expect(useStore.getState().layout).toMatchObject({ sidebarView: "settings", settingsFocus: "icon" });
+    expect(storyImages()).toEqual([hall]);
+  });
+
   it("filters by name, keeping the image being edited", async () => {
     open([hall, cave]);
     const filter = screen.getByRole("textbox", { name: "Filter assets" });

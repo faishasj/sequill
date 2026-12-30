@@ -9,6 +9,7 @@ import { CloseIcon, Hint, LabelledField, SelectCaret } from "@ui";
 import { addImageFiles, DEFAULT_ICON, getStoryIcon } from "@utils";
 import { useImagePicker } from "../../../hooks/use-image-picker";
 import { RowAction } from "../../explorer/explorer-rows.component";
+import { IconWarnings } from "../../icon-warnings";
 import { ImagePicker } from "../../image-picker";
 
 export const IconField: React.FC<{ id: string }> = ({ id }) => {
@@ -92,6 +93,7 @@ export const IconField: React.FC<{ id: string }> = ({ id }) => {
         )}
       </Box>
       <Hint id={`${id}-hint`}>{t("storySettings.iconHint")}</Hint>
+      <IconWarnings />
       {open && (
         <ImagePicker
           anchorEl={ref.current}

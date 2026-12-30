@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Box, Button, ListItemButton, TextField, Typography } from "@mui/material";
 import { StoryImage } from "@models";
-import { selectSetLayout, useStore } from "@store";
+import { useStore } from "@store";
 import { Keycap, NodeKindIcon } from "@ui";
 import { formatFileSize, getNodeKind, getNodeLabel } from "@utils";
 import { selectNodes, selectPortals } from "@features/story-editor/store/selectors";
@@ -18,14 +18,14 @@ export const ImageEditor: React.FC<{
   isIcon: boolean;
   onChange: (draft: StoryImage) => void;
   onReplace: () => void;
+  onGoToIcon: () => void;
   onSave: () => void;
   onCancel: () => void;
-}> = ({ draft, error, usedIn, isIcon, onChange, onReplace, onSave, onCancel }) => {
+}> = ({ draft, error, usedIn, isIcon, onChange, onReplace, onGoToIcon, onSave, onCancel }) => {
   const { t } = useTranslation();
   const nodes = useStore(selectNodes);
   const portals = useStore(selectPortals);
   const revealNode = useRevealNode();
-  const setLayout = useStore(selectSetLayout);
   const ref = useRef<HTMLDivElement>(null);
   const [dimensions, setDimensions] = useState<{ data: string; width: number; height: number } | null>(null);
 
@@ -115,7 +115,7 @@ export const ImageEditor: React.FC<{
           <Box sx={{ maxHeight: "132px", overflowY: "auto", mx: "-12px" }}>
             {isIcon && (
               <ListItemButton
-                onClick={() => setLayout({ sidebarView: "settings", settingsFocus: "icon" })}
+                onClick={onGoToIcon}
                 sx={{ height: ROW_HEIGHT, px: "20px", gap: "8px" }}
               >
                 <Typography noWrap variant="body2" sx={{ flex: 1, minWidth: 0, fontSize: "12px" }}>
